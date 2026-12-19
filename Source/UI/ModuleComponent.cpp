@@ -53,7 +53,7 @@ ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
     layoutControls();
 
     const int rows = jmax ((int) module.inputs().size(), (int) module.outputs().size());
-    setSize (width, portsTop() + rows * rowH + 8);
+    setSize (width, portsTop() + rows * rowH + 16);
     setTopLeftPosition ((int) module.x, (int) module.y);
 }
 
@@ -185,49 +185,74 @@ ModuleComponent::PortHit ModuleComponent::hitTestPort (Point<float> p) const
 
 void ModuleComponent::paint (Graphics& g)
 {
-    auto b = getLocalBounds().toFloat().reduced (1.0f);
+    const auto full = getLocalBounds().toFloat().reduced (1.0f);
     const auto accent = ui::colours::forCategory (module.category);
+    const int w = getWidth(), h = getHeight();
 
-    g.setColour (ui::colours::panel);
-    g.fillRoundedRectangle (b, 6.0f);
+    // Schatten der Frontplatte
+    g.setColour (Colours::black.withAlpha (0.45f));
+    g.fillRoundedRectangle (full.translated (1.5f, 2.5f), 2.5f);
 
-    Path header;
-    header.addRoundedRectangle (b.getX(), b.getY(), b.getWidth(), (float) headerH, 6.0f, 6.0f, true, true, false, false);
-    g.setColour (accent.withAlpha (0.85f));
-    g.fillPath (header);
+    // Satinierte Frontplatte
+    g.setGradientFill (ColourGradient (Colour (0xff35373d), 0.0f, 0.0f, Colour (0xff222428), 0.0f, (float) h, false));
+    g.fillRoundedRectangle (full, 2.5f);
 
-    g.setColour (ui::colours::panelEdge);
-    g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 6.0f, 1.0f);
+    // Gebuerstete Struktur
+    for (int y = 2; y < h - 2; y += 2)
+    {
+        g.setColour (Colours::white.withAlpha ((float) ((y * 7919) % 13) / 13.0f * 0.04f));
+        g.drawHorizontalLine (y, 2.0f, (float) w - 2.0f);
+    }
 
-    g.setColour (Colours::black.withAlpha (0.85f));
-    g.setFont (FontOptions (13.0f, Font::bold));
-    g.drawText (module.displayName, 10, 0, getWidth() - 20, headerH, Justification::centredLeft);
+    // Kanten: oben/links hell, unten/rechts dunkel
+    g.setColour (Colours::white.withAlpha (0.22f));
+    g.drawLine (2.0f, 1.5f, (float) w - 2.0f, 1.5f, 1.0f);
+    g.drawLine (1.5f, 2.0f, 1.5f, (float) h - 2.0f, 1.0f);
+    g.setColour (Colours::black.withAlpha (0.55f));
+    g.drawLine (2.0f, (float) h - 1.5f, (float) w - 2.0f, (float) h - 1.5f, 1.0f);
+    g.drawLine ((float) w - 1.5f, 2.0f, (float) w - 1.5f, (float) h - 2.0f, 1.0f);
+
+    // Titel (aufgedruckt) mit Farbband der Kategorie
+    g.setColour (Colour (0xfff0f0ea));
+    g.setFont (FontOptions (12.5f, Font::bold));
+    g.drawText (module.displayName.toUpperCase(), 20, 2, w - 40, headerH - 6, Justification::centred);
+    g.setColour (accent.withAlpha (0.9f));
+    g.fillRect (12.0f, (float) headerH - 3.0f, (float) w - 24.0f, 2.0f);
+    g.setColour (Colours::black.withAlpha (0.5f));
+    g.fillRect (12.0f, (float) headerH - 1.0f, (float) w - 24.0f, 1.0f);
+
+    // Schrauben
+    ui::drawScrew (g, { 9.0f, 9.0f }, module.id + 1);
+    ui::drawScrew (g, { (float) w - 9.0f, 9.0f }, module.id + 2);
+    ui::drawScrew (g, { 9.0f, (float) h - 9.0f }, module.id + 3);
+    ui::drawScrew (g, { (float) w - 9.0f, (float) h - 9.0f }, module.id + 4);
 
     g.setFont (FontOptions (11.0f));
+
     for (int i = 0; i < (int) module.inputs().size(); ++i)
     {
         const auto c = getPortCentre (true, i);
-        g.setColour (ui::colours::jackIn.withAlpha (0.25f));
-        g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f);
-        g.setColour (module.isConnected (i) ? ui::colours::jackIn : ui::colours::background);
-        g.fillEllipse (c.x - 5.5f, c.y - 5.5f, 11.0f, 11.0f);
-        g.setColour (ui::colours::jackIn);
-        g.drawEllipse (c.x - 5.5f, c.y - 5.5f, 11.0f, 11.0f, 1.5f);
-        g.setColour (ui::colours::text);
-        g.drawText (module.inputs()[(size_t) i].name, (int) c.x + 11, (int) c.y - 8, getWidth() / 2 - 22, 16,
+        ui::drawJack (g, c, false);
+        g.setColour (Colour (0xffe8e8e2));
+        g.drawText (module.inputs()[(size_t) i].name, (int) c.x + 12, (int) c.y - 8, w / 2 - 24, 16,
                     Justification::centredLeft);
     }
 
     for (int i = 0; i < (int) module.outputs().size(); ++i)
     {
         const auto c = getPortCentre (false, i);
-        g.setColour (ui::colours::jackOut.withAlpha (0.25f));
-        g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f);
-        g.setColour (ui::colours::jackOut);
-        g.fillEllipse (c.x - 5.5f, c.y - 5.5f, 11.0f, 11.0f);
-        g.setColour (ui::colours::text);
-        g.drawText (module.outputs()[(size_t) i].name, getWidth() / 2 + 2, (int) c.y - 8, getWidth() / 2 - 24, 16,
-                    Justification::centredRight);
+        ui::drawJack (g, c, true);
+
+        // Ausgaenge: invertiert bedruckt (heller Balken, dunkle Schrift)
+        const auto text = module.outputs()[(size_t) i].name;
+        GlyphArrangement ga;
+        ga.addLineOfText (FontOptions (11.0f), text, 0.0f, 0.0f);
+        const float tw = ga.getBoundingBox (0, -1, true).getWidth();
+        const auto pill = Rectangle<float> (c.x - 12.0f - tw - 8.0f, c.y - 7.5f, tw + 10.0f, 15.0f);
+        g.setColour (Colour (0xffe2e2dc));
+        g.fillRoundedRectangle (pill, 2.0f);
+        g.setColour (Colour (0xff1b1c1f));
+        g.drawText (text, pill.toNearestInt(), Justification::centred);
     }
 }
 

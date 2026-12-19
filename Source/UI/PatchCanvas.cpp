@@ -176,43 +176,57 @@ Path PatchCanvas::makeCablePath (Point<float> a, Point<float> b)
 
 Colour PatchCanvas::cableColour (int id)
 {
-    return Colour::fromHSV (std::fmod ((float) id * 0.173f, 1.0f), 0.55f, 0.95f, 1.0f);
+    return Colour::fromHSV (std::fmod ((float) id * 0.173f + 0.02f, 1.0f), 0.65f, 0.85f, 1.0f);
 }
 
 void PatchCanvas::paint (Graphics& g)
 {
-    g.fillAll (ui::colours::background);
+    // Dunkles Rack-Gehaeuse mit leichter Struktur
+    g.setGradientFill (ColourGradient (Colour (0xff1d1e22), 0.0f, 0.0f, Colour (0xff111214), 0.0f, (float) getHeight(), false));
+    g.fillAll();
 
-    g.setColour (ui::colours::panelEdge.withAlpha (0.35f));
-    for (int x = 0; x < getWidth(); x += 40)
-        for (int y = 0; y < getHeight(); y += 40)
-            g.fillRect (x, y, 2, 2);
+    g.setColour (Colours::white.withAlpha (0.018f));
+    for (int y = 0; y < getHeight(); y += 3)
+        g.drawHorizontalLine (y, 0.0f, (float) getWidth());
 }
 
 void PatchCanvas::paintOverChildren (Graphics& g)
 {
     auto& patch = processor.getPatch();
 
+    auto drawCable = [&g] (const Path& path, Colour col, bool hot)
+    {
+        const float w = hot ? 5.2f : 4.2f;
+        g.setColour (Colours::black.withAlpha (0.38f));
+        g.strokePath (path, PathStrokeType (w + 1.5f, PathStrokeType::curved, PathStrokeType::rounded),
+                      AffineTransform::translation (2.0f, 5.0f));
+        g.setColour (col.darker (0.45f));
+        g.strokePath (path, PathStrokeType (w + 1.0f, PathStrokeType::curved, PathStrokeType::rounded));
+        g.setColour (col.brighter (hot ? 0.35f : 0.0f));
+        g.strokePath (path, PathStrokeType (w - 0.6f, PathStrokeType::curved, PathStrokeType::rounded));
+        g.setColour (Colours::white.withAlpha (0.32f));
+        g.strokePath (path, PathStrokeType (1.2f, PathStrokeType::curved, PathStrokeType::rounded),
+                      AffineTransform::translation (-0.9f, -0.9f));
+    };
+
     for (auto& c : patch.getCables())
     {
         const auto a = portPosition (c.srcModule, false, c.srcPort);
         const auto b = portPosition (c.dstModule, true, c.dstPort);
-        const auto path = makeCablePath (a, b);
         const bool hot = c.id == hoveredCable || c.id == selectedCable;
-
-        g.setColour (Colours::black.withAlpha (0.45f));
-        g.strokePath (path, PathStrokeType (hot ? 7.0f : 5.5f, PathStrokeType::curved, PathStrokeType::rounded),
-                      AffineTransform::translation (0.0f, 2.0f));
-        g.setColour (cableColour (c.id).brighter (hot ? 0.4f : 0.0f));
-        g.strokePath (path, PathStrokeType (hot ? 4.5f : 3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+        drawCable (makeCablePath (a, b), cableColour (c.id), hot);
+        ui::drawPlug (g, a, cableColour (c.id));
+        ui::drawPlug (g, b, cableColour (c.id));
     }
 
     if (drag.active)
     {
         const auto anchor = portPosition (drag.moduleId, drag.fromInput, drag.port);
         const auto path = drag.fromInput ? makeCablePath (drag.pos, anchor) : makeCablePath (anchor, drag.pos);
-        g.setColour (ui::colours::accent.withAlpha (0.9f));
-        g.strokePath (path, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+        const auto col = ui::colours::accent;
+        drawCable (path, col, true);
+        ui::drawPlug (g, anchor, col);
+        ui::drawPlug (g, drag.pos, col);
     }
 }
 
