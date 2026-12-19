@@ -77,4 +77,16 @@ struct EdgeDetector
         return r;
     }
 };
+
+/** Kurzer Impuls (1 ms) fuer Trigger-Ausgaenge. */
+struct PulseGen
+{
+    int left = 0;
+
+    void trigger (double sr) { left = left > 0 ? left : (int) (0.001 * sr) + 1; if (left < 1) left = 1; }
+    bool process() { const bool r = left > 0; if (left > 0) --left; return r; }
+};
+
+inline int floorDiv (int a, int b) { int q = a / b; return (a % b != 0 && ((a < 0) != (b < 0))) ? q - 1 : q; }
+inline int floorMod (int a, int b) { return a - floorDiv (a, b) * b; }
 } // namespace mod

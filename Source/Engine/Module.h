@@ -41,6 +41,7 @@ struct ProcessContext
     double bpm = 120.0;
     bool hostPlaying = false;
     bool hostHasPosition = false;
+    int timeSigNumerator = 4, timeSigDenominator = 4;
     double ppq = 0.0;                   // Position am Chunk-Anfang
     std::array<float, kNumMacros> macros {};
 };

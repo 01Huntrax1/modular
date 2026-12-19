@@ -64,3 +64,16 @@ Ein neues Modul besteht aus einer Klasse, die von `mod::Module` erbt (Ports und 
 ## Lizenz
 
 JUCE steht unter AGPLv3 oder einer kommerziellen Lizenz; das gilt auch fuer gebaute Plugins.
+
+## Cardinal / Fundamental modules
+
+Added categories **Sequencing** (SEQ3, Random, Quantizer, Octave, Switch 4:1, Switch 1:4, Pulses, Logic),
+**Utilities** (Compare, Mutes, 8vert, VCA 2, Crossfade) and **Host** (Host Time, MIDI CC, MIDI Gate).
+Ported modules use 0/1 gates and ±1 scaling in this engine.
+
+Not ported: polyphonic modules, wavetable VCO/LFO, momentary buttons (latching toggles are used).
+
+## License
+
+GPL-3.0-or-later (see `LICENSE`, `THIRD_PARTY.md`), because algorithms from VCV Fundamental and Cardinal
+are included. JUCE is used under AGPLv3 or a commercial licence. No Rack artwork is included.

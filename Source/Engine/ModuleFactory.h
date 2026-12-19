@@ -22,6 +22,7 @@ std::unique_ptr<Module> createModule (const juce::String& typeId);
 void registerSourceModules (std::vector<ModuleType>&);
 void registerProcessorModules (std::vector<ModuleType>&);
 void registerEffectModules (std::vector<ModuleType>&);
+void registerCardinalModules (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class ScopeModule : public Module

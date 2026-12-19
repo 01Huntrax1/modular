@@ -35,6 +35,8 @@ inline juce::Colour forCategory (const juce::String& cat)
     if (cat == "Modulation") return juce::Colour (0xff4ad6a0);
     if (cat == "Utilities")  return juce::Colour (0xffd9c04a);
     if (cat == "Effects")    return juce::Colour (0xffff7a59);
+    if (cat == "Sequencing") return juce::Colour (0xfff06292);
+    if (cat == "Host")       return juce::Colour (0xff80cbc4);
     return juce::Colour (0xff9aa3b5);
 }
 } // namespace colours

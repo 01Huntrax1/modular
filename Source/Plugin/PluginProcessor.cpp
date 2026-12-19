@@ -58,12 +58,14 @@ void ModularProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mid
     // Host-Transport
     double bpm = 120.0, ppq = 0.0;
     bool playing = false, hasPos = false;
+    int tsNum = 4, tsDen = 4;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
             if (auto b = pos->getBpm()) bpm = *b;
             if (auto q = pos->getPpqPosition()) { ppq = *q; hasPos = true; }
             playing = pos->getIsPlaying();
+            if (auto ts = pos->getTimeSignature()) { tsNum = ts->numerator; tsDen = ts->denominator; }
         }
 
     mod::ProcessContext ctx;
@@ -72,6 +74,8 @@ void ModularProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& mid
     ctx.bpm = bpm;
     ctx.hostPlaying = playing;
     ctx.hostHasPosition = hasPos;
+    ctx.timeSigNumerator = tsNum;
+    ctx.timeSigDenominator = tsDen;
     for (int i = 0; i < mod::kNumMacros; ++i)
         ctx.macros[(size_t) i] = macroParams[(size_t) i]->load();
 
