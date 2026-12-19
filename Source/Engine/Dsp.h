@@ -1,0 +1,80 @@
+#pragma once
+
+#include <cmath>
+#include <cstdint>
+
+namespace mod
+{
+constexpr float kPi = 3.14159265358979323846f;
+constexpr float kTwoPi = 6.28318530717958647692f;
+
+/** 0 V == C4 (MIDI-Note 60). */
+constexpr float kC4Hz = 261.6255653f;
+
+template <typename T>
+inline T clampv (T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+inline float polyBlep (float t, float dt)
+{
+    if (t < dt)
+    {
+        t /= dt;
+        return t + t - t * t - 1.0f;
+    }
+    if (t > 1.0f - dt)
+    {
+        t = (t - 1.0f) / dt;
+        return t * t + t + t + 1.0f;
+    }
+    return 0.0f;
+}
+
+/** Einpoliger Glaetter fuer Parameter. */
+struct Smooth
+{
+    float z = 0.0f, a = 1.0f;
+    bool init = false;
+
+    void setTime (float ms, double sr)
+    {
+        a = ms <= 0.0f ? 1.0f : 1.0f - std::exp (-1.0f / (0.001f * ms * (float) sr));
+    }
+
+    void snap (float v) { z = v; init = true; }
+
+    float next (float target)
+    {
+        if (! init) { z = target; init = true; }
+        z += a * (target - z);
+        return z;
+    }
+};
+
+struct Rng
+{
+    uint32_t s = 0x12345678u;
+
+    float white()
+    {
+        s ^= s << 13;
+        s ^= s >> 17;
+        s ^= s << 5;
+        return (float) (int32_t) s * (1.0f / 2147483648.0f);
+    }
+};
+
+/** Schmitt-Trigger fuer Gate/Clock-Eingaenge. */
+struct EdgeDetector
+{
+    bool high = false;
+
+    /** true bei steigender Flanke. */
+    bool rising (float v)
+    {
+        const bool now = high ? v > 0.3f : v > 0.6f;
+        const bool r = now && ! high;
+        high = now;
+        return r;
+    }
+};
+} // namespace mod

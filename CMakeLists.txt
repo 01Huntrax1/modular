@@ -1,0 +1,106 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(ModularSynth VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+option(MODULAR_BUILD_TESTS "Engine-Tests bauen" ON)
+option(MODULAR_BUILD_STANDALONE "Standalone-App bauen" ON)
+option(MODULAR_BUILD_PLUGIN "Plugin (VST3/AU) bauen" ON)
+
+# JUCE: entweder lokaler Checkout (-DMODULAR_JUCE_DIR=/pfad/zu/JUCE) oder automatisch per FetchContent.
+set(MODULAR_JUCE_TAG "8.0.15" CACHE STRING "JUCE Git-Tag, der geladen wird")
+set(MODULAR_JUCE_DIR "" CACHE PATH "Optionaler Pfad zu einem lokalen JUCE-Checkout")
+
+if(MODULAR_JUCE_DIR)
+    add_subdirectory(${MODULAR_JUCE_DIR} juce EXCLUDE_FROM_ALL)
+else()
+    include(FetchContent)
+    FetchContent_Declare(juce
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG ${MODULAR_JUCE_TAG}
+        GIT_SHALLOW ON)
+    FetchContent_MakeAvailable(juce)
+endif()
+
+# ---------------------------------------------------------------------------
+# Engine: Modul-System, Patch-Graph und DSP-Module (ohne GUI)
+# ---------------------------------------------------------------------------
+add_library(ModularEngine STATIC
+    Source/Engine/Module.cpp
+    Source/Engine/Patch.cpp
+    Source/Engine/ModuleFactory.cpp
+    Source/Engine/SourceModules.cpp
+    Source/Engine/ProcessorModules.cpp
+    Source/Engine/EffectModules.cpp
+    Source/Engine/Presets.cpp)
+
+target_include_directories(ModularEngine PUBLIC Source)
+target_link_libraries(ModularEngine
+    PUBLIC
+        juce::juce_core
+        juce::juce_audio_basics
+    PRIVATE
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+target_compile_definitions(ModularEngine PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0)
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+if(MODULAR_BUILD_TESTS)
+    enable_testing()
+    add_executable(ModularTests Tests/EngineTests.cpp)
+    target_link_libraries(ModularTests PRIVATE ModularEngine juce::juce_recommended_config_flags)
+    add_test(NAME EngineTests COMMAND ModularTests)
+endif()
+
+# ---------------------------------------------------------------------------
+# Plugin
+# ---------------------------------------------------------------------------
+if(MODULAR_BUILD_PLUGIN)
+    if(APPLE)
+        set(MODULAR_FORMATS VST3 AU)
+    else()
+        set(MODULAR_FORMATS VST3)
+    endif()
+    if(MODULAR_BUILD_STANDALONE)
+        list(APPEND MODULAR_FORMATS Standalone)
+    endif()
+
+    juce_add_plugin(ModularSynth
+        COMPANY_NAME "01Huntrax1"
+        PLUGIN_MANUFACTURER_CODE Hntx
+        PLUGIN_CODE Mdlr
+        IS_SYNTH TRUE
+        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_OUTPUT FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        VST3_CATEGORIES Instrument Synth
+        FORMATS ${MODULAR_FORMATS}
+        PRODUCT_NAME "Modular Synth")
+
+    target_sources(ModularSynth PRIVATE
+        Source/Plugin/PluginProcessor.cpp
+        Source/UI/ModularEditor.cpp
+        Source/UI/PatchCanvas.cpp
+        Source/UI/ModuleComponent.cpp)
+
+    target_compile_definitions(ModularSynth PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0)
+
+    target_link_libraries(ModularSynth
+        PRIVATE
+            ModularEngine
+            juce::juce_audio_utils
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags)
+endif()

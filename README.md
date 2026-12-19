@@ -1,0 +1,66 @@
+# Modular Synth Plugin
+
+Ein virtueller modularer Synthesizer als Plugin (VST3, AU auf macOS, Standalone), gebaut mit [JUCE](https://juce.com) 8 und C++17.
+Module werden im Editor per Drag-and-Drop mit Kabeln verbunden.
+
+## Module
+
+| Kategorie | Module |
+|---|---|
+| Sources | MIDI to CV, Audio In, Macros (Host-Automation), VCO, LFO, Noise, Clock, 8-Step-Sequencer |
+| Filters | VCF (State-Variable: LP/BP/HP/Notch), Ladder Filter (24/12 dB) |
+| Modulation | ADSR, Slew/Glide, Sample & Hold |
+| Utilities | VCA, Mixer 4, Attenuverter x2, Ring Mod/Mult, Scope |
+| Effects | Waveshaper, Delay, Reverb |
+| Output | Stereo-Ausgang mit Soft-Clip |
+
+## Bedienung
+
+* **Kabel:** von einer Buchse (rot = Ausgang, blau = Eingang) zur Gegenseite ziehen. Ein Kabel an einem Eingang aufnehmen und woanders absetzen steckt es um.
+* **Kabel loeschen:** anklicken und Entf druecken, oder Rechtsklick auf das Kabel.
+* **Module:** `+ Modul` oder Rechtsklick auf die Flaeche. Rechtsklick auf ein Modul: loeschen oder Parameter zuruecksetzen. Verschieben an der Kopfzeile.
+* **Regler:** ziehen, Doppelklick = Standardwert.
+* **Patches:** Presets im Dropdown, `Speichern...` / `Laden...` als `.modpatch` (JSON). Der Patch wird auch im DAW-Projekt gespeichert.
+* **Host-Automation:** 8 Makro-Parameter, im Patch ueber das Modul "Macros (Host)" als CV nutzbar.
+
+## Signalkonventionen
+
+* Audio/CV sind Float-Signale mit Audiorate. Audio liegt ca. bei -1..+1.
+* Pitch: 1 V/Oktave, 0 V = C4.
+* Gate/Trigger: 0 oder 1.
+* Mehrere Kabel auf einem Eingang werden summiert. Unverbundene Eingaenge liefern ihren Default (VCA-CV: 1).
+* Rueckkopplungen sind erlaubt und haben 1 Block (64 Samples) Latenz.
+* Der Patch ist monophon (letzte Taste hat Vorrang).
+
+## Bauen
+
+Voraussetzungen: CMake >= 3.22, C++17-Compiler. Unter Linux zusaetzlich:
+
+```
+sudo apt install libasound2-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+                 libfreetype-dev libfontconfig1-dev libgl1-mesa-dev libcurl4-openssl-dev
+```
+
+```
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+ctest --test-dir build        # Engine-Tests
+```
+
+JUCE wird automatisch per FetchContent geladen (Tag `MODULAR_JUCE_TAG`, Standard 8.0.15). Mit `-DMODULAR_JUCE_DIR=/pfad/zu/JUCE` kann ein lokaler Checkout verwendet werden.
+Die Binaries liegen unter `build/ModularSynth_artefacts/Release/`.
+
+## Aufbau
+
+```
+Source/Engine   Modul-System, Patch-Graph, DSP-Module, Presets (ohne GUI, getestet)
+Source/Plugin   AudioProcessor (MIDI, Host-Transport, State)
+Source/UI       Editor, Patch-Flaeche mit Kabeln, Modul-Komponenten
+Tests           Headless-Tests der Engine
+```
+
+Ein neues Modul besteht aus einer Klasse, die von `mod::Module` erbt (Ports und Parameter im Konstruktor, DSP in `process`), und einem Eintrag in der jeweiligen `register...Modules`-Funktion.
+
+## Lizenz
+
+JUCE steht unter AGPLv3 oder einer kommerziellen Lizenz; das gilt auch fuer gebaute Plugins.

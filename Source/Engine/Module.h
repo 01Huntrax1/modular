@@ -1,0 +1,151 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <array>
+#include <atomic>
+#include <memory>
+#include <utility>
+#include <vector>
+
+/*
+    Signalkonventionen
+    ------------------
+    * Audio und CV sind beides Float-Signale, 1 Sample pro Sample (Audiorate).
+    * Audio liegt ca. in -1..+1.
+    * Pitch-CV: 1 V/Oktave, 0 = C4 (MIDI-Note 60).
+    * Gate/Trigger: 0 oder 1 (Schwellen ~0.5).
+    * Unverbundene Eingaenge liefern ihren Default-Wert (meist 0, beim VCA 1).
+    * Mehrere Kabel auf einem Eingang werden summiert.
+*/
+
+namespace mod
+{
+/** Interne Blockgroesse. Rueckkopplungskabel haben 1 Block Latenz (= 64 Samples). */
+constexpr int kBlock = 64;
+constexpr int kNumMacros = 8;
+
+using Buffer = std::array<float, kBlock>;
+
+/** Pro Chunk (max. kBlock Samples) vom Host an die Module gereichte Daten. */
+struct ProcessContext
+{
+    const juce::MidiBuffer* midi = nullptr;
+    int blockStart = 0;                 // Offset des Chunks im Host-Block (fuer MIDI-Positionen)
+    const float* inL = nullptr;         // Audio-Eingang (kann null sein), bereits auf den Chunk versetzt
+    const float* inR = nullptr;
+    float* outL = nullptr;              // Ausgang, Output-Module addieren hier hinein
+    float* outR = nullptr;
+    double sampleRate = 44100.0;
+    double bpm = 120.0;
+    bool hostPlaying = false;
+    bool hostHasPosition = false;
+    double ppq = 0.0;                   // Position am Chunk-Anfang
+    std::array<float, kNumMacros> macros {};
+};
+
+struct ParamInfo
+{
+    enum class Type { Knob, Choice, Toggle };
+
+    juce::String id, name, unit;
+    Type type = Type::Knob;
+    float min = 0.0f, max = 1.0f, def = 0.0f;
+    float skewMid = 0.0f;   // 0 = linear, sonst Wert, der in der Reglermitte liegen soll
+    float step = 0.0f;
+    juce::StringArray choices;
+
+    static ParamInfo knob (juce::String id, juce::String name, float mn, float mx, float def,
+                           juce::String unit = {}, float skewMid = 0.0f, float step = 0.0f)
+    {
+        ParamInfo p;
+        p.id = std::move (id); p.name = std::move (name); p.unit = std::move (unit);
+        p.type = Type::Knob; p.min = mn; p.max = mx; p.def = def; p.skewMid = skewMid; p.step = step;
+        return p;
+    }
+
+    static ParamInfo choice (juce::String id, juce::String name, juce::StringArray items, int def = 0)
+    {
+        ParamInfo p;
+        p.id = std::move (id); p.name = std::move (name);
+        p.type = Type::Choice; p.min = 0.0f; p.max = (float) (items.size() - 1);
+        p.def = (float) def; p.step = 1.0f; p.choices = std::move (items);
+        return p;
+    }
+
+    static ParamInfo toggle (juce::String id, juce::String name, bool def = false)
+    {
+        ParamInfo p;
+        p.id = std::move (id); p.name = std::move (name);
+        p.type = Type::Toggle; p.min = 0.0f; p.max = 1.0f; p.def = def ? 1.0f : 0.0f; p.step = 1.0f;
+        return p;
+    }
+};
+
+class Patch;
+
+class Module
+{
+public:
+    struct Port { juce::String id, name; float def = 0.0f; };
+
+    explicit Module (juce::String type) : typeId (std::move (type)) {}
+    virtual ~Module() = default;
+
+    /** Wird bei jeder Aenderung der Samplerate aufgerufen. Hier Speicher allokieren. */
+    virtual void prepare (double sr) { sampleRate = sr; }
+    virtual void process (int numSamples) = 0;
+    virtual void reset() {}
+    /** Spalten des Regler-Rasters im Editor. */
+    virtual int uiColumns() const { return 3; }
+
+    const std::vector<Port>& inputs() const  { return inPorts; }
+    const std::vector<Port>& outputs() const { return outPorts; }
+    int numParams() const { return (int) params.size(); }
+    const ParamInfo& paramInfo (int i) const { return params[(size_t) i]->info; }
+
+    float getParam (int i) const { return params[(size_t) i]->value.load (std::memory_order_relaxed); }
+    void setParam (int i, float v);
+
+    int findParam (const juce::String& id) const;
+    int findInput (const juce::String& id) const;
+    int findOutput (const juce::String& id) const;
+    bool isConnected (int inputIndex) const { return ! links[(size_t) inputIndex].empty(); }
+    /** Letzter berechneter Block eines Ausgangs (fuer Tests und Anzeigen). */
+    const Buffer& getOutputBuffer (int i) const { return outBuf[(size_t) i]; }
+
+    int id = 0;
+    const juce::String typeId;
+    juce::String displayName, category;
+    float x = 0.0f, y = 0.0f;       // Position im Editor
+
+protected:
+    int addInput (juce::String portId, juce::String name, float def = 0.0f);
+    int addOutput (juce::String portId, juce::String name);
+    int addParam (ParamInfo info);
+
+    float p (int i) const { return getParam (i); }
+    const float* in (int i) const { return inPtr[(size_t) i]; }
+    float* out (int i) { return outBuf[(size_t) i].data(); }
+
+    double sampleRate = 44100.0;
+    const ProcessContext* ctx = nullptr;
+
+private:
+    friend class Patch;
+
+    struct ParamSlot
+    {
+        ParamInfo info;
+        std::atomic<float> value { 0.0f };
+    };
+
+    std::vector<Port> inPorts, outPorts;
+    std::vector<std::unique_ptr<ParamSlot>> params;
+    std::vector<Buffer> outBuf;
+    std::vector<Buffer> inScratch;
+    std::vector<const float*> inPtr;
+    std::vector<std::vector<std::pair<Module*, int>>> links;   // pro Eingang: (Quelle, Ausgangsindex)
+};
+} // namespace mod

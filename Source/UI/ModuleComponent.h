@@ -1,0 +1,62 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include "Engine/Module.h"
+
+class PatchCanvas;
+
+/** Grafische Darstellung eines Moduls: Kopfzeile, Regler, Buchsen. */
+class ModuleComponent : public juce::Component
+{
+public:
+    ModuleComponent (PatchCanvas& owner, mod::Module& m);
+    ~ModuleComponent() override;
+
+    struct PortHit { bool found = false; bool isInput = false; int index = -1; };
+
+    /** Mittelpunkt einer Buchse in lokalen Koordinaten. */
+    juce::Point<float> getPortCentre (bool isInput, int index) const;
+    PortHit hitTestPort (juce::Point<float> local) const;
+
+    mod::Module& getModule() { return module; }
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+
+    static constexpr int headerH = 24;
+    static constexpr int rowH = 20;
+    static constexpr int cellW = 56;
+    static constexpr int knobH = 64;
+
+private:
+    struct ParamControl
+    {
+        int paramIndex = 0;
+        std::unique_ptr<juce::Slider> slider;
+        std::unique_ptr<juce::Label> label;
+        std::unique_ptr<juce::ComboBox> combo;
+        std::unique_ptr<juce::ToggleButton> toggle;
+    };
+
+    class ScopeView;
+
+    void buildControls();
+    void layoutControls();
+    int portsTop() const;
+
+    PatchCanvas& canvas;
+    mod::Module& module;
+    std::vector<ParamControl> controls;
+    std::unique_ptr<ScopeView> scopeView;
+    juce::ComponentDragger dragger;
+
+    enum class Mode { None, MoveModule, DragCable };
+    Mode mode = Mode::None;
+    int controlsBottom = 0;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModuleComponent)
+};
