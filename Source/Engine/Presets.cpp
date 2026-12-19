@@ -18,7 +18,7 @@ struct Builder
 
 // Spaltenraster fuer die Positionen
 constexpr float c0 = 20.0f, c1 = 230.0f, c2 = 440.0f, c3 = 650.0f, c4 = 860.0f, c5 = 1070.0f;
-constexpr float r0 = 20.0f, r1 = 300.0f;
+constexpr float r0 = 20.0f, r1 = 340.0f;
 
 void buildEmpty (Patch& p)
 {
@@ -66,7 +66,7 @@ void buildFatBass (Patch& p)
     const int midi = b.add ("midi", c0, r0);
     const int saw = b.add ("vco", c1, r0);
     const int pulse = b.add ("vco", c1, r1);
-    const int sub = b.add ("vco", c1, r1 + 280);
+    const int sub = b.add ("vco", c1, r1 + 310);
     const int mix = b.add ("mixer", c2, r0);
     const int lad = b.add ("ladder", c3, r0);
     const int shp = b.add ("waveshaper", c4, r0);

@@ -16,7 +16,7 @@ public:
     void paint (Graphics& g) override
     {
         auto b = getLocalBounds().toFloat();
-        g.setColour (Colour (0xff101214));
+        g.setColour (Colour (0xff0b0b0e));
         g.fillRoundedRectangle (b, 3.0f);
         g.setColour (Colour (0xff3a3d42));
         g.drawHorizontalLine ((int) b.getCentreY(), b.getX(), b.getRight());
@@ -32,7 +32,7 @@ public:
             const float y = b.getCentreY() - v * b.getHeight() * 0.42f;
             if (i == 0) path.startNewSubPath (x, y); else path.lineTo (x, y);
         }
-        g.setColour (Colour (0xff4cff8a));
+        g.setColour (Colour (0xffe03a4e));
         g.strokePath (path, PathStrokeType (1.4f));
     }
 
@@ -53,7 +53,7 @@ ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
     layoutControls();
 
     const int rows = jmax ((int) module.inputs().size(), (int) module.outputs().size());
-    setSize (width, portsTop() + rows * rowH + 24);
+    setSize (width, portsTop() + rows * rowH + 22);
     setTopLeftPosition ((int) module.x, (int) module.y);
 }
 
@@ -77,7 +77,7 @@ void ModuleComponent::buildControls()
             s.setValue (module.getParam (i), dontSendNotification);
             s.setDoubleClickReturnValue (true, info.def);
             s.setTextBoxStyle (Slider::TextBoxBelow, false, cellW, 12);
-            s.setColour (Slider::textBoxTextColourId, ui::colours::printDark);
+            s.setColour (Slider::textBoxTextColourId, ui::colours::print);
             s.setColour (Slider::textBoxBackgroundColourId, Colours::transparentBlack);
             s.setColour (Slider::textBoxOutlineColourId, Colours::transparentBlack);
             s.setColour (Slider::textBoxHighlightColourId, Colour (0xff3d7fc4));
@@ -89,17 +89,17 @@ void ModuleComponent::buildControls()
 
             pc.label = std::make_unique<Label> (String(), info.name);
             pc.label->setJustificationType (Justification::centred);
-            pc.label->setColour (Label::textColourId, ui::colours::printDark);
+            pc.label->setColour (Label::textColourId, ui::colours::print);
             pc.label->setInterceptsMouseClicks (false, false);
             addAndMakeVisible (*pc.label);
         }
         else if (info.type == mod::ParamInfo::Type::Choice)
         {
             pc.combo = std::make_unique<ComboBox>();
-            pc.combo->setColour (ComboBox::backgroundColourId, Colour (0xffcfcfcf));
-            pc.combo->setColour (ComboBox::textColourId, ui::colours::printDark);
-            pc.combo->setColour (ComboBox::outlineColourId, Colour (0xff8a8a8a));
-            pc.combo->setColour (ComboBox::arrowColourId, ui::colours::printDark);
+            pc.combo->setColour (ComboBox::backgroundColourId, Colour (0xff2a2b33));
+            pc.combo->setColour (ComboBox::textColourId, ui::colours::print);
+            pc.combo->setColour (ComboBox::outlineColourId, Colour (0xff4a4b55));
+            pc.combo->setColour (ComboBox::arrowColourId, ui::colours::print);
             pc.combo->addItemList (info.choices, 1);
             pc.combo->setSelectedItemIndex ((int) std::round (module.getParam (i)), dontSendNotification);
             pc.combo->onChange = [this, i, c = pc.combo.get()] { module.setParam (i, (float) c->getSelectedItemIndex()); };
@@ -196,28 +196,49 @@ void ModuleComponent::paint (Graphics& g)
     const int w = getWidth(), h = getHeight();
     const auto full = getLocalBounds().toFloat();
 
-    // Schlagschatten der Platte auf dem Rack
-    g.setColour (Colours::black.withAlpha (0.35f));
-    g.fillRect (full.translated (2.0f, 3.0f));
-
-    // Helle, matte Frontplatte
-    g.setGradientFill (ColourGradient (Colour (0xffeaeaea), 0.0f, 0.0f, Colour (0xffdcdcdc), 0.0f, (float) h, false));
+    // Dunkle Frontplatte mit Verlauf und leichtem Diagonalglanz
+    g.setGradientFill (ColourGradient (Colour (0xff23242e), 0.0f, 0.0f, Colour (0xff09090c), 0.0f, (float) h, false));
     g.fillRect (full);
-    g.setColour (Colour (0xff8c8c8c));
+
+    {
+        Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (getLocalBounds());
+        for (int k = -1; k < 4; ++k)
+        {
+            Path band;
+            const float x = (float) k * (float) w * 0.55f;
+            band.addQuadrilateral (x, 0.0f, x + 26.0f, 0.0f, x + 26.0f + (float) h * 0.45f, (float) h,
+                                   x + (float) h * 0.45f, (float) h);
+            g.setColour (Colours::white.withAlpha (0.022f));
+            g.fillPath (band);
+        }
+    }
+
+    g.setColour (Colour (0xff000000));
     g.drawRect (full, 1.0f);
-    g.setColour (Colours::white.withAlpha (0.7f));
+    g.setColour (Colour (0xff3a3b48));
     g.drawRect (full.reduced (1.0f), 1.0f);
 
-    // Titel oben, Herstellerzeile unten
-    g.setColour (ui::colours::printDark);
-    g.setFont (FontOptions (12.5f, Font::bold));
-    g.drawText (module.displayName.toUpperCase(), 18, 3, w - 36, headerH - 6, Justification::centred);
-    g.setColour (ui::colours::printDim);
-    g.setFont (FontOptions (9.0f, Font::bold));
-    g.drawText ("MODULAR", 0, h - 15, w, 12, Justification::centred);
+    // Grosser Titel mit Trennlinie
+    const String title = module.displayName.toUpperCase();
+    float fs = 18.0f;
+    {
+        GlyphArrangement ga;
+        ga.addLineOfText (FontOptions (fs), title, 0.0f, 0.0f);
+        const float tw = ga.getBoundingBox (0, -1, true).getWidth();
+        const float avail = (float) w - 46.0f;
+        if (tw > avail) fs = jmax (10.0f, fs * avail / tw);
+    }
+    g.setColour (Colour (0xffe2e2e8));
+    g.setFont (FontOptions (fs));
+    g.drawText (title, 22, 4, w - 44, headerH - 12, Justification::centred);
+    g.setColour (Colour (0xff4a4b58));
+    g.fillRect (10.0f, (float) headerH - 6.0f, (float) w - 20.0f, 1.0f);
 
-    ui::drawScrew (g, { 9.0f, 9.0f }, module.id + 1);
-    ui::drawScrew (g, { (float) w - 9.0f, (float) h - 9.0f }, module.id + 2);
+    ui::drawScrew (g, { 11.0f, 11.0f }, 0);
+    ui::drawScrew (g, { (float) w - 11.0f, 11.0f }, 0);
+    ui::drawScrew (g, { 11.0f, (float) h - 11.0f }, 0);
+    ui::drawScrew (g, { (float) w - 11.0f, (float) h - 11.0f }, 0);
 
     g.setFont (FontOptions (11.0f));
 
@@ -225,26 +246,28 @@ void ModuleComponent::paint (Graphics& g)
     {
         const auto c = getPortCentre (true, i);
         ui::drawJack (g, c, false);
-        g.setColour (ui::colours::printDark);
-        g.drawText (module.inputs()[(size_t) i].name, (int) c.x + 13, (int) c.y - 8, w / 2 - 26, 16,
+        g.setColour (ui::colours::print);
+        g.drawText (module.inputs()[(size_t) i].name.toUpperCase(), (int) c.x + 13, (int) c.y - 8, w / 2 - 26, 16,
                     Justification::centredLeft);
     }
 
     for (int i = 0; i < (int) module.outputs().size(); ++i)
     {
         const auto c = getPortCentre (false, i);
-        const auto text = module.outputs()[(size_t) i].name;
+        const auto text = module.outputs()[(size_t) i].name.toUpperCase();
 
-        // Ausgaenge sitzen wie in VCV Rack auf einem dunklen Feld
+        // Ausgaenge sitzen auf einem hellgrauen, abgerundeten Feld
         GlyphArrangement ga;
         ga.addLineOfText (FontOptions (11.0f), text, 0.0f, 0.0f);
         const float tw = ga.getBoundingBox (0, -1, true).getWidth();
-        const auto box = Rectangle<float> (c.x - 13.0f - tw - 10.0f, c.y - 10.5f, tw + 10.0f + 13.0f + 14.0f, 21.0f);
+        const auto box = Rectangle<float> (c.x - 14.0f - tw - 10.0f, c.y - 11.0f, tw + 10.0f + 14.0f + 15.0f, 22.0f);
         g.setColour (ui::colours::outputBox);
-        g.fillRoundedRectangle (box, 4.0f);
+        g.fillRoundedRectangle (box, 6.0f);
+        g.setColour (Colours::white.withAlpha (0.35f));
+        g.drawRoundedRectangle (box.reduced (0.5f), 6.0f, 1.0f);
 
-        g.setColour (Colours::white);
-        g.drawText (text, Rectangle<int> ((int) (c.x - 13.0f - tw - 5.0f), (int) c.y - 8, (int) tw + 6, 16),
+        g.setColour (Colour (0xff1d1d22));
+        g.drawText (text, Rectangle<int> ((int) (c.x - 14.0f - tw - 5.0f), (int) c.y - 8, (int) tw + 6, 16),
                     Justification::centred);
         ui::drawJack (g, c, true);
     }

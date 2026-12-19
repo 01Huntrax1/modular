@@ -181,23 +181,22 @@ Colour PatchCanvas::cableColour (int id)
 
 void PatchCanvas::paint (Graphics& g)
 {
-    g.fillAll (Colour (0xff262626));
+    g.setGradientFill (ColourGradient (Colour (0xff2c2c30), 0.0f, 0.0f, Colour (0xff1c1c1f), 0.0f, (float) getHeight(), false));
+    g.fillAll();
 
-    // Rack-Schienen oben und unten: schwarze Leiste mit Montagelochern
+    // Silberne Rack-Schienen oben und unten mit Montagelochern
+    for (int rail : { 0, getHeight() - 16 })
     {
-        for (int rail : { 0, getHeight() - 14 })
+        g.setGradientFill (ColourGradient (Colour (0xffc9c9cd), 0.0f, (float) rail, Colour (0xff8e8e94), 0.0f, (float) rail + 16.0f, false));
+        g.fillRect (0, rail, getWidth(), 16);
+        g.setColour (Colour (0xff4a4a50));
+        g.drawHorizontalLine (rail + 15, 0.0f, (float) getWidth());
+        for (int x = 8; x < getWidth(); x += 30)
         {
-            g.setColour (Colour (0xff0f0f0f));
-            g.fillRect (0, rail, getWidth(), 14);
-            g.setColour (Colour (0xff3a3a3a));
-            g.drawHorizontalLine (rail, 0.0f, (float) getWidth());
-            for (int x = 7; x < getWidth(); x += 30)
-            {
-                g.setColour (Colour (0xff4a4a4a));
-                g.fillEllipse ((float) x - 3.5f, (float) rail + 3.5f, 7.0f, 7.0f);
-                g.setColour (Colour (0xff050505));
-                g.fillEllipse ((float) x - 2.5f, (float) rail + 4.5f, 5.0f, 5.0f);
-            }
+            g.setColour (Colour (0xff3a3a40));
+            g.fillEllipse ((float) x - 4.0f, (float) rail + 4.0f, 8.0f, 8.0f);
+            g.setColour (Colour (0xff0c0c0e));
+            g.fillEllipse ((float) x - 3.0f, (float) rail + 5.0f, 6.0f, 6.0f);
         }
     }
 }

@@ -27,10 +27,10 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
 
-    static constexpr int headerH = 24;
+    static constexpr int headerH = 36;
     static constexpr int rowH = 20;
     static constexpr int cellW = 56;
-    static constexpr int knobH = 64;
+    static constexpr int knobH = 70;
 
 private:
     struct ParamControl

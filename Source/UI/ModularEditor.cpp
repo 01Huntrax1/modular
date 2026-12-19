@@ -69,7 +69,7 @@ void ModularEditor::changeListenerCallback (ChangeBroadcaster*)
 void ModularEditor::paint (Graphics& g)
 {
     g.fillAll (ui::colours::background);
-    g.setColour (Colour (0xff2c2c2f));
+    g.setColour (Colour (0xff22222a));
     g.fillRect (0, 0, getWidth(), 40);
     g.setColour (Colours::black.withAlpha (0.8f));
     g.fillRect (0, 39, getWidth(), 1);
