@@ -48,8 +48,11 @@ ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
 {
     buildControls();
 
+    panelW = 135;
+    while (panelW < 600 && contentHeight (panelW) > moduleHeight)
+        panelW += hp;
     layoutControls();
-    setSize (moduleWidth(), totalHeight);
+    setSize (panelW, moduleHeight);
     setTopLeftPosition ((int) module.x, (int) module.y);
 }
 
@@ -119,20 +122,42 @@ void ModuleComponent::buildControls()
     }
 }
 
-int ModuleComponent::moduleWidth() const
-{
-    const int cols = jmax (1, module.uiColumns());
-    return ((jmax (150, cols * cellW + 16) + 14) / 15) * 15;
-}
+int ModuleComponent::gridCols() const { return jmax (1, (panelW - 16) / cellW); }
 
-int ModuleComponent::gridCols() const { return jmax (2, module.uiColumns()); }
+/** Hoehe, die der Inhalt bei gegebener Breite braucht (bestimmt die minimale Breite in HP). */
+int ModuleComponent::contentHeight (int width) const
+{
+    const int cols = jmax (1, (width - 16) / cellW);
+    auto rows = [cols] (int n) { return (n + cols - 1) / cols; };
+
+    int nKnob = 0, nCombo = 0, nToggle = 0;
+    for (int i = 0; i < module.numParams(); ++i)
+    {
+        switch (module.paramInfo (i).type)
+        {
+            case mod::ParamInfo::Type::Knob:   ++nKnob; break;
+            case mod::ParamInfo::Type::Choice: ++nCombo; break;
+            case mod::ParamInfo::Type::Toggle: ++nToggle; break;
+        }
+    }
+
+    const int nIn = (int) module.inputs().size();
+    const int nOut = (int) module.outputs().size();
+
+    int y = headerH;
+    if (nIn > 0) y += 2 + rows (nIn) * portRowH + 4;
+    y += rows (nKnob) * knobH + nCombo * 28 + (nToggle > 0 ? rows (nToggle) * 42 + 2 : 0);
+    if (dynamic_cast<mod::ScopeModule*> (&module) != nullptr) y += 76;
+    if (nOut > 0) y += 10 + rows (nOut) * portRowH + 4;
+    return y + 18;
+}
 
 void ModuleComponent::layoutControls()
 {
-    const int cols = jmax (1, module.uiColumns());
-    const int width = moduleWidth();
+    const int cols = gridCols();
+    const int width = panelW;
     const int cw = (width - 16) / cols;
-    const int gc = gridCols();
+    const int gc = cols;
     int y = headerH;
 
     // Eingaenge oben
@@ -180,10 +205,10 @@ void ModuleComponent::layoutControls()
     }
 
     // Ausgaenge als Block unten
-    outputsTop = y + 10;
     const int nOut = (int) module.outputs().size();
-    y = outputsTop + (nOut > 0 ? ((nOut + gc - 1) / gc) * portRowH : 0) + 4;
-    totalHeight = y + 14;
+    const int outRows = nOut > 0 ? (nOut + gc - 1) / gc : 0;
+    outputsTop = jmax (y + 10, moduleHeight - 18 - outRows * portRowH);
+    totalHeight = moduleHeight;
 }
 
 void ModuleComponent::resized() { layoutControls(); }
@@ -192,7 +217,7 @@ Point<float> ModuleComponent::getPortCentre (bool isInput, int index) const
 {
     const int gc = gridCols();
     const int n = isInput ? (int) module.inputs().size() : (int) module.outputs().size();
-    const float pcw = (float) (moduleWidth() - 16) / (float) gc;
+    const float pcw = (float) (panelW - 16) / (float) gc;
     const int row = index / gc, col = index % gc;
     const int inRow = jmin (gc, n - row * gc);
     const float x0 = 8.0f + (float) (gc - inRow) * pcw * 0.5f;
@@ -340,7 +365,7 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
     if (e.y < headerH)
     {
         mode = Mode::MoveModule;
-        dragger.startDraggingComponent (this, e);
+        dragOffset = e.getPosition();
         toFront (false);
     }
 }
@@ -353,10 +378,11 @@ void ModuleComponent::mouseDrag (const MouseEvent& e)
     }
     else if (mode == Mode::MoveModule)
     {
-        dragger.dragComponent (this, e, nullptr);
-        setTopLeftPosition (jmax (0, (getX() + 7) / 15 * 15), jmax (0, (getY() + 5) / 10 * 10));
-        module.x = (float) getX();
-        module.y = (float) getY();
+        const auto desired = e.getEventRelativeTo (&canvas).getPosition() - dragOffset;
+        const auto spot = canvas.findFreeSpot (this, desired);
+        setTopLeftPosition (spot);
+        module.x = (float) spot.x;
+        module.y = (float) spot.y;
         canvas.modulesMoved();
     }
 }

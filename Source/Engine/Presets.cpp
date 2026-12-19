@@ -18,7 +18,7 @@ struct Builder
 
 // Spaltenraster fuer die Positionen
 constexpr float c0 = 20.0f, c1 = 230.0f, c2 = 440.0f, c3 = 650.0f, c4 = 860.0f, c5 = 1070.0f;
-constexpr float r0 = 20.0f, r1 = 470.0f;
+constexpr float r0 = 16.0f, r1 = 428.0f;
 
 void buildEmpty (Patch& p)
 {
@@ -66,13 +66,13 @@ void buildFatBass (Patch& p)
     const int midi = b.add ("midi", c0, r0);
     const int saw = b.add ("vco", c1, r0);
     const int pulse = b.add ("vco", c1, r1);
-    const int sub = b.add ("vco", c1, r1 + 410);
+    const int sub = b.add ("vco", c1, r1);
     const int mix = b.add ("mixer", c2, r0);
     const int lad = b.add ("ladder", c3, r0);
     const int shp = b.add ("waveshaper", c4, r0);
     const int vca = b.add ("vca", c5, r0);
-    const int envA = b.add ("adsr", c3, r1 + 20);
-    const int envF = b.add ("adsr", c2, r1 + 20);
+    const int envA = b.add ("adsr", c3, r1);
+    const int envF = b.add ("adsr", c2, r1);
     const int out = b.add ("output", c5, r1);
 
     b.set (saw, "octave", -1.0f);
@@ -118,9 +118,9 @@ void buildSequencedPluck (Patch& p)
     const int vco = b.add ("vco", c2 + 60, r0);
     const int vcf = b.add ("vcf", c3 + 60, r0);
     const int vca = b.add ("vca", c4 + 60, r0);
-    const int env = b.add ("adsr", c2 + 60, r1 + 40);
-    const int dly = b.add ("delay", c3 + 60, r1 + 40);
-    const int rev = b.add ("reverb", c4 + 60, r1 + 40);
+    const int env = b.add ("adsr", c2 + 60, r1);
+    const int dly = b.add ("delay", c3 + 60, r1);
+    const int rev = b.add ("reverb", c4 + 60, r1);
     const int out = b.add ("output", c5 + 60, r0);
 
     b.set (clk, "bpm", 110.0f);
@@ -157,13 +157,13 @@ void buildWobblePad (Patch& p)
     Builder b { p };
     const int midi = b.add ("midi", c0, r0);
     const int vco1 = b.add ("vco", c1, r0);
-    const int vco2 = b.add ("vco", c1, r1 + 100);
+    const int vco2 = b.add ("vco", c1, r1);
     const int mix = b.add ("mixer", c2, r0);
     const int vcf = b.add ("vcf", c3, r0);
-    const int lfo = b.add ("lfo", c2, r1 + 100);
-    const int env = b.add ("adsr", c3, r1 + 100);
+    const int lfo = b.add ("lfo", c2, r1);
+    const int env = b.add ("adsr", c3, r1);
     const int vca = b.add ("vca", c4, r0);
-    const int rev = b.add ("reverb", c4, r1 + 100);
+    const int rev = b.add ("reverb", c4, r1);
     const int out = b.add ("output", c5, r0);
 
     b.set (vco1, "pw", 0.4f);
@@ -201,11 +201,11 @@ void buildFmBell (Patch& p)
     Builder b { p };
     const int midi = b.add ("midi", c0, r0);
     const int mod = b.add ("vco", c1, r0);
-    const int car = b.add ("vco", c1, r1 + 80);
+    const int car = b.add ("vco", c1, r1);
     const int envM = b.add ("adsr", c2, r0);
-    const int envA = b.add ("adsr", c2, r1 + 80);
+    const int envA = b.add ("adsr", c2, r1);
     const int amt = b.add ("vca", c3, r0);
-    const int vca = b.add ("vca", c3, r1 + 80);
+    const int vca = b.add ("vca", c3, r1);
     const int rev = b.add ("reverb", c4, r0);
     const int out = b.add ("output", c5, r0);
 

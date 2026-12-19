@@ -2,6 +2,9 @@
 #include "Look.h"
 #include "Engine/ModuleFactory.h"
 
+#include <algorithm>
+#include <map>
+
 using namespace juce;
 
 PatchCanvas::PatchCanvas (ModularProcessor& p) : processor (p)
@@ -10,7 +13,7 @@ PatchCanvas::PatchCanvas (ModularProcessor& p) : processor (p)
     rebuild();
 }
 
-void PatchCanvas::rebuild()
+void PatchCanvas::rebuild (bool compactRows)
 {
     components.clear();
     hoveredCable = selectedCable = -1;
@@ -20,6 +23,38 @@ void PatchCanvas::rebuild()
     {
         auto* c = components.add (new ModuleComponent (*this, *m));
         addAndMakeVisible (c);
+    }
+
+    // Alle Module ins Rack-Raster einsortieren (Reihe, HP-Spalte, ohne Ueberlappung)
+    juce::Array<ModuleComponent*> placed;
+    for (auto* c : components)
+    {
+        const auto spot = findSpot (c, c->getPosition(), placed);
+        c->setTopLeftPosition (spot);
+        c->getModule().x = (float) spot.x;
+        c->getModule().y = (float) spot.y;
+        placed.add (c);
+    }
+
+    // Optional: Luecken schliessen, Module liegen dann wie im echten Rack direkt nebeneinander
+    if (compactRows)
+    {
+        std::map<int, std::vector<ModuleComponent*>> byRow;
+        for (auto* c : components)
+            byRow[c->getY()].push_back (c);
+
+        for (auto& entry : byRow)
+        {
+            auto& row = entry.second;
+            std::sort (row.begin(), row.end(), [] (auto* a, auto* b) { return a->getX() < b->getX(); });
+            int x = 0;
+            for (auto* c : row)
+            {
+                c->setTopLeftPosition (x, c->getY());
+                c->getModule().x = (float) x;
+                x += c->getWidth();
+            }
+        }
     }
 
     updateSize();
@@ -33,16 +68,73 @@ void PatchCanvas::setMinimumSize (int w, int h)
     updateSize();
 }
 
+int PatchCanvas::numRows() const
+{
+    int rows = 1;
+    for (auto* mc : components)
+        rows = jmax (rows, (mc->getY() - ModuleComponent::railH) / ModuleComponent::rowPitch + 1);
+    return rows;
+}
+
 void PatchCanvas::updateSize()
 {
-    int w = minW, h = minH;
-    for (auto* c : components)
-    {
-        w = jmax (w, c->getRight() + 300);
-        h = jmax (h, c->getBottom() + 200);
-    }
+    // Immer eine freie Reihe unter dem letzten Modul, mindestens so viele Reihen wie das Fenster fasst
+    const int rows = jmax (numRows() + 1, (minH + ModuleComponent::rowPitch - 1) / ModuleComponent::rowPitch);
+    const int w = rowWidth();
+    const int h = rows * ModuleComponent::rowPitch;
     if (w != getWidth() || h != getHeight())
         setSize (w, h);
+}
+
+Point<int> PatchCanvas::findSpot (ModuleComponent* moving, Point<int> desired, const Array<ModuleComponent*>& obstacles) const
+{
+    using MC = ModuleComponent;
+    const int w = moving->getWidth();
+    const int maxX = ((rowWidth() - w) / MC::hp) * MC::hp;
+
+    int highestRow = 0;
+    for (auto* o : obstacles)
+        highestRow = jmax (highestRow, (o->getY() - MC::railH) / MC::rowPitch);
+    const int maxRow = highestRow + 1;
+
+    const int row0 = jlimit (0, maxRow, (int) std::lround ((double) (desired.y - MC::railH) / MC::rowPitch));
+    const int x0 = jlimit (0, maxX, (int) std::lround ((double) desired.x / MC::hp) * MC::hp);
+
+    auto free = [&] (int row, int x)
+    {
+        const int y = row * MC::rowPitch + MC::railH;
+        for (auto* o : obstacles)
+            if (o != moving && o->getY() == y && x < o->getRight() && x + w > o->getX())
+                return false;
+        return true;
+    };
+
+    for (int dr = 0; dr <= maxRow + 1; ++dr)
+        for (int sign : { 1, -1 })
+        {
+            if (dr == 0 && sign == -1) continue;
+            const int row = row0 + sign * dr;
+            if (row < 0 || row > maxRow) continue;
+
+            for (int d = 0; d <= maxX; d += MC::hp)
+                for (int s : { 1, -1 })
+                {
+                    if (d == 0 && s == -1) continue;
+                    const int x = x0 + s * d;
+                    if (x < 0 || x > maxX) continue;
+                    if (free (row, x))
+                        return { x, row * MC::rowPitch + MC::railH };
+                }
+        }
+
+    return moving->getPosition();
+}
+
+Point<int> PatchCanvas::findFreeSpot (ModuleComponent* moving, Point<int> desired) const
+{
+    Array<ModuleComponent*> all;
+    for (auto* c : components) all.add (c);
+    return findSpot (moving, desired, all);
 }
 
 void PatchCanvas::modulesMoved()
@@ -181,22 +273,34 @@ Colour PatchCanvas::cableColour (int id)
 
 void PatchCanvas::paint (Graphics& g)
 {
-    g.setGradientFill (ColourGradient (Colour (0xff2c2c30), 0.0f, 0.0f, Colour (0xff1c1c1f), 0.0f, (float) getHeight(), false));
-    g.fillAll();
+    using MC = ModuleComponent;
+    g.fillAll (Colour (0xff1b1b1e));
 
-    // Silberne Rack-Schienen oben und unten mit Montagelochern
-    for (int rail : { 0, getHeight() - 16 })
+    const int rows = getHeight() / MC::rowPitch;
+    for (int row = 0; row < rows; ++row)
     {
-        g.setGradientFill (ColourGradient (Colour (0xffc9c9cd), 0.0f, (float) rail, Colour (0xff8e8e94), 0.0f, (float) rail + 16.0f, false));
-        g.fillRect (0, rail, getWidth(), 16);
-        g.setColour (Colour (0xff4a4a50));
-        g.drawHorizontalLine (rail + 15, 0.0f, (float) getWidth());
-        for (int x = 8; x < getWidth(); x += 30)
+        const int top = row * MC::rowPitch;
+
+        // Hintergrund der Reihe (Gehaeuse-Innenraum)
+        g.setGradientFill (ColourGradient (Colour (0xff2e2e33), 0.0f, (float) top, Colour (0xff202024),
+                                           0.0f, (float) (top + MC::rowPitch), false));
+        g.fillRect (0, top, getWidth(), MC::rowPitch);
+
+        // Obere und untere Schiene mit Montagelochern (alle 2 HP ein Loch)
+        for (int rail : { top, top + MC::railH + MC::moduleHeight })
         {
-            g.setColour (Colour (0xff3a3a40));
-            g.fillEllipse ((float) x - 4.0f, (float) rail + 4.0f, 8.0f, 8.0f);
-            g.setColour (Colour (0xff0c0c0e));
-            g.fillEllipse ((float) x - 3.0f, (float) rail + 5.0f, 6.0f, 6.0f);
+            g.setGradientFill (ColourGradient (Colour (0xffcbcbcf), 0.0f, (float) rail, Colour (0xff8c8c92),
+                                               0.0f, (float) rail + (float) MC::railH, false));
+            g.fillRect (0, rail, getWidth(), MC::railH);
+            g.setColour (Colour (0xff4a4a50));
+            g.drawHorizontalLine (rail + MC::railH - 1, 0.0f, (float) getWidth());
+            for (int x = MC::hp; x < getWidth(); x += MC::hp * 2)
+            {
+                g.setColour (Colour (0xff3a3a40));
+                g.fillEllipse ((float) x - 4.5f, (float) rail + 3.5f, 9.0f, 9.0f);
+                g.setColour (Colour (0xff0c0c0e));
+                g.fillEllipse ((float) x - 3.5f, (float) rail + 4.5f, 7.0f, 7.0f);
+            }
         }
     }
 }

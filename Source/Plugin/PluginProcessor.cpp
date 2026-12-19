@@ -14,6 +14,7 @@ ModularProcessor::ModularProcessor()
 
     // Startpatch
     mod::factoryPresets()[(size_t) currentProgram].build (patch);
+    compactNext = true;
 }
 
 AudioProcessorValueTreeState::ParameterLayout ModularProcessor::createLayout()
@@ -145,13 +146,15 @@ void ModularProcessor::loadFactoryPreset (int index)
 {
     currentProgram = index;
     mod::factoryPresets()[(size_t) index].build (patch);
+    compactNext = true;
     sendChangeMessage();
 }
 
 void ModularProcessor::clearPatch()
 {
     patch.clear();
-    patch.addModule ("output", 600.0f, 20.0f);
+    patch.addModule ("output", 0.0f, 16.0f);
+    compactNext = true;
     sendChangeMessage();
 }
 

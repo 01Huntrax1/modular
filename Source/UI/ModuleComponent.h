@@ -27,10 +27,15 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
 
-    static constexpr int headerH = 36;
-    static constexpr int portRowH = 44;
-    static constexpr int cellW = 56;
-    static constexpr int knobH = 76;
+    // Eurorack-Raster: feste Hoehe (3U), Breite in HP (1 HP = 15 px), Reihen mit je 2 Schienen
+    static constexpr int moduleHeight = 380;
+    static constexpr int hp = 15;
+    static constexpr int railH = 16;
+    static constexpr int rowPitch = moduleHeight + 2 * railH;
+    static constexpr int headerH = 32;
+    static constexpr int portRowH = 40;
+    static constexpr int cellW = 54;
+    static constexpr int knobH = 78;
 
 private:
     struct ParamControl
@@ -46,14 +51,16 @@ private:
 
     void buildControls();
     void layoutControls();
-    int moduleWidth() const;
+    int moduleWidth() const { return panelW; }
+    int contentHeight (int width) const;
     int gridCols() const;
 
     PatchCanvas& canvas;
     mod::Module& module;
     std::vector<ParamControl> controls;
     std::unique_ptr<ScopeView> scopeView;
-    juce::ComponentDragger dragger;
+    juce::Point<int> dragOffset;
+    int panelW = 150;
 
     enum class Mode { None, MoveModule, DragCable };
     Mode mode = Mode::None;

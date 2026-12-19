@@ -40,9 +40,10 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     addAndMakeVisible (viewport);
 
     setResizable (true, true);
-    setResizeLimits (700, 450, 2400, 1600);
-    setSize (1180, 720);
+    setResizeLimits (700, 450, 2800, 1800);
+    setSize (1280, 880);
 
+    canvas.rebuild (processor.takeCompactRequest());
     processor.addChangeListener (this);
 }
 
@@ -62,7 +63,7 @@ void ModularEditor::refreshPresetBox()
 
 void ModularEditor::changeListenerCallback (ChangeBroadcaster*)
 {
-    canvas.rebuild();
+    canvas.rebuild (processor.takeCompactRequest());
     presetBox.setSelectedItemIndex (processor.getCurrentProgram(), dontSendNotification);
 }
 

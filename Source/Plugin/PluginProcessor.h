@@ -43,6 +43,9 @@ public:
     void loadFactoryPreset (int index);
     void clearPatch();
 
+    /** True genau einmal nach dem Laden eines Factory-Presets: Editor schliesst dann Luecken im Rack. */
+    bool takeCompactRequest() { return compactNext.exchange (false); }
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
@@ -53,6 +56,7 @@ private:
     juce::AudioBuffer<float> inputCopy;
     std::vector<float> scratchR;
     int currentProgram = 1;
+    std::atomic<bool> compactNext { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModularProcessor)
 };

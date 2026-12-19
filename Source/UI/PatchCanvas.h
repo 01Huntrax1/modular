@@ -12,7 +12,7 @@ public:
     explicit PatchCanvas (ModularProcessor& p);
 
     /** Baut alle Modul-Komponenten aus dem Patch neu auf. */
-    void rebuild();
+    void rebuild (bool compactRows = false);
 
     void showAddMenu (juce::Point<int> where);
     void addModuleAt (const juce::String& typeId, juce::Point<int> where);
@@ -24,6 +24,9 @@ public:
     void continueCableDrag (juce::Point<float> canvasPos);
     void endCableDrag (juce::Point<float> canvasPos);
     void modulesMoved();
+
+    /** Naechster freier Rasterplatz (Reihe + HP-Spalte) fuer ein Modul; beruecksichtigt alle anderen Module. */
+    juce::Point<int> findFreeSpot (ModuleComponent* moving, juce::Point<int> desired) const;
 
     juce::Point<float> portPosition (int moduleId, bool isInput, int port) const;
     ModularProcessor& getProcessor() { return processor; }
@@ -41,6 +44,10 @@ private:
     static juce::Path makeCablePath (juce::Point<float> a, juce::Point<float> b);
     static juce::Colour cableColour (int cableId);
     void updateSize();
+    juce::Point<int> findSpot (ModuleComponent* moving, juce::Point<int> desired,
+                               const juce::Array<ModuleComponent*>& obstacles) const;
+    int rowWidth() const { return juce::jmax (minW, 1500); }
+    int numRows() const;
 
     ModularProcessor& processor;
     juce::OwnedArray<ModuleComponent> components;
