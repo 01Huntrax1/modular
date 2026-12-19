@@ -1,32 +1,41 @@
-name: Build
+name: Build VST3
+on: [workflow_dispatch, push]
 
-on:
-  push:
-    branches: [main, master]
-  pull_request:
+# a newer push makes the build of the older one pointless
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-
-      - name: Linux-Abhaengigkeiten
-        if: runner.os == 'Linux'
+      - name: Get JUCE
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev \
-            libxcursor-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev libcurl4-openssl-dev
-
-      - name: Konfigurieren
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
-
-      - name: Bauen
-        run: cmake --build build --config Release -j 4
-
+          git init JUCE
+          git -C JUCE fetch --depth 1 https://github.com/juce-framework/JUCE.git 454fe891acc8204f99f4ef1e3a28c84b1a4da145
+          git -C JUCE checkout FETCH_HEAD
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      # compiled objects are cached between runs: JUCE only rebuilds when it changed
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DMODULAR_JUCE_DIR=${{ github.workspace }}/JUCE
+      - name: Build
+        run: cmake --build build --parallel
       - name: Tests
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build --output-on-failure
+      - name: Cache statistics
+        if: always()
+        run: sccache --show-stats
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModularSynth-VST3-${{ runner.os }}
+          path: build/ModularSynth_artefacts/Release/VST3/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModularSynth-Standalone-${{ runner.os }}
+          path: build/ModularSynth_artefacts/Release/Standalone/
