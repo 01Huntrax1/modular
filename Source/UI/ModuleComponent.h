@@ -28,9 +28,9 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
     static constexpr int headerH = 36;
-    static constexpr int rowH = 20;
+    static constexpr int portRowH = 44;
     static constexpr int cellW = 56;
-    static constexpr int knobH = 70;
+    static constexpr int knobH = 76;
 
 private:
     struct ParamControl
@@ -46,7 +46,8 @@ private:
 
     void buildControls();
     void layoutControls();
-    int portsTop() const;
+    int moduleWidth() const;
+    int gridCols() const;
 
     PatchCanvas& canvas;
     mod::Module& module;
@@ -56,7 +57,7 @@ private:
 
     enum class Mode { None, MoveModule, DragCable };
     Mode mode = Mode::None;
-    int controlsBottom = 0;
+    int inputsTop = 0, outputsTop = 0, totalHeight = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModuleComponent)
 };

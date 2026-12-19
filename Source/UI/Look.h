@@ -152,23 +152,32 @@ public:
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& t, bool, bool) override
     {
         const auto b = t.getLocalBounds().toFloat();
-        const auto sw = juce::Rectangle<float> (b.getX() + 2.0f, b.getCentreY() - 6.0f, 24.0f, 12.0f);
         const bool on = t.getToggleState();
-
-        g.setColour (juce::Colour (0xff5c5d68));
-        g.fillRoundedRectangle (sw.expanded (1.0f), 7.0f);
-        g.setColour (on ? juce::Colour (0xff3b9ae0) : juce::Colour (0xff1d1d1d));
-        g.fillRoundedRectangle (sw, 6.0f);
-
-        const float kx = on ? sw.getRight() - 6.0f : sw.getX() + 6.0f;
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff4f4f4), kx - 3.0f, sw.getY(),
-                                                 juce::Colour (0xff9a9a9a), kx + 3.0f, sw.getBottom(), false));
-        g.fillEllipse (kx - 5.0f, sw.getCentreY() - 5.0f, 10.0f, 10.0f);
 
         g.setColour (colours::print);
         g.setFont (juce::FontOptions (11.0f));
-        g.drawText (t.getButtonText(), (int) sw.getRight() + 6, 0, t.getWidth() - (int) sw.getRight() - 6,
-                    t.getHeight(), juce::Justification::centredLeft);
+        g.drawText (t.getButtonText().toUpperCase(), b.withHeight (13.0f), juce::Justification::centred);
+
+        const juce::Point<float> c (b.getCentreX(), b.getY() + 27.0f);
+        const float r = 9.5f;
+
+        if (on)
+        {
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xffff4a5c).withAlpha (0.55f), c.x, c.y,
+                                                     juce::Colour (0xffff4a5c).withAlpha (0.0f), c.x + 17.0f, c.y, true));
+            g.fillEllipse (c.x - 17.0f, c.y - 17.0f, 34.0f, 34.0f);
+        }
+
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.fillEllipse (c.x - r - 1.5f, c.y - r - 0.5f, (r + 1.5f) * 2.0f, (r + 1.5f) * 2.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff9a9aa2), c.x - r, c.y - r, juce::Colour (0xff4c4c54),
+                                                 c.x + r, c.y + r, false));
+        g.fillEllipse (c.x - r - 1.0f, c.y - r - 1.0f, (r + 1.0f) * 2.0f, (r + 1.0f) * 2.0f);
+        g.setGradientFill (juce::ColourGradient (on ? juce::Colour (0xffff8a96) : juce::Colour (0xffb8a6aa),
+                                                 c.x - 3.0f, c.y - 4.0f,
+                                                 on ? juce::Colour (0xffd8344a) : juce::Colour (0xff7e6e72),
+                                                 c.x + 4.0f, c.y + 5.0f, false));
+        g.fillEllipse (c.x - r + 2.5f, c.y - r + 2.5f, (r - 2.5f) * 2.0f, (r - 2.5f) * 2.0f);
     }
 
     juce::Font getComboBoxFont (juce::ComboBox&) override { return juce::Font (juce::FontOptions (12.0f)); }

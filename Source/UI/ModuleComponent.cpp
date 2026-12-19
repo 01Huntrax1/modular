@@ -48,12 +48,8 @@ ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
 {
     buildControls();
 
-    const int cols = jmax (1, module.uiColumns());
-    const int width = ((jmax (150, cols * cellW + 16) + 14) / 15) * 15;
     layoutControls();
-
-    const int rows = jmax ((int) module.inputs().size(), (int) module.outputs().size());
-    setSize (width, portsTop() + rows * rowH + 22);
+    setSize (moduleWidth(), totalHeight);
     setTopLeftPosition ((int) module.x, (int) module.y);
 }
 
@@ -87,7 +83,7 @@ void ModuleComponent::buildControls()
             s.onValueChange = [this, i, &s] { module.setParam (i, (float) s.getValue()); };
             addAndMakeVisible (s);
 
-            pc.label = std::make_unique<Label> (String(), info.name);
+            pc.label = std::make_unique<Label> (String(), info.name.toUpperCase());
             pc.label->setJustificationType (Justification::centred);
             pc.label->setColour (Label::textColourId, ui::colours::print);
             pc.label->setInterceptsMouseClicks (false, false);
@@ -123,14 +119,28 @@ void ModuleComponent::buildControls()
     }
 }
 
+int ModuleComponent::moduleWidth() const
+{
+    const int cols = jmax (1, module.uiColumns());
+    return ((jmax (150, cols * cellW + 16) + 14) / 15) * 15;
+}
+
+int ModuleComponent::gridCols() const { return jmax (2, module.uiColumns()); }
+
 void ModuleComponent::layoutControls()
 {
     const int cols = jmax (1, module.uiColumns());
-    const int width = ((jmax (150, cols * cellW + 16) + 14) / 15) * 15;
+    const int width = moduleWidth();
     const int cw = (width - 16) / cols;
-    int y = headerH + 4;
+    const int gc = gridCols();
+    int y = headerH;
 
-    // Regler im Raster
+    // Eingaenge oben
+    inputsTop = y + 2;
+    const int nIn = (int) module.inputs().size();
+    if (nIn > 0) y = inputsTop + ((nIn + gc - 1) / gc) * portRowH + 4;
+
+    // Regler im Raster, Beschriftung darueber
     int n = 0;
     for (auto& c : controls)
     {
@@ -148,20 +158,20 @@ void ModuleComponent::layoutControls()
         if (c.combo != nullptr)
         {
             c.combo->setBounds (8, y, width - 16, 22);
-            y += 26;
+            y += 28;
         }
 
-    // Schalter im Raster
+    // Schalter als Tasten im Raster
     n = 0;
     for (auto& c : controls)
     {
         if (c.toggle == nullptr) continue;
         const int cx = 8 + (n % cols) * cw;
-        const int cy = y + (n / cols) * 22;
-        c.toggle->setBounds (cx, cy, cw, 22);
+        const int cy = y + (n / cols) * 42;
+        c.toggle->setBounds (cx, cy, cw, 40);
         ++n;
     }
-    if (n > 0) y += ((n + cols - 1) / cols) * 22 + 2;
+    if (n > 0) y += ((n + cols - 1) / cols) * 42 + 2;
 
     if (scopeView != nullptr)
     {
@@ -169,17 +179,25 @@ void ModuleComponent::layoutControls()
         y += 76;
     }
 
-    controlsBottom = y;
+    // Ausgaenge als Block unten
+    outputsTop = y + 10;
+    const int nOut = (int) module.outputs().size();
+    y = outputsTop + (nOut > 0 ? ((nOut + gc - 1) / gc) * portRowH : 0) + 4;
+    totalHeight = y + 14;
 }
 
 void ModuleComponent::resized() { layoutControls(); }
 
-int ModuleComponent::portsTop() const { return controlsBottom + 4; }
-
 Point<float> ModuleComponent::getPortCentre (bool isInput, int index) const
 {
-    const float y = (float) (portsTop() + index * rowH + rowH / 2);
-    return { isInput ? 14.0f : (float) getWidth() - 14.0f, y };
+    const int gc = gridCols();
+    const int n = isInput ? (int) module.inputs().size() : (int) module.outputs().size();
+    const float pcw = (float) (moduleWidth() - 16) / (float) gc;
+    const int row = index / gc, col = index % gc;
+    const int inRow = jmin (gc, n - row * gc);
+    const float x0 = 8.0f + (float) (gc - inRow) * pcw * 0.5f;
+    return { x0 + (float) col * pcw + pcw * 0.5f,
+             (float) ((isInput ? inputsTop : outputsTop) + row * portRowH + 26) };
 }
 
 ModuleComponent::PortHit ModuleComponent::hitTestPort (Point<float> p) const
@@ -242,32 +260,44 @@ void ModuleComponent::paint (Graphics& g)
 
     g.setFont (FontOptions (11.0f));
 
+    // Eingaenge: Beschriftung ueber der Buchse
+    const float pcw = (float) (w - 16) / (float) gridCols();
     for (int i = 0; i < (int) module.inputs().size(); ++i)
     {
         const auto c = getPortCentre (true, i);
-        ui::drawJack (g, c, false);
         g.setColour (ui::colours::print);
-        g.drawText (module.inputs()[(size_t) i].name.toUpperCase(), (int) c.x + 13, (int) c.y - 8, w / 2 - 26, 16,
-                    Justification::centredLeft);
+        g.drawText (module.inputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - pcw * 0.5f, c.y - 25.0f, pcw, 13.0f),
+                    Justification::centred);
+        ui::drawJack (g, c, false);
     }
 
-    for (int i = 0; i < (int) module.outputs().size(); ++i)
+    // Trennlinie ueber dem Ausgangsblock
+    if (! module.outputs().empty())
+    {
+        g.setColour (Colour (0xff4a4b58));
+        g.fillRect (10.0f, (float) outputsTop - 6.0f, (float) w - 20.0f, 1.0f);
+    }
+
+    // Ausgaenge: hellgraue Felder, Beschriftung ueber der Buchse
+    const int gc = gridCols();
+    const int nOut = (int) module.outputs().size();
+    for (int row = 0; row * gc < nOut; ++row)
+    {
+        const int inRow = jmin (gc, nOut - row * gc);
+        const float x0 = 8.0f + (float) (gc - inRow) * pcw * 0.5f;
+        const auto box = Rectangle<float> (x0 + 2.0f, (float) (outputsTop + row * portRowH), pcw * (float) inRow - 4.0f,
+                                           (float) portRowH - 4.0f);
+        g.setGradientFill (ColourGradient (Colour (0xffd2d2d6), 0.0f, box.getY(), Colour (0xffb4b4ba), 0.0f, box.getBottom(), false));
+        g.fillRoundedRectangle (box, 7.0f);
+        g.setColour (Colours::white.withAlpha (0.4f));
+        g.drawRoundedRectangle (box.reduced (0.5f), 7.0f, 1.0f);
+    }
+
+    for (int i = 0; i < nOut; ++i)
     {
         const auto c = getPortCentre (false, i);
-        const auto text = module.outputs()[(size_t) i].name.toUpperCase();
-
-        // Ausgaenge sitzen auf einem hellgrauen, abgerundeten Feld
-        GlyphArrangement ga;
-        ga.addLineOfText (FontOptions (11.0f), text, 0.0f, 0.0f);
-        const float tw = ga.getBoundingBox (0, -1, true).getWidth();
-        const auto box = Rectangle<float> (c.x - 14.0f - tw - 10.0f, c.y - 11.0f, tw + 10.0f + 14.0f + 15.0f, 22.0f);
-        g.setColour (ui::colours::outputBox);
-        g.fillRoundedRectangle (box, 6.0f);
-        g.setColour (Colours::white.withAlpha (0.35f));
-        g.drawRoundedRectangle (box.reduced (0.5f), 6.0f, 1.0f);
-
         g.setColour (Colour (0xff1d1d22));
-        g.drawText (text, Rectangle<int> ((int) (c.x - 14.0f - tw - 5.0f), (int) c.y - 8, (int) tw + 6, 16),
+        g.drawText (module.outputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - pcw * 0.5f, c.y - 24.0f, pcw, 13.0f),
                     Justification::centred);
         ui::drawJack (g, c, true);
     }
