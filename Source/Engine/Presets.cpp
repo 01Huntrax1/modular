@@ -306,6 +306,37 @@ void buildNeutron (Patch& p)
     b.wire (syn, "out", out, "r");
 }
 
+void buildSeries55 (Patch& p)
+{
+    p.clear();
+    Builder b { p };
+    const int midi = b.add ("midi", c0, r0);
+    const int osc = b.add ("s55_osc", c1, r0);
+    const int lad = b.add ("s55_ladder", c2, r0);
+    const int vca = b.add ("s55_vca", c3, r0);
+    const int env = b.add ("s55_env", c1, r1);
+    const int out = b.add ("output", c4, r0);
+
+    b.set (osc, "range", 1.0f);
+    b.set (osc, "freq", 0.0f);
+    b.set (lad, "cutoff", 250.0f);
+    b.set (lad, "emph", 0.45f);
+    b.set (lad, "cv1", 0.35f);
+    b.set (env, "t1", 0.005f);
+    b.set (env, "t2", 0.35f);
+    b.set (env, "sus", 0.15f);
+    b.set (env, "t3", 0.25f);
+
+    b.wire (midi, "pitch", osc, "v");
+    b.wire (midi, "gate", env, "gate");
+    b.wire (osc, "saw", lad, "in1");
+    b.wire (env, "env", lad, "cv1");
+    b.wire (lad, "out", vca, "in1");
+    b.wire (env, "env", vca, "cv1");
+    b.wire (vca, "out", out, "l");
+    b.wire (vca, "out", out, "r");
+}
+
 } // namespace
 
 const std::vector<FactoryPreset>& factoryPresets()
@@ -320,6 +351,7 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Audio FX Chain", buildAudioFx },
         { "West Coast Pluck", buildWestCoast },
         { "Semi-Modular Bass", buildNeutron },
+        { "Series 55 Bass", buildSeries55 },
     };
     return presets;
 }
