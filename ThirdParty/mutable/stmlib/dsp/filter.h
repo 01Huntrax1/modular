@@ -51,9 +51,9 @@ enum FrequencyApproximation {
   FREQUENCY_DIRTY
 };
 
-#define M_PI_F float(M_PI)
-#define M_PI_POW_2 M_PI * M_PI
-#define M_PI_POW_3 M_PI_POW_2 * M_PI
+#define M_PI_F STMLIB_PI_F
+#define M_PI_POW_2 STMLIB_PI * STMLIB_PI
+#define M_PI_POW_3 M_PI_POW_2 * STMLIB_PI
 #define M_PI_POW_5 M_PI_POW_3 * M_PI_POW_2
 #define M_PI_POW_7 M_PI_POW_5 * M_PI_POW_2
 #define M_PI_POW_9 M_PI_POW_7 * M_PI_POW_2

@@ -32,6 +32,9 @@
 #define NULL 0
 #endif
 
+#define STMLIB_PI 3.14159265358979323846
+#define STMLIB_PI_F 3.14159265358979323846f
+
 #define DISALLOW_COPY_AND_ASSIGN(TypeName) \
   TypeName(const TypeName&);               \
   void operator=(const TypeName&)

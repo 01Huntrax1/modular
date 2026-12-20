@@ -139,7 +139,7 @@ class FastSineOscillator {
     // correction term to give a good trade-off between average error
     // (1.13 cents) and maximum error (7.33 cents) when generating sinewaves
     // in the 16 Hz to 16kHz range (with sr = 48kHz).
-    const float f_pi = f * float(M_PI);
+    const float f_pi = f * STMLIB_PI_F;
     return f_pi * (2.0f - (2.0f * 0.96f / 6.0f) * f_pi * f_pi);
   }
   
