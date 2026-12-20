@@ -92,6 +92,8 @@ inline void StaticAssertImplementation() {
  
 namespace stmlib {
 
+constexpr float kPi = 3.14159265358979323846f;
+
 typedef union {
   uint16_t value;
   uint8_t bytes[2];
