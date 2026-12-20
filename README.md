@@ -83,3 +83,11 @@ Not ported: polyphonic modules, wavetable VCO/LFO, momentary buttons (latching t
 
 GPL-3.0-or-later (see `LICENSE`, `THIRD_PARTY.md`), because algorithms from VCV Fundamental and Cardinal
 are included. JUCE is used under AGPLv3 or a commercial licence. No Rack artwork is included.
+
+## Rack and module browser
+
+The editor follows Cardinal's Rack workflow (own implementation, no Rack artwork): double-click an empty rack
+spot or use "+ Modul" to open the module browser (search, category filter, favourites, live panel previews;
+Enter adds the first hit, Esc closes). Ctrl/Cmd + mouse wheel or the +/- buttons zoom the rack, the middle mouse
+button pans, right-click on a module offers Duplicate / Reset / Delete. Favourites are stored in
+`<user app data>/ModularSynth/favourites.txt`.

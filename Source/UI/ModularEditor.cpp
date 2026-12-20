@@ -13,16 +13,36 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     addAndMakeVisible (clearButton);
     addAndMakeVisible (presetBox);
     addAndMakeVisible (hint);
+    addAndMakeVisible (zoomOutButton);
+    addAndMakeVisible (zoomResetButton);
+    addAndMakeVisible (zoomInButton);
 
-    hint.setText ("Von Buchse zu Buchse ziehen = Kabel | Rechtsklick = Menue | Entf = Kabel loeschen",
+    hint.setText ("Doppelklick = Modul hinzufuegen | Strg+Mausrad = Zoom | Mittlere Maustaste = Verschieben | Entf = Kabel loeschen",
                   dontSendNotification);
     hint.setColour (Label::textColourId, ui::colours::textDim);
     hint.setJustificationType (Justification::centredRight);
 
     addButton.onClick = [this]
     {
-        const auto pos = viewport.getViewPosition() + Point<int> (40, 40);
-        canvas.showAddMenu (pos);
+        const float z = holder.getZoom();
+        openBrowser ((viewport.getViewPosition() + Point<int> (40, 40)) / z);
+    };
+    canvas.onOpenBrowser = [this] (Point<int> p) { openBrowser (p); };
+    browser.setVisible (false);
+    browser.onClose = [this] { closeBrowser(); };
+    browser.onPick = [this] (const String& id)
+    {
+        canvas.addModuleAt (id, browserPos);
+        closeBrowser();
+    };
+    addChildComponent (browser);
+
+    zoomOutButton.onClick = [this] { setZoom (holder.getZoom() / 1.15f, viewport.getLocalBounds().getCentre()); };
+    zoomInButton.onClick = [this] { setZoom (holder.getZoom() * 1.15f, viewport.getLocalBounds().getCentre()); };
+    zoomResetButton.onClick = [this] { setZoom (1.0f, viewport.getLocalBounds().getCentre()); };
+    holder.onZoom = [this] (float f, Point<int> posInHolder)
+    {
+        setZoom (holder.getZoom() * f, posInHolder - viewport.getViewPosition());
     };
     saveButton.onClick = [this] { savePatch(); };
     loadButton.onClick = [this] { loadPatch(); };
@@ -35,7 +55,7 @@ ModularEditor::ModularEditor (ModularProcessor& p)
         if (idx >= 0) processor.loadFactoryPreset (idx);
     };
 
-    viewport.setViewedComponent (&canvas, false);
+    viewport.setViewedComponent (&holder, false);
     viewport.setScrollBarsShown (true, true);
     addAndMakeVisible (viewport);
 
@@ -90,11 +110,43 @@ void ModularEditor::resized()
     saveButton.setBounds (bar.removeFromLeft (110));
     bar.removeFromLeft (4);
     clearButton.setBounds (bar.removeFromLeft (80));
+    zoomInButton.setBounds (bar.removeFromRight (30));
+    bar.removeFromRight (4);
+    zoomResetButton.setBounds (bar.removeFromRight (58));
+    bar.removeFromRight (4);
+    zoomOutButton.setBounds (bar.removeFromRight (30));
+    bar.removeFromRight (10);
     hint.setBounds (bar);
 
     viewport.setBounds (r);
-    canvas.setMinimumSize (r.getWidth() - viewport.getScrollBarThickness(),
-                           r.getHeight() - viewport.getScrollBarThickness());
+    const float z = holder.getZoom();
+    canvas.setMinimumSize ((int) ((float) (r.getWidth() - viewport.getScrollBarThickness()) / z),
+                           (int) ((float) (r.getHeight() - viewport.getScrollBarThickness()) / z));
+    browser.setBounds (getLocalBounds());
+}
+
+void ModularEditor::setZoom (float z, Point<int> anchor)
+{
+    const float oldZ = holder.getZoom();
+    const auto canvasPt = (viewport.getViewPosition() + anchor).toFloat() / oldZ;
+    holder.setZoom (z);
+    const float nz = holder.getZoom();
+    viewport.setViewPosition ((canvasPt * nz).roundToInt() - anchor);
+    zoomResetButton.setButtonText (String (roundToInt (nz * 100.0f)) + "%");
+    resized();
+}
+
+void ModularEditor::openBrowser (Point<int> canvasPos)
+{
+    browserPos = canvasPos;
+    browser.setBounds (getLocalBounds());
+    browser.open();
+}
+
+void ModularEditor::closeBrowser()
+{
+    browser.setVisible (false);
+    canvas.grabKeyboardFocus();
 }
 
 void ModularEditor::savePatch()

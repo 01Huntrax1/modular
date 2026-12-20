@@ -335,6 +335,7 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
         PopupMenu m;
         m.addItem (1, "Modul loeschen");
         m.addItem (2, "Parameter zuruecksetzen");
+        m.addItem (3, "Duplizieren");
         Component::SafePointer<PatchCanvas> safeCanvas (&canvas);
         const int id = module.id;
         auto* mp = &module;
@@ -343,6 +344,15 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
             if (safeCanvas == nullptr) return;
             if (result == 1)
                 safeCanvas->removeModule (id);
+            else if (result == 3)
+            {
+                auto& patch = safeCanvas->getProcessor().getPatch();
+                const int nid = patch.addModule (mp->typeId, mp->x + 30.0f, mp->y + 30.0f);
+                if (auto* nm = patch.getModule (nid))
+                    for (int i = 0; i < mp->numParams(); ++i)
+                        nm->setParam (i, mp->getParam (i));
+                safeCanvas->rebuild();
+            }
             else if (result == 2)
             {
                 for (int i = 0; i < mp->numParams(); ++i)

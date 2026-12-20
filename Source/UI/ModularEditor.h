@@ -3,8 +3,48 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Look.h"
+#include "ModuleBrowser.h"
 #include "PatchCanvas.h"
 #include "Plugin/PluginProcessor.h"
+
+/** Haelt die Patch-Flaeche und skaliert sie (Zoom); der Viewport scrollt ueber diese Huelle. */
+class CanvasHolder : public juce::Component, private juce::ComponentListener
+{
+public:
+    explicit CanvasHolder (PatchCanvas& c) : canvas (c)
+    {
+        addAndMakeVisible (canvas);
+        canvas.addComponentListener (this);
+        apply();
+    }
+    ~CanvasHolder() override { canvas.removeComponentListener (this); }
+
+    float getZoom() const { return zoom; }
+    void setZoom (float z) { zoom = juce::jlimit (0.4f, 1.6f, z); apply(); }
+
+    /** Strg/Cmd + Mausrad: factor, Position in Huellen-Koordinaten. */
+    std::function<void (float, juce::Point<int>)> onZoom;
+
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        if ((e.mods.isCtrlDown() || e.mods.isCommandDown()) && onZoom)
+            onZoom (std::pow (1.15f, w.deltaY * 4.0f), e.getPosition());
+        else
+            Component::mouseWheelMove (e, w);
+    }
+
+private:
+    void apply()
+    {
+        canvas.setTransform (juce::AffineTransform::scale (zoom));
+        canvas.setTopLeftPosition (0, 0);
+        setSize (juce::roundToInt ((float) canvas.getWidth() * zoom), juce::roundToInt ((float) canvas.getHeight() * zoom));
+    }
+    void componentMovedOrResized (juce::Component&, bool, bool wasResized) override { if (wasResized) apply(); }
+
+    PatchCanvas& canvas;
+    float zoom = 1.0f;
+};
 
 class ModularEditor : public juce::AudioProcessorEditor,
                       private juce::ChangeListener
@@ -21,17 +61,23 @@ private:
     void refreshPresetBox();
     void savePatch();
     void loadPatch();
+    void setZoom (float z, juce::Point<int> anchorInViewport);
+    void openBrowser (juce::Point<int> canvasPos);
+    void closeBrowser();
 
     ModularProcessor& processor;
     ui::ModularLookAndFeel lookAndFeel;
 
     juce::TextButton addButton { "+ Modul" }, loadButton { "Laden..." }, saveButton { "Speichern..." },
-                     clearButton { "Leeren" };
+                     clearButton { "Leeren" }, zoomOutButton { "-" }, zoomResetButton { "100%" }, zoomInButton { "+" };
     juce::ComboBox presetBox;
     juce::Label hint;
 
     PatchCanvas canvas;
+    CanvasHolder holder { canvas };
     juce::Viewport viewport;
+    ModuleBrowser browser { canvas };
+    juce::Point<int> browserPos;
     std::unique_ptr<juce::FileChooser> chooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModularEditor)

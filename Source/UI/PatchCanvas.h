@@ -14,6 +14,8 @@ public:
     /** Baut alle Modul-Komponenten aus dem Patch neu auf. */
     void rebuild (bool compactRows = false);
 
+    /** Oeffnet die Modulauswahl (Browser); ohne Callback faellt es auf ein einfaches Menue zurueck. */
+    std::function<void (juce::Point<int>)> onOpenBrowser;
     void showAddMenu (juce::Point<int> where);
     void addModuleAt (const juce::String& typeId, juce::Point<int> where);
     void removeModule (int moduleId);
@@ -34,6 +36,9 @@ public:
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
@@ -61,6 +66,8 @@ private:
     } drag;
 
     int hoveredCable = -1, selectedCable = -1;
+    bool panning = false;
+    juce::Point<int> panOrigin, panStart;
     int minW = 800, minH = 500;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchCanvas)

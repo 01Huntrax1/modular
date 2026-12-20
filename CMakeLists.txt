@@ -91,7 +91,8 @@ if(MODULAR_BUILD_PLUGIN)
         Source/Plugin/PluginProcessor.cpp
         Source/UI/ModularEditor.cpp
         Source/UI/PatchCanvas.cpp
-        Source/UI/ModuleComponent.cpp)
+        Source/UI/ModuleComponent.cpp
+        Source/UI/ModuleBrowser.cpp)
 
     target_compile_definitions(ModularSynth PUBLIC
         JUCE_WEB_BROWSER=0

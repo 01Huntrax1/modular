@@ -162,6 +162,8 @@ Point<float> PatchCanvas::portPosition (int moduleId, bool isInput, int port) co
 // ---------------------------------------------------------------------------
 void PatchCanvas::showAddMenu (Point<int> where)
 {
+    if (onOpenBrowser) { onOpenBrowser (where); return; }
+
     PopupMenu menu;
     const auto& types = mod::moduleTypes();
 
@@ -363,9 +365,39 @@ int PatchCanvas::cableAt (Point<float> pos) const
     return best;
 }
 
+void PatchCanvas::mouseDoubleClick (const MouseEvent& e)
+{
+    if (cableAt (e.position) < 0 && e.mods.isLeftButtonDown())
+        showAddMenu (e.getPosition());
+}
+
+void PatchCanvas::mouseDrag (const MouseEvent& e)
+{
+    if (! panning) return;
+    if (auto* vp = findParentComponentOfClass<Viewport>())
+        vp->setViewPosition (panOrigin + (panStart - e.getScreenPosition()));
+}
+
+void PatchCanvas::mouseUp (const MouseEvent&)
+{
+    if (panning) { panning = false; setMouseCursor (MouseCursor::NormalCursor); }
+}
+
 void PatchCanvas::mouseDown (const MouseEvent& e)
 {
     grabKeyboardFocus();
+
+    if (e.mods.isMiddleButtonDown())
+    {
+        if (auto* vp = findParentComponentOfClass<Viewport>())
+        {
+            panning = true;
+            panOrigin = vp->getViewPosition();
+            panStart = e.getScreenPosition();
+            setMouseCursor (MouseCursor::DraggingHandCursor);
+        }
+        return;
+    }
     const int cable = cableAt (e.position);
 
     if (e.mods.isPopupMenu())
