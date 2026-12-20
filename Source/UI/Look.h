@@ -37,6 +37,7 @@ inline juce::Colour forCategory (const juce::String& cat)
     if (cat == "Effects")    return juce::Colour (0xffff7a59);
     if (cat == "Sequencing") return juce::Colour (0xfff06292);
     if (cat == "Host")       return juce::Colour (0xff80cbc4);
+    if (cat == "West Coast") return juce::Colour (0xffffb74d);
     return juce::Colour (0xff9aa3b5);
 }
 } // namespace colours

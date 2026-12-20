@@ -605,6 +605,121 @@ void testRandom()
     CHECK (mx < 1e-6f);   // Wahrscheinlichkeit 0: nie ein neuer Wert
 }
 
+void testWestCoast()
+{
+    std::printf ("West Coast modules\n");
+    {   // Complex Osc: Hauptoszillator bei C4, Complex-Ausgang beschraenkt
+        Rig r;
+        const int co = r.patch.addModule ("wc_complex");
+        addCleanOutput (r.patch, co, "principal");
+        r.render (48000);
+        int crossings = 0;
+        for (size_t i = 1; i < r.L.size(); ++i)
+            if (r.L[i - 1] < 0.0f && r.L[i] >= 0.0f) ++crossings;
+        std::printf ("  principal crossings in 1 s: %d\n", crossings);
+        CHECK (crossings >= 260 && crossings <= 264);
+
+        Rig r2;
+        const int c2 = r2.patch.addModule ("wc_complex");
+        r2.patch.setParam (c2, "timbre", 1.0f);
+        r2.patch.setParam (c2, "fmamt", 0.5f);
+        addCleanOutput (r2.patch, c2, "complex");
+        r2.render (24000);
+        CHECK (allFinite (r2.L));
+        CHECK (peak (r2.L) <= 1.0001f && peak (r2.L) > 0.5f);
+    }
+    {   // Lowpass Gate: ohne CV zu, mit Level offen
+        Rig r;
+        const int vco = r.patch.addModule ("vco");
+        const int g = r.patch.addModule ("wc_lpg");
+        r.patch.setParam (g, "decay", 0.1f);
+        r.patch.connect (vco, "saw", g, "in");
+        addCleanOutput (r.patch, g, "out");
+        r.render (9600);
+        const float closed = rms (r.L, 4800, 9600);
+        CHECK (closed < 0.02f);
+
+        Rig r2;
+        const int v2 = r2.patch.addModule ("vco");
+        const int g2 = r2.patch.addModule ("wc_lpg");
+        r2.patch.setParam (g2, "decay", 0.1f);
+        r2.patch.setParam (g2, "level", 1.0f);
+        r2.patch.connect (v2, "saw", g2, "in");
+        addCleanOutput (r2.patch, g2, "out");
+        r2.render (9600);
+        const float open = rms (r2.L, 4800, 9600);
+        std::printf ("  LPG closed %.4f open %.4f\n", closed, open);
+        CHECK (open > 0.2f);
+    }
+    {   // Function Gen: Trigger -> Anstieg auf 1 -> Abfall auf 0, EOC-Impuls, Verkettung
+        Rig r;
+        const int clk = r.patch.addModule ("clock");
+        r.patch.setParam (clk, "bpm", 60.0f);
+        const int fg = r.patch.addModule ("wc_function");
+        r.patch.setParam (fg, "rise1", 0.01f);
+        r.patch.setParam (fg, "fall1", 0.05f);
+        r.patch.setParam (fg, "rise2", 0.01f);
+        r.patch.setParam (fg, "fall2", 0.05f);
+        r.patch.connect (clk, "clock", fg, "trig1");
+        auto* m = r.patch.getModule (fg);
+        float hi1 = 0.0f, hi2 = 0.0f, last = 1.0f;
+        int eoc = 0;
+        bool prev = false;
+        for (int i = 0; i < 700; ++i)
+        {
+            r.render (kBlock);
+            for (float v : m->getOutputBuffer (m->findOutput ("out1"))) hi1 = std::max (hi1, v);
+            for (float v : m->getOutputBuffer (m->findOutput ("out2"))) hi2 = std::max (hi2, v);
+            for (float v : m->getOutputBuffer (m->findOutput ("eoc1")))
+            {
+                const bool now = v > 0.5f;
+                if (now && ! prev) ++eoc;
+                prev = now;
+            }
+            last = m->getOutputBuffer (m->findOutput ("out1"))[kBlock - 1];
+        }
+        std::printf ("  hi1 %.3f hi2 (chained) %.3f eoc %d\n", hi1, hi2, eoc);
+        CHECK (hi1 > 0.99f);
+        CHECK (hi2 > 0.99f);
+        CHECK (eoc >= 1);
+        CHECK (last < 0.01f);
+    }
+    {   // Source of Uncertainty: interne Clock, Stepped im Bereich und veraenderlich
+        Rig r;
+        const int u = r.patch.addModule ("wc_uncertainty");
+        r.patch.setParam (u, "rate", 20.0f);
+        auto* m = r.patch.getModule (u);
+        float lo = 10.0f, hi = -10.0f, flo = 10.0f, fhi = -10.0f;
+        for (int i = 0; i < 600; ++i)
+        {
+            r.render (kBlock);
+            for (float v : m->getOutputBuffer (m->findOutput ("stepped"))) { lo = std::min (lo, v); hi = std::max (hi, v); }
+            for (float v : m->getOutputBuffer (m->findOutput ("fluct"))) { flo = std::min (flo, v); fhi = std::max (fhi, v); }
+        }
+        CHECK (hi - lo > 0.3f && lo >= -1.0001f && hi <= 1.0001f);
+        CHECK (fhi - flo > 0.05f && flo >= -1.0001f && fhi <= 1.0001f);
+    }
+    {   // Seq Voltage: Skip und Stop
+        Rig r;
+        const int clk = r.patch.addModule ("clock");
+        r.patch.setParam (clk, "bpm", 240.0f);
+        const int sq = r.patch.addModule ("wc_seqvolt");
+        r.patch.setParam (sq, "length", 4.0f);
+        r.patch.setParam (sq, "v1", 0.1f);
+        r.patch.setParam (sq, "v2", 0.2f);
+        r.patch.setParam (sq, "v3", 0.3f);
+        r.patch.setParam (sq, "v4", 0.4f);
+        r.patch.setParam (sq, "skip2", 1.0f);
+        r.patch.setParam (sq, "stop3", 1.0f);
+        r.patch.connect (clk, "clock", sq, "clock");
+        auto* m = r.patch.getModule (sq);
+        r.render (96000);   // viele Clocks: Stufe 3 haelt an
+        const float held = m->getOutputBuffer (m->findOutput ("cv"))[kBlock - 1];
+        std::printf ("  held CV %.2f\n", held);
+        CHECK (std::abs (held - 0.3f) < 1e-4f);
+    }
+}
+
 void testHostModules()
 {
     std::printf ("Host Time / MIDI CC / MIDI Gate\n");
@@ -664,6 +779,7 @@ int main()
     testLogicCompareVca2();
     testRandom();
     testHostModules();
+    testWestCoast();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

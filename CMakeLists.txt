@@ -36,6 +36,7 @@ add_library(ModularEngine STATIC
     Source/Engine/ProcessorModules.cpp
     Source/Engine/EffectModules.cpp
     Source/Engine/CardinalModules.cpp
+    Source/Engine/WestCoastModules.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)

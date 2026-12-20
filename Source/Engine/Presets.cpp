@@ -265,6 +265,32 @@ void buildAudioFx (Patch& p)
     b.wire (rev, "l", out, "l");
     b.wire (rev, "r", out, "r");
 }
+void buildWestCoast (Patch& p)
+{
+    p.clear();
+    Builder b { p };
+    const int midi = b.add ("midi", c0, r0);
+    const int osc = b.add ("wc_complex", c1, r0);
+    const int lpg = b.add ("wc_lpg", c3, r0);
+    const int fg = b.add ("wc_function", c2, r1);
+    const int out = b.add ("output", c4, r0);
+
+    b.set (osc, "ratio", 1.5f);
+    b.set (osc, "fmamt", 0.25f);
+    b.set (osc, "timbre", 0.55f);
+    b.set (lpg, "decay", 0.35f);
+    b.set (fg, "rise1", 0.002f);
+    b.set (fg, "fall1", 0.6f);
+    b.set (fg, "curve1", -0.7f);
+
+    b.wire (midi, "pitch", osc, "voct");
+    b.wire (midi, "gate", fg, "trig1");
+    b.wire (osc, "complex", lpg, "in");
+    b.wire (fg, "out1", lpg, "cv");
+    b.wire (lpg, "out", out, "l");
+    b.wire (lpg, "out", out, "r");
+}
+
 } // namespace
 
 const std::vector<FactoryPreset>& factoryPresets()
@@ -277,6 +303,7 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Wobble Pad", buildWobblePad },
         { "FM Bell", buildFmBell },
         { "Audio FX Chain", buildAudioFx },
+        { "West Coast Pluck", buildWestCoast },
     };
     return presets;
 }

@@ -71,6 +71,12 @@ Added categories **Sequencing** (SEQ3, Random, Quantizer, Octave, Switch 4:1, Sw
 **Utilities** (Compare, Mutes, 8vert, VCA 2, Crossfade) and **Host** (Host Time, MIDI CC, MIDI Gate).
 Ported modules use 0/1 gates and ±1 scaling in this engine.
 
+**West Coast** (inspired by the Buchla 200 series, own implementations): Complex Osc (principal + modulation
+oscillator, FM/AM, timbre wavefolder), Lowpass Gate (vactrol model, Combo/Lowpass/VCA, Ping input),
+Function Gen (4 channels, rise/fall/curve, loop, EOC; unpatched trigger inputs follow the previous channel's EOC),
+Uncertainty (noise, stepped, smooth, fluctuating random) and Seq Voltage (8 stages with Skip/Stop, Start input).
+The wavefolder is not oversampled, so high timbre settings alias.
+
 Not ported: polyphonic modules, wavetable VCO/LFO, momentary buttons (latching toggles are used).
 
 ## License
