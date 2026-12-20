@@ -38,9 +38,9 @@ inline juce::Colour forCategory (const juce::String& cat)
     if (cat == "Sequencing") return juce::Colour (0xfff06292);
     if (cat == "Host")       return juce::Colour (0xff80cbc4);
     if (cat == "West Coast") return juce::Colour (0xffffb74d);
-    if (cat == "Series 100") return juce::Colour (0xff6fcf97);
-    if (cat == "Series 55")  return juce::Colour (0xffe0a458);
-    if (cat == "Series 2500") return juce::Colour (0xff7aa2f7);
+    if (cat == "System 100") return juce::Colour (0xff6fcf97);
+    if (cat == "System 55")  return juce::Colour (0xffe0a458);
+    if (cat == "System 2500") return juce::Colour (0xff7aa2f7);
     return juce::Colour (0xff9aa3b5);
 }
 } // namespace colours

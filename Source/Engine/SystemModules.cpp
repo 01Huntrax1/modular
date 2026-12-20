@@ -1,9 +1,9 @@
 /*
     System-Module: drei klassische Modularsystem-Familien als Kernmodule.
 
-      "Series 100"  - Studio-Rack-Stil (Dual-VCO, Dual-Filter mit 3-Kanal-Mixer, Dual-VCA, ...)
-      "Series 55"   - Gross-Rack-Stil (Oszillator, 24-dB-Ladder, Hochpass, 911-artige Huellkurve, ...)
-      "Series 2500" - Matrix-Rack-Stil (Dual-Huellkurve mit Delay, Mod-Amp, Filter/Amp, 3-Reihen-Sequencer)
+      "System 100"  - Studio-Rack-Stil (Dual-VCO, Dual-Filter mit 3-Kanal-Mixer, Dual-VCA, ...)
+      "System 55"   - Gross-Rack-Stil (Oszillator, 24-dB-Ladder, Hochpass, 911-artige Huellkurve, ...)
+      "System 2500" - Matrix-Rack-Stil (Dual-Huellkurve mit Delay, Mod-Amp, Filter/Amp, 3-Reihen-Sequencer)
 
     Alle Implementierungen sind eigener Code, nur nach dem klanglichen/funktionalen Vorbild
     der Hardware. Die Modulnamen sind bewusst generisch (Hersteller-/Modellnamen sind Marken).
@@ -261,7 +261,7 @@ struct Pink
 juce::String num (const char* base, int i) { return juce::String (base) + juce::String (i); }
 
 // ===========================================================================
-// Series 100
+// System 100
 // ===========================================================================
 
 /** Dual-VCO: zwei Oszillatoren mit Saege/Puls/Dreieck, PWM, Hard-Sync und LFO-Bereich. */
@@ -504,7 +504,7 @@ private:
     Pink pink;
 };
 
-/** Sequencer mit mehreren CV-Reihen (2 = Series 100, 3 = Series 2500), 8 Stufen. */
+/** Sequencer mit mehreren CV-Reihen (2 = System 100, 3 = System 2500), 8 Stufen. */
 class SeqModule : public Module
 {
 public:
@@ -719,7 +719,7 @@ private:
     Biquad lo, mid, hi;
 };
 
-/** Mixer mit n Kanaelen und Master (Series 100: 4, Series 55: 5). */
+/** Mixer mit n Kanaelen und Master (System 100: 4, System 55: 5). */
 class MixerModule : public Module
 {
 public:
@@ -750,7 +750,7 @@ private:
 };
 
 // ===========================================================================
-// Series 55
+// System 55
 // ===========================================================================
 
 class S55Osc : public Module
@@ -1058,7 +1058,7 @@ private:
 };
 
 // ===========================================================================
-// Series 2500
+// System 2500
 // ===========================================================================
 
 class S2500Env : public Module
@@ -1217,35 +1217,35 @@ void registerSystemModules (std::vector<ModuleType>& list)
         list.push_back ({ id, name, cat, [factory]() { return std::unique_ptr<Module> (factory()); } });
     };
 
-    // Series 100
-    add ("s100_dualvco",   "Dual VCO",              "Series 100", [] { return new S100DualVco(); });
-    add ("s100_dualvcf",   "Dual Filter",           "Series 100", [] { return new S100DualFilter(); });
-    add ("s100_dualvca",   "Dual VCA",              "Series 100", [] { return new S100DualVca(); });
-    add ("s100_envlfo",    "Dual Envelope / LFO",   "Series 100", [] { return new S100EnvLfo(); });
-    add ("s100_ringnoise", "Ring Mod / Noise",      "Series 100", [] { return new S100RingNoise(); });
-    add ("s100_seq",       "2-Row Sequencer",       "Series 100", [] { return new SeqModule ("s100_seq", 2); });
-    add ("s100_portamento","Dual Portamento",       "Series 100", [] { return new S100Portamento(); });
-    add ("s100_phaser",    "Phaser / Delay / LFO",  "Series 100", [] { return new S100PhaserDelay(); });
-    add ("s100_eq",        "Parametric EQ",         "Series 100", [] { return new S100ParamEq(); });
-    add ("s100_mixer",     "Mixer 4",               "Series 100", [] { return new MixerModule ("s100_mixer", 4); });
+    // System 100
+    add ("s100_dualvco",   "112 Dual VCO",              "System 100", [] { return new S100DualVco(); });
+    add ("s100_dualvcf",   "121 Dual Filter",           "System 100", [] { return new S100DualFilter(); });
+    add ("s100_dualvca",   "130 Dual VCA",              "System 100", [] { return new S100DualVca(); });
+    add ("s100_envlfo",    "140 Dual Envelope / LFO",   "System 100", [] { return new S100EnvLfo(); });
+    add ("s100_ringnoise", "150 Ring Mod / Noise",      "System 100", [] { return new S100RingNoise(); });
+    add ("s100_seq",       "182 Sequencer",       "System 100", [] { return new SeqModule ("s100_seq", 2); });
+    add ("s100_portamento","297 Dual Portamento / Mixer",       "System 100", [] { return new S100Portamento(); });
+    add ("s100_phaser",    "172 Phaser / Delay / LFO",  "System 100", [] { return new S100PhaserDelay(); });
+    add ("s100_eq",        "174 Parametric EQ",         "System 100", [] { return new S100ParamEq(); });
+    add ("s100_mixer",     "305 Mixer",               "System 100", [] { return new MixerModule ("s100_mixer", 4); });
 
-    // Series 55
-    add ("s55_osc",        "Oscillator",            "Series 55",  [] { return new S55Osc(); });
-    add ("s55_ladder",     "Ladder Filter",         "Series 55",  [] { return new S55Ladder(); });
-    add ("s55_hpf",        "High-Pass Filter",      "Series 55",  [] { return new S55Hpf(); });
-    add ("s55_vca",        "Dual-Input VCA",        "Series 55",  [] { return new S55Vca(); });
-    add ("s55_env",        "Contour Generator",     "Series 55",  [] { return new S55Envelope(); });
-    add ("s55_trigdelay",  "Dual Trigger Delay",    "Series 55",  [] { return new S55TrigDelay(); });
-    add ("s55_noise",      "Noise Source",          "Series 55",  [] { return new S55Noise(); });
-    add ("s55_cvsum",      "CV Summer",             "Series 55",  [] { return new S55CvSum(); });
-    add ("s55_filterbank", "Fixed Filter Bank",     "Series 55",  [] { return new S55FilterBank(); });
-    add ("s55_mixer",      "Mixer 5",               "Series 55",  [] { return new MixerModule ("s55_mixer", 5); });
+    // System 55
+    add ("s55_osc",        "921 Oscillator",            "System 55",  [] { return new S55Osc(); });
+    add ("s55_ladder",     "904A Low-Pass Filter",         "System 55",  [] { return new S55Ladder(); });
+    add ("s55_hpf",        "904B High-Pass Filter",      "System 55",  [] { return new S55Hpf(); });
+    add ("s55_vca",        "902 VCA",        "System 55",  [] { return new S55Vca(); });
+    add ("s55_env",        "911 Envelope Generator",     "System 55",  [] { return new S55Envelope(); });
+    add ("s55_trigdelay",  "911A Dual Trigger Delay",    "System 55",  [] { return new S55TrigDelay(); });
+    add ("s55_noise",      "903A Noise Generator",          "System 55",  [] { return new S55Noise(); });
+    add ("s55_cvsum",      "992 Control Voltages",             "System 55",  [] { return new S55CvSum(); });
+    add ("s55_filterbank", "914 Fixed Filter Bank",     "System 55",  [] { return new S55FilterBank(); });
+    add ("s55_mixer",      "CP3A Mixer",               "System 55",  [] { return new MixerModule ("s55_mixer", 5); });
 
-    // Series 2500
-    add ("s2500_vco",      "Oscillator",            "Series 2500", [] { return new S2500Vco(); });
-    add ("s2500_env",      "Dual ADSR + Delay",     "Series 2500", [] { return new S2500Env(); });
-    add ("s2500_modamp",   "Ring Mod / Amp",        "Series 2500", [] { return new S2500ModAmp(); });
-    add ("s2500_filtamp",  "Filter / Amp",          "Series 2500", [] { return new S2500FiltAmp(); });
-    add ("s2500_seq",      "3-Row Sequencer",       "Series 2500", [] { return new SeqModule ("s2500_seq", 3); });
+    // System 2500
+    add ("s2500_vco",      "1004 Oscillator",            "System 2500", [] { return new S2500Vco(); });
+    add ("s2500_env",      "1003 Dual ADSR",     "System 2500", [] { return new S2500Env(); });
+    add ("s2500_modamp",   "1005 Modamp",        "System 2500", [] { return new S2500ModAmp(); });
+    add ("s2500_filtamp",  "1006 Filtamp",          "System 2500", [] { return new S2500FiltAmp(); });
+    add ("s2500_seq",      "1027 Sequencer",       "System 2500", [] { return new SeqModule ("s2500_seq", 3); });
 }
 } // namespace mod

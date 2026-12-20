@@ -167,7 +167,7 @@ void PatchCanvas::showAddMenu (Point<int> where)
     PopupMenu menu;
     const auto& types = mod::moduleTypes();
 
-    for (const char* cat : { "Sources", "Sequencing", "Filters", "Modulation", "Utilities", "West Coast", "Series 100", "Series 55", "Series 2500", "Effects", "Host", "Output" })
+    for (const char* cat : { "Sources", "Sequencing", "Filters", "Modulation", "Utilities", "West Coast", "System 100", "System 55", "System 2500", "Effects", "Host", "Output" })
     {
         PopupMenu sub;
         for (size_t i = 0; i < types.size(); ++i)

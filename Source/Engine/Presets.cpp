@@ -306,7 +306,7 @@ void buildNeutron (Patch& p)
     b.wire (syn, "out", out, "r");
 }
 
-void buildSeries55 (Patch& p)
+void buildSystem55 (Patch& p)
 {
     p.clear();
     Builder b { p };
@@ -351,7 +351,7 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Audio FX Chain", buildAudioFx },
         { "West Coast Pluck", buildWestCoast },
         { "Semi-Modular Bass", buildNeutron },
-        { "Series 55 Bass", buildSeries55 },
+        { "System 55 Bass", buildSystem55 },
     };
     return presets;
 }

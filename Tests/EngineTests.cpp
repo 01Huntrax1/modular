@@ -896,7 +896,7 @@ void testHostModules()
 
 void testSystemModules()
 {
-    std::printf ("System modules (Series 100 / 55 / 2500)\n");
+    std::printf ("System modules\n");
     auto crossingsOf = [] (const std::vector<float>& v)
     {
         int c = 0;

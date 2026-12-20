@@ -77,17 +77,17 @@ Function Gen (4 channels, rise/fall/curve, loop, EOC; unpatched trigger inputs f
 Uncertainty (noise, stepped, smooth, fluctuating random) and Seq Voltage (8 stages with Skip/Stop, Start input).
 The wavefolder is not oversampled, so high timbre settings alias.
 
-**Series 100 / 55 / 2500** (classic multi-module systems, own implementations with generic names; the maker and
-model names are trademarks and only used descriptively):
-- *Series 100* (studio-rack style): Dual VCO (saw/pulse/tri, PWM, hard sync, LFO range), Dual Filter (3-input mixer,
+**System 100 / 55 / 2500** (classic multi-module systems, own implementations; modules carry the original module
+numbers, manufacturer names are not used):
+- *System 100* (studio-rack style): Dual VCO (saw/pulse/tri, PWM, hard sync, LFO range), Dual Filter (3-input mixer,
   HPF + 24 dB low-pass per channel), Dual VCA, Dual Envelope / LFO, Ring Mod / Noise, 2-Row Sequencer, Dual Portamento
   with CV mixer, Phaser / Delay / LFO, Parametric EQ, Mixer 4.
-- *Series 55* (large-rack style): Oscillator (5 waveforms, ranges, sync), Ladder Filter (3 audio + 3 CV inputs),
+- *System 55* (large-rack style): Oscillator (5 waveforms, ranges, sync), Ladder Filter (3 audio + 3 CV inputs),
   High-Pass Filter (24 dB), Dual-Input VCA (linear/exponential), Contour Generator, Dual Trigger Delay, Noise Source
   (white/pink/red), CV Summer, Fixed Filter Bank (8 bands), Mixer 5.
-- *Series 2500* (matrix-rack style): Oscillator, Dual ADSR + Delay, Ring Mod / Amp, Filter / Amp (24 dB low-pass
+- *System 2500* (matrix-rack style): Oscillator, Dual ADSR + Delay, Ring Mod / Amp, Filter / Amp (24 dB low-pass
   followed by a VCA), 3-Row Sequencer. Not included are the matrix switchboard, the sample-and-hold and the
-  remaining special modules of the originals (use patch cables instead). Preset: "Series 55 Bass".
+  remaining special modules of the originals (use patch cables instead). Preset: "System 55 Bass".
 
 Not ported: polyphonic modules, wavetable VCO/LFO, momentary buttons (latching toggles are used).
 
