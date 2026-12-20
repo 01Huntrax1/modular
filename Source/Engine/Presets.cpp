@@ -291,6 +291,21 @@ void buildWestCoast (Patch& p)
     b.wire (lpg, "out", out, "r");
 }
 
+void buildNeutron (Patch& p)
+{
+    p.clear();
+    Builder b { p };
+    const int syn = b.add ("neutron", 20.0f, r0);
+    const int out = b.add ("output", 900.0f, r0);
+    b.set (syn, "cutoff", 600.0f);
+    b.set (syn, "res", 0.45f);
+    b.set (syn, "envamt", 3.0f);
+    b.set (syn, "dmix", 0.25f);
+    b.set (syn, "lfoamt", 0.3f);
+    b.wire (syn, "out", out, "l");
+    b.wire (syn, "out", out, "r");
+}
+
 } // namespace
 
 const std::vector<FactoryPreset>& factoryPresets()
@@ -304,6 +319,7 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "FM Bell", buildFmBell },
         { "Audio FX Chain", buildAudioFx },
         { "West Coast Pluck", buildWestCoast },
+        { "Semi-Modular Bass", buildNeutron },
     };
     return presets;
 }

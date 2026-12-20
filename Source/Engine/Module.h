@@ -84,6 +84,27 @@ struct ParamInfo
     }
 };
 
+/** Freies Frontplatten-Layout fuer grosse Module (Synths). Koordinaten in Pixeln der Frontplatte. */
+struct PanelLayout
+{
+    struct Item
+    {
+        enum class Kind { Param, Input, Output };
+        Kind kind = Kind::Param;
+        juce::String id;
+        int x = 0, y = 0;   // Param: linke obere Ecke der Reglerzelle; Buchse: Mittelpunkt
+        int w = 0;          // Breite fuer Auswahllisten/Schalter (0 = Reglerzelle)
+    };
+    struct Section { int x = 0, y = 0, w = 0, h = 0; juce::String title; };
+
+    int widthHp = 0;                // 0 = kein eigenes Layout (automatisches Raster)
+    std::vector<Item> items;
+    std::vector<Section> sections;
+    int plateX = 0, plateY = 0, plateW = 0, plateH = 0;   // heller Ausgangsblock (plateW = 0: keiner)
+    juce::String title, subtitle;
+    uint32_t accent = 0xffff8a3d;      // ARGB
+};
+
 class Patch;
 
 class Module
@@ -100,6 +121,8 @@ public:
     virtual void reset() {}
     /** Spalten des Regler-Rasters im Editor. */
     virtual int uiColumns() const { return 3; }
+    /** Eigenes Frontplatten-Layout; nullptr = automatisches Raster. */
+    virtual const PanelLayout* customPanel() const { return nullptr; }
 
     const std::vector<Port>& inputs() const  { return inPorts; }
     const std::vector<Port>& outputs() const { return outPorts; }

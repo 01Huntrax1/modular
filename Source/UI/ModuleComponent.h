@@ -51,6 +51,8 @@ private:
 
     void buildControls();
     void layoutControls();
+    void layoutCustom();
+    void paintCustom (juce::Graphics&);
     int moduleWidth() const { return panelW; }
     int contentHeight (int width) const;
     int gridCols() const;
@@ -59,6 +61,8 @@ private:
     mod::Module& module;
     std::vector<ParamControl> controls;
     std::unique_ptr<ScopeView> scopeView;
+    const mod::PanelLayout* custom = nullptr;   // freies Layout (z. B. Synth-Module), sonst automatisches Raster
+    std::vector<juce::Point<float>> customIn, customOut;
     juce::Point<int> dragOffset;
     int panelW = 150;
 

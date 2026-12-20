@@ -12,6 +12,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerEffectModules (list);
         registerCardinalModules (list);
         registerWestCoastModules (list);
+        registerNeutronModule (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)

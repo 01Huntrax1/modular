@@ -91,3 +91,12 @@ spot or use "+ Modul" to open the module browser (search, category filter, favou
 Enter adds the first hit, Esc closes). Ctrl/Cmd + mouse wheel or the +/- buttons zoom the rack, the middle mouse
 button pans, right-click on a module offers Duplicate / Reset / Delete. Favourites are stored in
 `<user app data>/ModularSynth/favourites.txt`.
+
+## Semi-Modular Synth (Neutron-style)
+
+`Semi-Modular Synth` (Sources) is a self-contained semi-modular desktop synth with its own panel design:
+2 VCOs (tri/saw/pulse morph, PWM, hard sync, glide), mixer with noise and external input, multimode
+12 dB filter (LP-BP-HP morph, drive, env/LFO/keytracking), two ADSR envelopes, LFO (5 shapes), analog-style delay,
+and a patch bay (9 inputs, 11 outputs). Unpatched inputs use the internal routing (MIDI to pitch/gate,
+Env 2 to VCA); a cable overrides it. "Neutron" is a trademark of its owner and is only used descriptively;
+the panel is an original design. Modules can now describe a free panel layout (`Module::customPanel()`).

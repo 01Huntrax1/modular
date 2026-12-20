@@ -48,9 +48,17 @@ ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
 {
     buildControls();
 
-    panelW = 135;
-    while (panelW < 600 && contentHeight (panelW) > moduleHeight)
-        panelW += hp;
+    custom = module.customPanel();
+    if (custom != nullptr && custom->widthHp <= 0) custom = nullptr;
+
+    if (custom != nullptr)
+        panelW = custom->widthHp * hp;
+    else
+    {
+        panelW = 135;
+        while (panelW < 600 && contentHeight (panelW) > moduleHeight)
+            panelW += hp;
+    }
     layoutControls();
     setSize (panelW, moduleHeight);
     setTopLeftPosition ((int) module.x, (int) module.y);
@@ -152,8 +160,61 @@ int ModuleComponent::contentHeight (int width) const
     return y + 18;
 }
 
+void ModuleComponent::layoutCustom()
+{
+    customIn.assign (module.inputs().size(), {});
+    customOut.assign (module.outputs().size(), {});
+    for (auto& c : controls)
+    {
+        if (c.slider) c.slider->setVisible (false);
+        if (c.label)  c.label->setVisible (false);
+        if (c.combo)  c.combo->setVisible (false);
+        if (c.toggle) c.toggle->setVisible (false);
+    }
+
+    const auto cream = Colour (0xffe8dccb);
+    for (const auto& it : custom->items)
+    {
+        using K = mod::PanelLayout::Item::Kind;
+        if (it.kind == K::Input)
+        {
+            const int idx = module.findInput (it.id);
+            if (idx >= 0) customIn[(size_t) idx] = { (float) it.x, (float) it.y };
+        }
+        else if (it.kind == K::Output)
+        {
+            const int idx = module.findOutput (it.id);
+            if (idx >= 0) customOut[(size_t) idx] = { (float) it.x, (float) it.y };
+        }
+        else
+        {
+            const int pi = module.findParam (it.id);
+            for (auto& c : controls)
+            {
+                if (c.paramIndex != pi) continue;
+                const int w = it.w > 0 ? it.w : 58;
+                if (c.slider)
+                {
+                    c.label->setFont (Font (FontOptions (10.0f, Font::bold)));
+                    c.label->setColour (Label::textColourId, cream);
+                    c.label->setBounds (it.x, it.y, w, 11);
+                    c.slider->setBounds (it.x, it.y + 11, w, 46);
+                    c.slider->setColour (Slider::textBoxTextColourId, Colour (0xffb9ab98));
+                    c.label->setVisible (true);
+                    c.slider->setVisible (true);
+                }
+                else if (c.combo) { c.combo->setBounds (it.x, it.y, w, 22); c.combo->setVisible (true); }
+                else if (c.toggle) { c.toggle->setBounds (it.x, it.y, w, 40); c.toggle->setVisible (true); }
+            }
+        }
+    }
+    totalHeight = moduleHeight;
+}
+
 void ModuleComponent::layoutControls()
 {
+    if (custom != nullptr) { layoutCustom(); return; }
+
     const int cols = gridCols();
     const int width = panelW;
     const int cw = (width - 16) / cols;
@@ -215,6 +276,12 @@ void ModuleComponent::resized() { layoutControls(); }
 
 Point<float> ModuleComponent::getPortCentre (bool isInput, int index) const
 {
+    if (custom != nullptr)
+    {
+        const auto& v = isInput ? customIn : customOut;
+        return index >= 0 && index < (int) v.size() ? v[(size_t) index] : Point<float>();
+    }
+
     const int gc = gridCols();
     const int n = isInput ? (int) module.inputs().size() : (int) module.outputs().size();
     const float pcw = (float) (panelW - 16) / (float) gc;
@@ -234,8 +301,85 @@ ModuleComponent::PortHit ModuleComponent::hitTestPort (Point<float> p) const
     return {};
 }
 
+void ModuleComponent::paintCustom (Graphics& g)
+{
+    const int w = getWidth(), h = getHeight();
+    const auto full = getLocalBounds().toFloat();
+    const Colour accent (custom->accent);
+    const Colour cream (0xffe8dccb);
+
+    // Gebuerstetes Metall: warmes Anthrazit mit feinen Linien
+    g.setGradientFill (ColourGradient (Colour (0xff38322e), 0.0f, 0.0f, Colour (0xff1c1917), 0.0f, (float) h, false));
+    g.fillRect (full);
+    g.setColour (Colours::white.withAlpha (0.018f));
+    for (int y = 0; y < h; y += 3) g.fillRect (0, y, w, 1);
+    g.setColour (Colours::black.withAlpha (0.9f));
+    g.drawRect (full, 1.0f);
+    g.setColour (Colour (0xff57504a));
+    g.drawRect (full.reduced (1.0f), 1.0f);
+
+    // Kopfzeile
+    g.setColour (cream);
+    g.setFont (FontOptions (15.0f, Font::bold));
+    g.drawText (custom->title, 24, 5, 260, 18, Justification::centredLeft);
+    g.setColour (Colour (0xff9d9082));
+    g.setFont (FontOptions (9.5f));
+    g.drawText (custom->subtitle, w - 24 - 470, 5, 470, 18, Justification::centredRight);
+    g.setGradientFill (ColourGradient (accent, 8.0f, 0.0f, accent.withAlpha (0.0f), (float) w - 8.0f, 0.0f, false));
+    g.fillRect (8.0f, 25.0f, (float) w - 16.0f, 2.0f);
+
+    ui::drawScrew (g, { 11.0f, 11.0f }, 0);
+    ui::drawScrew (g, { (float) w - 11.0f, 11.0f }, 0);
+    ui::drawScrew (g, { 11.0f, (float) h - 9.0f }, 0);
+    ui::drawScrew (g, { (float) w - 11.0f, (float) h - 9.0f }, 0);
+
+    // Gruppen
+    for (const auto& s : custom->sections)
+    {
+        const auto r = Rectangle<int> (s.x, s.y, s.w, s.h).toFloat();
+        g.setColour (Colours::black.withAlpha (0.28f));
+        g.fillRoundedRectangle (r, 6.0f);
+        g.setColour (Colour (0xff5d544c));
+        g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+        g.setColour (accent);
+        g.setFont (FontOptions (9.5f, Font::bold));
+        g.drawText (s.title, (int) r.getX() + 9, (int) r.getY() + 3, s.w - 12, 12, Justification::centredLeft);
+    }
+
+    // Heller Block fuer die Ausgaenge
+    if (custom->plateW > 0)
+    {
+        const auto box = Rectangle<int> (custom->plateX, custom->plateY, custom->plateW, custom->plateH).toFloat();
+        g.setGradientFill (ColourGradient (Colour (0xffdcd3c6), 0.0f, box.getY(), Colour (0xffb9aea0), 0.0f, box.getBottom(), false));
+        g.fillRoundedRectangle (box, 7.0f);
+        g.setColour (Colours::white.withAlpha (0.4f));
+        g.drawRoundedRectangle (box.reduced (0.5f), 7.0f, 1.0f);
+    }
+
+    g.setFont (FontOptions (9.5f, Font::bold));
+    for (int i = 0; i < (int) module.inputs().size(); ++i)
+    {
+        const auto c = customIn[(size_t) i];
+        g.setColour (cream);
+        g.drawText (module.inputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - 29.0f, c.y - 25.0f, 58.0f, 12.0f),
+                    Justification::centred);
+        ui::drawJack (g, c, false);
+    }
+    for (int i = 0; i < (int) module.outputs().size(); ++i)
+    {
+        const auto c = customOut[(size_t) i];
+        const bool main = module.outputs()[(size_t) i].id == "out";
+        g.setColour (main ? Colour (0xffb5460f) : Colour (0xff2a2622));
+        g.drawText (module.outputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - 34.0f, c.y - 24.0f, 68.0f, 12.0f),
+                    Justification::centred);
+        ui::drawJack (g, c, true);
+    }
+}
+
 void ModuleComponent::paint (Graphics& g)
 {
+    if (custom != nullptr) { paintCustom (g); return; }
+
     const int w = getWidth(), h = getHeight();
     const auto full = getLocalBounds().toFloat();
 

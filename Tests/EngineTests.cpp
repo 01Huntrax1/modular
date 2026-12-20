@@ -720,6 +720,62 @@ void testWestCoast()
     }
 }
 
+void testNeutron()
+{
+    std::printf ("Semi-Modular Synth\n");
+    {   // MIDI-Note -> Audio, ohne Note Stille
+        Rig r;
+        const int syn = r.patch.addModule ("neutron");
+        addCleanOutput (r.patch, syn, "out");
+        r.render (4800);
+        CHECK (peak (r.L) < 1e-4f);
+        auto on = noteOn (60, 0);
+        r.render (24000, &on);
+        const float level = rms (r.L, 12000, 28800);
+        std::printf ("  rms with note: %.4f\n", level);
+        CHECK (level > 0.02f);
+        CHECK (allFinite (r.L));
+        CHECK (peak (r.L) < 4.0f);
+    }
+    {   // Ohne Pitch-Kabel und ohne MIDI-Note spielt VCO1 die Standardnote C4
+        Rig r;
+        const int syn = r.patch.addModule ("neutron");
+        r.patch.setParam (syn, "l1", 1.0f);
+        r.patch.setParam (syn, "l2", 0.0f);
+        r.patch.setParam (syn, "v1wave", 0.5f);
+        r.patch.setParam (syn, "cutoff", 18000.0f);
+        r.patch.setParam (syn, "drone", 1.0f);
+        const int out = r.patch.addModule ("output");
+        r.patch.setParam (out, "level", 1.0f);
+        r.patch.setParam (out, "softclip", 0.0f);
+        r.patch.connect (syn, "vco1", out, "l");
+        r.render (48000);
+        int crossings = 0;
+        for (size_t i = 1; i < r.L.size(); ++i)
+            if (r.L[i - 1] < 0.0f && r.L[i] >= 0.0f) ++crossings;
+        std::printf ("  vco1 crossings: %d\n", crossings);
+        CHECK (crossings >= 258 && crossings <= 265);
+    }
+    {   // Filter: niedrige Cutoff daempft deutlich gegenueber offener
+        auto level = [] (float cutoff)
+        {
+            Rig r;
+            const int syn = r.patch.addModule ("neutron");
+            r.patch.setParam (syn, "cutoff", cutoff);
+            r.patch.setParam (syn, "envamt", 0.0f);
+            r.patch.setParam (syn, "keytrk", 0.0f);
+            r.patch.setParam (syn, "res", 0.0f);
+            r.patch.setParam (syn, "drone", 1.0f);
+            addCleanOutput (r.patch, syn, "out");
+            r.render (24000);
+            return rms (r.L, 12000, 24000);
+        };
+        const float lo = level (60.0f), hi = level (15000.0f);
+        std::printf ("  rms cutoff 60 Hz: %.4f, 15 kHz: %.4f\n", lo, hi);
+        CHECK (hi > lo * 3.0f);
+    }
+}
+
 void testHostModules()
 {
     std::printf ("Host Time / MIDI CC / MIDI Gate\n");
@@ -780,6 +836,7 @@ int main()
     testRandom();
     testHostModules();
     testWestCoast();
+    testNeutron();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
