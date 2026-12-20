@@ -26,6 +26,21 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
+# Mutable-DSP (MIT, siehe ThirdParty/mutable): Macro-Oszillatoren, Resonator, Texture, Modal, Meta-Modulator
+# ---------------------------------------------------------------------------
+file(GLOB_RECURSE MUTABLE_SOURCES CONFIGURE_DEPENDS ThirdParty/mutable/*.cc)
+list(FILTER MUTABLE_SOURCES EXCLUDE REGEX "braids/settings\\.cc$")
+add_library(MutableDsp STATIC ${MUTABLE_SOURCES})
+target_include_directories(MutableDsp PUBLIC ThirdParty/mutable)
+target_compile_definitions(MutableDsp PUBLIC TEST)
+set_target_properties(MutableDsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(NOT MSVC)
+    target_compile_options(MutableDsp PRIVATE -O2 -w)
+else()
+    target_compile_options(MutableDsp PRIVATE /w)
+endif()
+
+# ---------------------------------------------------------------------------
 # Engine: Modul-System, Patch-Graph und DSP-Module (ohne GUI)
 # ---------------------------------------------------------------------------
 add_library(ModularEngine STATIC
@@ -38,6 +53,7 @@ add_library(ModularEngine STATIC
     Source/Engine/CardinalModules.cpp
     Source/Engine/WestCoastModules.cpp
     Source/Engine/NeutronModule.cpp
+    Source/Engine/MutableModules.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
@@ -45,6 +61,7 @@ target_link_libraries(ModularEngine
     PUBLIC
         juce::juce_core
         juce::juce_audio_basics
+        MutableDsp
     PRIVATE
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)

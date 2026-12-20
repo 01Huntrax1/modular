@@ -172,7 +172,7 @@ void ModuleComponent::layoutCustom()
         if (c.toggle) c.toggle->setVisible (false);
     }
 
-    const auto cream = Colour (0xffe8dccb);
+    const auto cream = Colour (custom->ink);
     for (const auto& it : custom->items)
     {
         using K = mod::PanelLayout::Item::Kind;
@@ -199,7 +199,7 @@ void ModuleComponent::layoutCustom()
                     c.label->setColour (Label::textColourId, cream);
                     c.label->setBounds (it.x, it.y, w, 11);
                     c.slider->setBounds (it.x, it.y + 11, w, 46);
-                    c.slider->setColour (Slider::textBoxTextColourId, Colour (0xffb9ab98));
+                    c.slider->setColour (Slider::textBoxTextColourId, Colour (custom->inkDim));
                     c.label->setVisible (true);
                     c.slider->setVisible (true);
                 }
@@ -306,23 +306,23 @@ void ModuleComponent::paintCustom (Graphics& g)
     const int w = getWidth(), h = getHeight();
     const auto full = getLocalBounds().toFloat();
     const Colour accent (custom->accent);
-    const Colour cream (0xffe8dccb);
+    const Colour cream (custom->ink);
 
     // Gebuerstetes Metall: warmes Anthrazit mit feinen Linien
-    g.setGradientFill (ColourGradient (Colour (0xff38322e), 0.0f, 0.0f, Colour (0xff1c1917), 0.0f, (float) h, false));
+    g.setGradientFill (ColourGradient (Colour (custom->top), 0.0f, 0.0f, Colour (custom->bottom), 0.0f, (float) h, false));
     g.fillRect (full);
-    g.setColour (Colours::white.withAlpha (0.018f));
+    g.setColour ((custom->light ? Colours::black : Colours::white).withAlpha (0.018f));
     for (int y = 0; y < h; y += 3) g.fillRect (0, y, w, 1);
     g.setColour (Colours::black.withAlpha (0.9f));
     g.drawRect (full, 1.0f);
-    g.setColour (Colour (0xff57504a));
+    g.setColour (Colour (custom->line));
     g.drawRect (full.reduced (1.0f), 1.0f);
 
     // Kopfzeile
     g.setColour (cream);
     g.setFont (FontOptions (15.0f, Font::bold));
     g.drawText (custom->title, 24, 5, 260, 18, Justification::centredLeft);
-    g.setColour (Colour (0xff9d9082));
+    g.setColour (Colour (custom->inkDim));
     g.setFont (FontOptions (9.5f));
     g.drawText (custom->subtitle, w - 24 - 470, 5, 470, 18, Justification::centredRight);
     g.setGradientFill (ColourGradient (accent, 8.0f, 0.0f, accent.withAlpha (0.0f), (float) w - 8.0f, 0.0f, false));
@@ -337,9 +337,9 @@ void ModuleComponent::paintCustom (Graphics& g)
     for (const auto& s : custom->sections)
     {
         const auto r = Rectangle<int> (s.x, s.y, s.w, s.h).toFloat();
-        g.setColour (Colours::black.withAlpha (0.28f));
+        g.setColour ((custom->light ? Colours::white : Colours::black).withAlpha (custom->light ? 0.35f : 0.28f));
         g.fillRoundedRectangle (r, 6.0f);
-        g.setColour (Colour (0xff5d544c));
+        g.setColour (Colour (custom->line));
         g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
         g.setColour (accent);
         g.setFont (FontOptions (9.5f, Font::bold));
@@ -350,7 +350,7 @@ void ModuleComponent::paintCustom (Graphics& g)
     if (custom->plateW > 0)
     {
         const auto box = Rectangle<int> (custom->plateX, custom->plateY, custom->plateW, custom->plateH).toFloat();
-        g.setGradientFill (ColourGradient (Colour (0xffdcd3c6), 0.0f, box.getY(), Colour (0xffb9aea0), 0.0f, box.getBottom(), false));
+        g.setGradientFill (ColourGradient (Colour (custom->plateTop), 0.0f, box.getY(), Colour (custom->plateBottom), 0.0f, box.getBottom(), false));
         g.fillRoundedRectangle (box, 7.0f);
         g.setColour (Colours::white.withAlpha (0.4f));
         g.drawRoundedRectangle (box.reduced (0.5f), 7.0f, 1.0f);
@@ -369,7 +369,7 @@ void ModuleComponent::paintCustom (Graphics& g)
     {
         const auto c = customOut[(size_t) i];
         const bool main = module.outputs()[(size_t) i].id == "out";
-        g.setColour (main ? Colour (0xffb5460f) : Colour (0xff2a2622));
+        g.setColour (main ? Colour (custom->plateMain) : Colour (custom->plateInk));
         g.drawText (module.outputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - 34.0f, c.y - 24.0f, 68.0f, 12.0f),
                     Justification::centred);
         ui::drawJack (g, c, true);

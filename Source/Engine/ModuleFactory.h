@@ -25,6 +25,7 @@ void registerEffectModules (std::vector<ModuleType>&);
 void registerCardinalModules (std::vector<ModuleType>&);
 void registerWestCoastModules (std::vector<ModuleType>&);
 void registerNeutronModule (std::vector<ModuleType>&);
+void registerMutableModules (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class ScopeModule : public Module

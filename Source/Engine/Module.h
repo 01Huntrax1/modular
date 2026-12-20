@@ -102,7 +102,13 @@ struct PanelLayout
     std::vector<Section> sections;
     int plateX = 0, plateY = 0, plateW = 0, plateH = 0;   // heller Ausgangsblock (plateW = 0: keiner)
     juce::String title, subtitle;
-    uint32_t accent = 0xffff8a3d;      // ARGB
+    uint32_t accent = 0xffff8a3d;      // ARGB-Farben des Panels
+    uint32_t top = 0xff38322e, bottom = 0xff1c1917;          // Verlauf der Frontplatte
+    uint32_t ink = 0xffe8dccb, inkDim = 0xffb9ab98;          // Beschriftung, Wertanzeigen
+    uint32_t line = 0xff5d544c;                              // Rahmenlinien
+    uint32_t plateTop = 0xffdcd3c6, plateBottom = 0xffb9aea0; // Ausgangsblock
+    uint32_t plateInk = 0xff2a2622, plateMain = 0xffb5460f;
+    bool light = false;                                      // helles Panel (Schatten/Linien invertiert)
 };
 
 class Patch;

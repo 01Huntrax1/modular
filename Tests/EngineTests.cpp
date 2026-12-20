@@ -776,6 +776,87 @@ void testNeutron()
     }
 }
 
+void testMutableModules()
+{
+    std::printf ("Macro/Digital Osc, Resonator, Texture, Modal, Meta Modulator\n");
+    auto crossings = [] (const std::vector<float>& v)
+    {
+        int c = 0;
+        for (size_t i = 1; i < v.size(); ++i) if (v[i - 1] < 0.0f && v[i] >= 0.0f) ++c;
+        return c;
+    };
+    for (double sr : { 44100.0, 48000.0, 96000.0 })
+    {   // Macro-Oszillator: Ton bei C4 (Engine 0), stabile Tonhoehe auf jeder Samplerate
+        Rig r (sr);
+        const int m = r.patch.addModule ("macroosc");
+        addCleanOutput (r.patch, m, "out");
+        r.render ((int) sr);
+        const int cr = crossings (r.L);
+        std::printf ("  macroosc sr %.0f: rms %.3f, crossings %d\n", sr, rms (r.L, (size_t) sr / 2, (size_t) sr), cr);
+        CHECK (allFinite (r.L));
+        CHECK (rms (r.L, (size_t) sr / 2, (size_t) sr) > 0.02f);
+        CHECK (cr >= 255 && cr <= 268);
+    }
+    {   // Digitaler Oszillator: Standard ist eine Oktave unter C4
+        Rig r;
+        const int m = r.patch.addModule ("digiosc");
+        addCleanOutput (r.patch, m, "out");
+        r.render (48000);
+        const int cr = crossings (r.L);
+        std::printf ("  digiosc: rms %.3f, crossings %d\n", rms (r.L, 24000, 48000), cr);
+        CHECK (rms (r.L, 24000, 48000) > 0.02f);
+        CHECK (cr >= 126 && cr <= 135);
+    }
+    {   // Resonator: Rauschen als Anreger bringt Klang
+        Rig r;
+        const int n = r.patch.addModule ("noise");
+        const int m = r.patch.addModule ("resonator");
+        r.patch.connect (n, "white", m, "audio");
+        addCleanOutput (r.patch, m, "odd");
+        r.render (48000);
+        std::printf ("  resonator: rms %.4f\n", rms (r.L, 24000, 48000));
+        CHECK (allFinite (r.L));
+        CHECK (rms (r.L, 24000, 48000) > 1e-4f);
+    }
+    {   // Texture: trockenes Signal kommt durch
+        Rig r;
+        const int v = r.patch.addModule ("vco");
+        const int m = r.patch.addModule ("texture");
+        r.patch.setParam (m, "blend", 0.0f);
+        r.patch.setParam (m, "ingain", 1.0f);
+        r.patch.connect (v, "saw", m, "l");
+        addCleanOutput (r.patch, m, "l");
+        r.render (48000);
+        std::printf ("  texture: rms %.3f\n", rms (r.L, 24000, 48000));
+        CHECK (allFinite (r.L));
+        CHECK (rms (r.L, 24000, 48000) > 0.02f);
+    }
+    {   // Modal-Synth: Play-Taste schlaegt an
+        Rig r;
+        const int m = r.patch.addModule ("modal");
+        r.patch.setParam (m, "play", 1.0f);
+        addCleanOutput (r.patch, m, "left");
+        r.render (24000);
+        std::printf ("  modal: peak %.4f\n", peak (r.L));
+        CHECK (allFinite (r.L));
+        CHECK (peak (r.L) > 1e-3f);
+    }
+    {   // Meta-Modulator: zwei Oszillatoren kreuzmoduliert
+        Rig r;
+        const int a = r.patch.addModule ("vco");
+        const int b = r.patch.addModule ("vco");
+        r.patch.setParam (b, "coarse", 7.0f);
+        const int m = r.patch.addModule ("metamod");
+        r.patch.connect (a, "sine", m, "carrier");
+        r.patch.connect (b, "sine", m, "modulator");
+        addCleanOutput (r.patch, m, "out");
+        r.render (24000);
+        std::printf ("  metamod: rms %.3f\n", rms (r.L, 12000, 24000));
+        CHECK (allFinite (r.L));
+        CHECK (rms (r.L, 12000, 24000) > 0.005f);
+    }
+}
+
 void testHostModules()
 {
     std::printf ("Host Time / MIDI CC / MIDI Gate\n");
@@ -837,6 +918,7 @@ int main()
     testHostModules();
     testWestCoast();
     testNeutron();
+    testMutableModules();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

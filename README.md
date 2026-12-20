@@ -100,3 +100,10 @@ button pans, right-click on a module offers Duplicate / Reset / Delete. Favourit
 and a patch bay (9 inputs, 11 outputs). Unpatched inputs use the internal routing (MIDI to pitch/gate,
 Env 2 to VCA); a cable overrides it. "Neutron" is a trademark of its owner and is only used descriptively;
 the panel is an original design. Modules can now describe a free panel layout (`Module::customPanel()`).
+
+## Mutable-style modules
+
+`Macro Oscillator` (16 engines), `Digital Oscillator` (49 models), `Resonator`, `Modal Synth` (Sources),
+`Texture Synth` (Effects) and `Meta Modulator` (Modulation) run the original Mutable DSP code (MIT, vendored in
+`ThirdParty/mutable`) behind a sample-rate adapter (cores run at 32/48/96 kHz internally). All modules are monophonic
+here, panels are original drawings and the modules carry generic names (see `THIRD_PARTY.md`).
