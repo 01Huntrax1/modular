@@ -132,7 +132,7 @@ public:
         addParam (ParamInfo::knob ("tune", "Tune", -1.0f, 1.0f, 0.0f));
         addParam (ParamInfo::knob ("lvla", "In A", 0.0f, 1.0f, 1.0f));
         addParam (ParamInfo::knob ("lvlb", "In B", 0.0f, 1.0f, 0.0f));
-        addParam (ParamInfo::choice ("mode", "Amp Mode", { "Linear", "Exponential" }, 1));
+        addParam (ParamInfo::choice ("mode", "Amp Mode", { "Lin", "Exp" }, 1));
         addParam (ParamInfo::choice ("unmodbtn", "Unmod", { "Off", "On" }, 1));
         addParam (ParamInfo::choice ("modbtn", "Mod", { "Off", "On" }, 0));
         Pn pn (panel, 16, "1005 MODULATOR AMP", kAcc);
@@ -189,7 +189,7 @@ public:
         addParam (ParamInfo::knob ("c2f", "C2>VCF", -1.0f, 1.0f, 0.0f));
         addParam (ParamInfo::knob ("c1a", "C1>VCA", 0.0f, 1.0f, 1.0f));
         addParam (ParamInfo::knob ("c2a", "C2>VCA", 0.0f, 1.0f, 0.0f));
-        addParam (ParamInfo::choice ("mode", "VCA Response", { "Linear", "Exponential" }, 1));
+        addParam (ParamInfo::choice ("mode", "VCA Response", { "Lin", "Exp" }, 1));
         Pn pn (panel, 16, "1006 FILTER / AMP", kAcc);
         pn.theme (2);
         pn.sec (30, 322, "FILTER / AMP");

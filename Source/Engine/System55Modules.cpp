@@ -104,7 +104,7 @@ public:
         for (int k = 1; k <= 3; ++k) addInput ("cv" + juce::String (k), "CV " + juce::String (k));
         addOutput ("out", "Out");
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 6.0f));
-        addParam (ParamInfo::choice ("range", "Range", { "1 Hz-5 kHz", "4 Hz-20 kHz", "16 Hz-80 kHz" }, 1));
+        addParam (ParamInfo::choice ("range", "Range", { "5K", "20K", "80K" }, 1));
         addParam (ParamInfo::knob ("regen", "Regen", 0.0f, 1.0f, 0.2f));
         Pn pn (panel, 8, "904A", kAcc);
         pn.theme (3);
@@ -178,7 +178,7 @@ public:
         addInput ("in1", "In 1"); addInput ("in2", "In 2");
         for (int k = 1; k <= 3; ++k) addInput ("cv" + juce::String (k), "CV " + juce::String (k));
         addOutput ("out1", "Out 1"); addOutput ("out2", "Out 2");
-        addParam (ParamInfo::choice ("mode", "Response", { "Linear", "Exponential" }, 1));
+        addParam (ParamInfo::choice ("mode", "Response", { "Lin", "Exp" }, 1));
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 0.0f));
         Pn pn (panel, 8, "902", kAcc);
         pn.theme (3);
@@ -247,7 +247,7 @@ public:
         addOutput ("out1", "Out 1"); addOutput ("out2", "Out 2");
         addParam (ParamInfo::knob ("time1", "Delay 1", 0.001f, 5.0f, 0.1f, "s", 0.5f));
         addParam (ParamInfo::knob ("time2", "Delay 2", 0.001f, 5.0f, 0.1f, "s", 0.5f));
-        addParam (ParamInfo::choice ("coupling", "Coupling", { "Off", "Parallel", "Series" }, 0));
+        addParam (ParamInfo::choice ("coupling", "Coupling", { "Off", "Par", "Ser" }, 0));
         Pn pn (panel, 8, "911A", kAcc);
         pn.theme (3);
         pn.sec (30, 322, "DELAY");

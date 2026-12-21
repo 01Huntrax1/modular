@@ -166,7 +166,7 @@ public:
             for (int k = 1; k <= 3; ++k) addParam (ParamInfo::knob ("l" + juce::String (k) + n, "Sig " + juce::String (k), 0.0f, 1.0f, k == 1 ? 1.0f : 0.0f));
             addParam (ParamInfo::knob ("res" + n, "Res", 0.0f, 1.0f, 0.2f));
             addParam (ParamInfo::knob ("cut" + n, "Cutoff", 20.0f, 20000.0f, 2000.0f, "Hz", 1000.0f));
-            addParam (ParamInfo::choice ("hpf" + n, "Fixed HPF " + n, { "HPF Off", "1 kHz", "2 kHz", "5 kHz" }, 0));
+            addParam (ParamInfo::choice ("hpf" + n, "Fixed HPF " + n, { "Off", "1K", "2K", "5K" }, 0));
             addParam (ParamInfo::knob ("modlvl" + n, "Mod", 0.0f, 1.0f, 0.5f));
         }
         buildPanel();
@@ -254,7 +254,7 @@ public:
             for (int k = 1; k <= 3; ++k) addParam (ParamInfo::knob ("sl" + juce::String (k) + n, "Sig " + juce::String (k), 0.0f, 1.0f, k == 1 ? 1.0f : 0.0f));
             for (int k = 1; k <= 3; ++k) addParam (ParamInfo::knob ("ml" + juce::String (k) + n, "Mod " + juce::String (k), 0.0f, 1.0f, k == 1 ? 1.0f : 0.0f));
             addParam (ParamInfo::knob ("init" + n, "Initial", 0.0f, 1.0f, 0.0f));
-            addParam (ParamInfo::choice ("mode" + n, "Response " + n, { "Linear", "Exponential" }, 1));
+            addParam (ParamInfo::choice ("mode" + n, "Response " + n, { "Lin", "Exp" }, 1));
         }
         buildPanel();
     }
@@ -324,7 +324,7 @@ public:
         addOutput ("lfo", "LFO");
         addOutput ("lfon", "Inv");
 
-        addParam (ParamInfo::toggle ("manual", "Manual Gate"));
+        addParam (ParamInfo::toggle ("manual", "Manual"));
         addParam (ParamInfo::knob ("a", "Attack", 0.001f, 10.0f, 0.01f, "s", 0.5f));
         addParam (ParamInfo::knob ("d", "Decay", 0.005f, 10.0f, 0.3f, "s", 0.8f));
         addParam (ParamInfo::knob ("s", "Sustain", 0.0f, 1.0f, 0.6f));
@@ -332,7 +332,7 @@ public:
         addParam (ParamInfo::choice ("range", "Freq Range", { "Low", "Mid", "High" }, 1));
         addParam (ParamInfo::knob ("freq", "Freq", 0.0f, 1.0f, 0.5f));
         addParam (ParamInfo::knob ("delay", "Delay", 0.0f, 7.0f, 0.0f, "s", 1.5f));
-        addParam (ParamInfo::choice ("level", "Output Level", { "1 V pk-pk", "10 V pk-pk" }, 1));
+        addParam (ParamInfo::choice ("level", "Output Level", { "1 V", "10 V" }, 1));
         addParam (ParamInfo::choice ("wave", "Waveform", { "Sine", "Triangle", "Pulse", "Saw", "Rev Saw" }, 1));
         buildPanel();
     }
@@ -748,7 +748,7 @@ private:
         for (int s = 1; s <= 8; ++s)
             pn.knob (("c2s" + juce::String (s)).toRawUTF8(), (float) ((s - 1) % 6), 142 + ((s - 1) / 6) * 38);
         pn.knob ("tempo", 0, 228); pn.knob ("delay", 1, 228); pn.knob ("gate", 2, 228); pn.knob ("steps", 3, 228);
-        pn.comboCols ("run", 4.0f, 2.0f, 240);
+        pn.comboCols ("run", 4.0f, 2.0f, 226);
         pn.comboCols ("stepmode", 0.0f, 3.0f, 268);
         pn.comboCols ("series", 3.0f, 3.0f, 268);
         const int j = jy (296, 0);
@@ -883,7 +883,7 @@ public:
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("eqfreq" + juce::String (k), "Freq " + juce::String (k), 40.0f, 14000.0f, fr[k - 1], "Hz", 800.0f));
         addParam (ParamInfo::choice ("eqbyp", "EQ / Bypass", { "EQ", "Bypass" }, 0));
         addParam (ParamInfo::knob ("mixlvl", "Mix", 0.0f, 1.5f, 1.0f));
-        addParam (ParamInfo::choice ("tone", "Tone", { "Off", "220 Hz", "440 Hz", "880 Hz" }, 0));
+        addParam (ParamInfo::choice ("tone", "Tone", { "Off", "220", "440", "880" }, 0));
         addParam (ParamInfo::knob ("master", "Master", 0.0f, 1.5f, 1.0f));
         addParam (ParamInfo::knob ("phones", "Phones", 0.0f, 1.0f, 0.5f));
         buildPanel();

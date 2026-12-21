@@ -64,6 +64,137 @@ ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
     setTopLeftPosition ((int) module.x, (int) module.y);
 }
 
+
+namespace
+{
+/** Schalter fuer Auswahllisten: bis 4 Stellungen ein Schiebeschalter, darueber ein Drehschalter. */
+class SwitchControl : public juce::Component
+{
+public:
+    SwitchControl (juce::ComboBox& model, juce::Colour inkColour, bool lightPanel) : combo (model), ink (inkColour), light (lightPanel)
+    {
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const int n = combo.getNumItems();
+        if (n < 2) return;
+        const int sel = juce::jlimit (0, n - 1, combo.getSelectedItemIndex());
+        if (n > 4) { paintRotary (g, n, sel); return; }
+
+        const float slotW = slotWidth (n), x0 = leftEdge (n);
+        g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+        for (int i = 0; i < n; ++i)
+        {
+            g.setColour (i == sel ? ink : ink.withAlpha (0.62f));
+            g.drawFittedText (combo.getItemText (i).toUpperCase(),
+                              juce::Rectangle<int> ((int) (x0 + slotW * (float) i), 0, (int) slotW, 10),
+                              juce::Justification::centred, 1, 0.6f);
+        }
+
+        const float ty = 13.0f, th = 8.0f;
+        const juce::Rectangle<float> track (x0 + slotW * 0.5f - 11.0f, ty, slotW * (float) (n - 1) + 22.0f, th);
+        g.setColour (juce::Colour (0xff050506));
+        g.fillRoundedRectangle (track, 4.0f);
+        g.setColour (juce::Colours::white.withAlpha (light ? 0.5f : 0.2f));
+        g.drawRoundedRectangle (track.reduced (0.5f), 4.0f, 1.0f);
+
+        // Hebel
+        const float cx = x0 + slotW * ((float) sel + 0.5f);
+        const juce::Rectangle<float> cap (cx - 7.0f, ty - 3.0f, 14.0f, th + 6.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillRoundedRectangle (cap.translated (1.0f, 1.5f), 2.5f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffeeeef2), cap.getX(), cap.getY(),
+                                                 juce::Colour (0xff8c8c94), cap.getX(), cap.getBottom(), false));
+        g.fillRoundedRectangle (cap, 2.5f);
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.drawRoundedRectangle (cap.reduced (0.5f), 2.5f, 1.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillRect (cap.getCentreX() - 0.5f, cap.getY() + 2.0f, 1.0f, cap.getHeight() - 4.0f);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const int n = combo.getNumItems();
+        dragStart = combo.getSelectedItemIndex();
+        dragged = false;
+        if (n <= 4) pick (e);
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (combo.getNumItems() <= 4) { pick (e); return; }
+        const int steps = (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 12;
+        if (steps != 0) dragged = true;
+        select (dragStart + steps);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        // Klick auf den Drehschalter: eine Stellung weiter (Rechtsklick: zurueck)
+        const int n = combo.getNumItems();
+        if (n > 4 && ! dragged)
+            select ((combo.getSelectedItemIndex() + (e.mods.isPopupMenu() ? n - 1 : 1)) % n);
+    }
+
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+    {
+        if (w.deltaY != 0.0f) select (combo.getSelectedItemIndex() + (w.deltaY > 0.0f ? 1 : -1));
+    }
+
+private:
+    float slotWidth (int n) const { return juce::jmin (34.0f, (float) getWidth() / (float) n); }
+    float leftEdge (int n) const { return ((float) getWidth() - slotWidth (n) * (float) n) * 0.5f; }
+
+    void paintRotary (juce::Graphics& g, int n, int sel)
+    {
+        const juce::Point<float> c (13.0f, (float) getHeight() * 0.5f);
+        const float r = 7.5f;
+        auto angleOf = [n] (int i) { return juce::MathConstants<float>::pi * (-0.75f + 1.5f * (float) i / (float) (n - 1)); };
+
+        g.setColour (ink.withAlpha (0.8f));
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = angleOf (i);
+            g.fillEllipse (c.x + std::sin (a) * (r + 2.8f) - 0.9f, c.y - std::cos (a) * (r + 2.8f) - 0.9f, 1.8f, 1.8f);
+        }
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4a4a52), c.x - r, c.y - r, juce::Colour (0xff08080a), c.x + r, c.y + r, false));
+        g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+        const float a = angleOf (sel);
+        g.setColour (juce::Colour (0xfff4f4f8));
+        g.drawLine (c.x, c.y, c.x + std::sin (a) * r, c.y - std::cos (a) * r, 1.8f);
+
+        g.setColour (ink);
+        g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+        g.drawFittedText (combo.getItemText (sel).toUpperCase(), 26, 0, getWidth() - 27, getHeight(),
+                          juce::Justification::centredLeft, 1, 0.6f);
+    }
+
+    void pick (const juce::MouseEvent& e)
+    {
+        const int n = combo.getNumItems();
+        select ((int) std::floor (((float) e.x - leftEdge (n)) / slotWidth (n)));
+    }
+
+    void select (int idx)
+    {
+        idx = juce::jlimit (0, combo.getNumItems() - 1, idx);
+        if (idx != combo.getSelectedItemIndex())
+        {
+            combo.setSelectedItemIndex (idx, juce::sendNotification);
+            repaint();
+        }
+    }
+
+    juce::ComboBox& combo;
+    juce::Colour ink;
+    bool light;
+    int dragStart = 0;
+    bool dragged = false;
+};
+} // namespace
+
 ModuleComponent::~ModuleComponent() = default;
 
 void ModuleComponent::buildControls()
@@ -170,6 +301,7 @@ void ModuleComponent::layoutCustom()
         if (c.label)  c.label->setVisible (false);
         if (c.combo)  c.combo->setVisible (false);
         if (c.toggle) c.toggle->setVisible (false);
+        if (c.sw)     c.sw->setVisible (false);
     }
 
     const auto cream = Colour (custom->ink);
@@ -221,6 +353,18 @@ void ModuleComponent::layoutCustom()
                     c.slider->setColour (Slider::textBoxTextColourId, Colour (custom->inkDim));
                     c.label->setVisible (true);
                     c.slider->setVisible (true);
+                }
+                else if (c.combo && c.combo->getNumItems() >= 2)
+                {
+                    if (c.sw == nullptr)
+                    {
+                        c.sw = std::make_unique<SwitchControl> (*c.combo, cream, custom->light);
+                        addAndMakeVisible (*c.sw);
+                    }
+                    c.combo->setVisible (false);
+                    c.sw->setBounds (it.x, it.y, w, 22);
+                    c.sw->setVisible (true);
+                    c.sw->repaint();
                 }
                 else if (c.combo) { c.combo->setBounds (it.x, it.y, w, 22); c.combo->setVisible (true); }
                 else if (c.toggle) { c.toggle->setColour (ToggleButton::textColourId, cream); c.toggle->setBounds (it.x, it.y, w, 40); c.toggle->setVisible (true); }

@@ -45,6 +45,7 @@ private:
         std::unique_ptr<juce::Label> label;
         std::unique_ptr<juce::ComboBox> combo;
         std::unique_ptr<juce::ToggleButton> toggle;
+        std::unique_ptr<juce::Component> sw;   // Schiebeschalter fuer Auswahllisten mit bis zu 3 Stellungen
     };
 
     class ScopeView;
