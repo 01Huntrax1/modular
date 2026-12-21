@@ -192,13 +192,20 @@ void ModuleComponent::layoutCustom()
             for (auto& c : controls)
             {
                 if (c.paramIndex != pi) continue;
-                const int w = it.w > 0 ? it.w : 58;
+                const int w = it.w > 0 ? it.w : custom->cell;
                 if (c.slider)
                 {
-                    c.label->setFont (Font (FontOptions (10.0f, Font::bold)));
+                    c.label->setFont (Font (FontOptions (custom->cell < 50 ? 9.0f : 10.0f, Font::bold)));
                     c.label->setColour (Label::textColourId, cream);
                     c.label->setBounds (it.x, it.y, w, 11);
-                    c.slider->setBounds (it.x, it.y + 11, w, 46);
+                    if (custom->values)
+                        c.slider->setBounds (it.x, it.y + 11, w, 46);
+                    else
+                    {
+                        c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+                        c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                        c.slider->setBounds (it.x, it.y + 11, w, custom->cell - 11);
+                    }
                     c.slider->setColour (Slider::textBoxTextColourId, Colour (custom->inkDim));
                     c.label->setVisible (true);
                     c.slider->setVisible (true);
@@ -321,9 +328,10 @@ void ModuleComponent::paintCustom (Graphics& g)
     // Kopfzeile
     g.setColour (cream);
     g.setFont (FontOptions (15.0f, Font::bold));
-    g.drawText (custom->title, 24, 5, 260, 18, Justification::centredLeft);
+    g.drawText (custom->title, 24, 5, jmax (40, w - 36), 18, Justification::centredLeft);
     g.setColour (Colour (custom->inkDim));
     g.setFont (FontOptions (9.5f));
+    if (w > 500)
     g.drawText (custom->subtitle, w - 24 - 470, 5, 470, 18, Justification::centredRight);
     g.setGradientFill (ColourGradient (accent, 8.0f, 0.0f, accent.withAlpha (0.0f), (float) w - 8.0f, 0.0f, false));
     g.fillRect (8.0f, 25.0f, (float) w - 16.0f, 2.0f);
@@ -347,9 +355,12 @@ void ModuleComponent::paintCustom (Graphics& g)
     }
 
     // Heller Block fuer die Ausgaenge
-    if (custom->plateW > 0)
+    std::vector<Rectangle<int>> plateRects;
+    if (custom->plateW > 0) plateRects.push_back ({ custom->plateX, custom->plateY, custom->plateW, custom->plateH });
+    for (const auto& pl : custom->plates) plateRects.push_back ({ pl.x, pl.y, pl.w, pl.h });
+    for (const auto& pr : plateRects)
     {
-        const auto box = Rectangle<int> (custom->plateX, custom->plateY, custom->plateW, custom->plateH).toFloat();
+        const auto box = pr.toFloat();
         g.setGradientFill (ColourGradient (Colour (custom->plateTop), 0.0f, box.getY(), Colour (custom->plateBottom), 0.0f, box.getBottom(), false));
         g.fillRoundedRectangle (box, 7.0f);
         g.setColour (Colours::white.withAlpha (0.4f));

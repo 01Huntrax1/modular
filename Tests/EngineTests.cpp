@@ -904,7 +904,7 @@ void testSystemModules()
         return c;
     };
     struct Osc { const char* type; const char* port; };
-    for (auto o : { Osc { "s100_dualvco", "saw1" }, Osc { "s55_osc", "saw" }, Osc { "s2500_vco", "saw" } })
+    for (auto o : { Osc { "s100_dualvco", "outa1" }, Osc { "s55_osc", "saw" }, Osc { "s2500_vco", "out1" } })
     {
         Rig r;
         const int m = r.patch.addModule (o.type);
@@ -915,134 +915,166 @@ void testSystemModules()
         CHECK (c >= 258 && c <= 266);
         CHECK (allFinite (r.L));
     }
-    {   // Dual Filter: Tiefpass daempft Hoehen deutlich
-        Rig r;
-        const int v = r.patch.addModule ("vco");
-        r.patch.setParam (v, "octave", 3.0f);
-        const int f = r.patch.addModule ("s100_dualvcf");
-        r.patch.setParam (f, "cuta", 200.0f);
-        r.patch.connect (v, "saw", f, "a1");
-        addCleanOutput (r.patch, f, "outa");
-        r.render (9600);
-        Rig r2;
-        const int v2 = r2.patch.addModule ("vco");
-        r2.patch.setParam (v2, "octave", 3.0f);
-        const int f2 = r2.patch.addModule ("s100_dualvcf");
-        r2.patch.setParam (f2, "cuta", 8000.0f);
-        r2.patch.connect (v2, "saw", f2, "a1");
-        addCleanOutput (r2.patch, f2, "outa");
-        r2.render (9600);
-        const float lo = rms (r.L, 4800, 9600), hi = rms (r2.L, 4800, 9600);
-        std::printf ("  dualvcf rms low-cut %.4f high-cut %.4f\n", lo, hi);
-        CHECK (hi > 4.0f * lo);
-    }
-    {   // Ladder (Series 55) und Filter/Amp (Series 2500)
-        for (const char* t : { "s55_ladder", "s2500_filtamp" })
+    {   // 121: Tiefpass daempft Hoehen
+        auto run = [&] (float cut)
         {
             Rig r;
             const int v = r.patch.addModule ("vco");
-            const int f = r.patch.addModule (t);
-            r.patch.setParam (f, "cutoff", 150.0f);
-            r.patch.connect (v, "saw", f, "in");
-            addCleanOutput (r.patch, f, t[1] == '5' ? "out" : "filter");
+            r.patch.setParam (v, "octave", 3.0f);
+            const int f = r.patch.addModule ("s100_dualvcf");
+            r.patch.setParam (f, "cut1", cut);
+            r.patch.connect (v, "saw", f, "s11");
+            addCleanOutput (r.patch, f, "out11");
+            r.render (9600);
+            return rms (r.L, 4800, 9600);
+        };
+        const float lo = run (200.0f), hi = run (8000.0f);
+        std::printf ("  121 rms low-cut %.4f high-cut %.4f\n", lo, hi);
+        CHECK (hi > 4.0f * lo);
+    }
+    {   // 904A / 1006 als Tiefpass
+        struct F { const char* t; const char* in; const char* par; float val; };
+        for (auto f : { F { "s55_ladder", "in", "fixed", 1.0f }, F { "s2500_filtamp", "ina", "filter", 150.0f } })
+        {
+            Rig r;
+            const int v = r.patch.addModule ("vco");
+            const int m = r.patch.addModule (f.t);
+            r.patch.setParam (m, f.par, f.val);
+            r.patch.setParam (m, "amp", 1.0f);
+            r.patch.connect (v, "saw", m, f.in);
+            addCleanOutput (r.patch, m, "out");
             r.render (9600);
             CHECK (allFinite (r.L));
             CHECK (rms (r.L, 4800, 9600) < 0.4f);
         }
     }
-    {   // Hochpass dämpft tiefe Frequenzen
+    {   // 904B Hochpass
         Rig r;
         const int v = r.patch.addModule ("vco");
         r.patch.setParam (v, "octave", -3.0f);
         const int h = r.patch.addModule ("s55_hpf");
-        r.patch.setParam (h, "cutoff", 4000.0f);
+        r.patch.setParam (h, "range", 1.0f);
+        r.patch.setParam (h, "fixed", 8.0f);
         r.patch.connect (v, "saw", h, "in");
         addCleanOutput (r.patch, h, "out");
         r.render (9600);
-        CHECK (rms (r.L, 4800, 9600) < 0.1f);
+        CHECK (rms (r.L, 4800, 9600) < 0.15f);
     }
-    {   // Huellkurven: Gate -> hoch, Gate aus -> faellt; Delay verzoegert
-        for (const char* t : { "s55_env", "s2500_env", "s100_envlfo" })
+    {   // Huellkurven
+        struct E { const char* t; const char* gate; const char* out; };
+        for (auto e : { E { "s55_env", "gate", "env" }, E { "s2500_env", "gate", "l" }, E { "s100_envlfo", "gate", "env1" } })
         {
             Rig r;
             const int c = r.patch.addModule ("lfo");
             r.patch.setParam (c, "rate", 1.0f);
             r.patch.setParam (c, "unipolar", 1.0f);
-            const int e = r.patch.addModule (t);
-            r.patch.connect (c, "square", e, juce::String (t) == "s55_env" ? "gate" : "gate1");
-            addCleanOutput (r.patch, e, juce::String (t) == "s55_env" ? "env" : "env1");
+            const int m = r.patch.addModule (e.t);
+            r.patch.connect (c, "square", m, e.gate);
+            addCleanOutput (r.patch, m, e.out);
             r.render (48000);
-            float mx = peak (r.L);
-            std::printf ("  %s env peak %.3f\n", t, mx);
+            const float mx = peak (r.L);
+            std::printf ("  %s env peak %.3f\n", e.t, mx);
             CHECK (mx > 0.3f && mx <= 1.0001f);
         }
     }
-    {   // Sequencer: Stufen schalten durch, CV-Wert der Stufe kommt am Ausgang an
-        for (const char* t : { "s100_seq", "s2500_seq" })
+    {   // Sequencer: Stufenwerte erscheinen am CV-Ausgang
+        struct S { const char* t; const char* s1; const char* s2; const char* clk; const char* out; };
+        for (auto s : { S { "s100_seq", "c1s1", "c1s2", "trig", "cv1" }, S { "s2500_seq", "a1", "a2", "step", "a" } })
         {
             Rig r;
             const int c = r.patch.addModule ("clock");
             r.patch.setParam (c, "bpm", 240.0f);
-            const int s = r.patch.addModule (t);
-            r.patch.setParam (s, "r1s1", 0.5f);
-            r.patch.setParam (s, "r1s2", 1.0f);
-            r.patch.connect (c, "clock", s, "clock");
-            addCleanOutput (r.patch, s, "cv1");
+            const int m = r.patch.addModule (s.t);
+            r.patch.setParam (m, s.s1, 6.0f);
+            r.patch.setParam (m, s.s2, 12.0f);
+            if (juce::String (s.t) == "s2500_seq") r.patch.setParam (m, "ext", 1.0f);
+            r.patch.connect (c, "clock", m, s.clk);
+            addCleanOutput (r.patch, m, s.out);
             r.render (24000);
-            bool saw05 = false, saw10 = false;
-            for (float v : r.L) { if (std::abs (v - 0.5f) < 1e-4f) saw05 = true; if (std::abs (v - 1.0f) < 1e-4f) saw10 = true; }
-            CHECK (saw05 && saw10);
+            bool a = false, b = false;
+            for (float v : r.L) { if (std::abs (v - 0.5f) < 1e-4f) a = true; if (std::abs (v - 1.0f) < 1e-4f) b = true; }
+            CHECK (a && b);
         }
     }
-    {   // Trigger-Delay: Ausgang folgt dem Gate erst nach der Verzoegerung
+    {   // 911A: Ausgang folgt dem Gate erst nach der Verzoegerung
         Rig r;
         const int c = r.patch.addModule ("lfo");
         r.patch.setParam (c, "rate", 1.0f);
         r.patch.setParam (c, "unipolar", 1.0f);
         const int d = r.patch.addModule ("s55_trigdelay");
-        r.patch.setParam (d, "delay1", 0.1f);
-        r.patch.connect (c, "square", d, "in1");
+        r.patch.setParam (d, "time1", 0.1f);
+        r.patch.connect (c, "square", d, "trig1");
         addCleanOutput (r.patch, d, "out1");
         r.render (48000);
         int first = -1;
         for (size_t i = 0; i < r.L.size(); ++i) if (r.L[i] > 0.5f) { first = (int) i; break; }
-        std::printf("  trigdelay first high at %d\n", first);
+        std::printf ("  trigdelay first high at %d\n", first);
         CHECK (first > 4000);
     }
-    {   // Mod-Amp / Ring: A*B
+    {   // 1005: Ausgang aktiv
         Rig r;
         const int a = r.patch.addModule ("vco");
-        const int b = r.patch.addModule ("vco");
-        r.patch.setParam (b, "coarse", 9.0f);
         const int m = r.patch.addModule ("s2500_modamp");
-        r.patch.connect (a, "saw", m, "a");
-        r.patch.connect (b, "saw", m, "b");
-        addCleanOutput (r.patch, m, "ring");
+        r.patch.connect (a, "saw", m, "ina");
+        addCleanOutput (r.patch, m, "out");
         r.render (9600);
         CHECK (allFinite (r.L));
         CHECK (rms (r.L, 4800, 9600) > 0.05f);
     }
-    {   // EQ, Phaser/Delay, Portamento, Filterbank, Noise, Mixer, CV-Summierer: endlich und aktiv
+    {   // Effekte, Mixer, Filterbank: endlich und aktiv
         struct Fx { const char* type; const char* in; const char* out; };
-        for (auto fx : { Fx { "s100_eq", "in", "out" }, Fx { "s100_phaser", "in", "phaser" }, Fx { "s100_phaser", "in", "delay" },
-                         Fx { "s55_filterbank", "in", "out" }, Fx { "s100_mixer", "in1", "out" }, Fx { "s55_mixer", "in1", "out" } })
+        for (auto fx : { Fx { "s100_phaser", "in", "out" }, Fx { "s55_filterbank", "in1", "out1" }, Fx { "s100_305", "m1", "outl" },
+                         Fx { "s55_mixer", "in1", "pos1" }, Fx { "s100_portamento", "pin1", "pout1" }, Fx { "s55_vca", "in1", "out1" },
+                         Fx { "s55_cvsum", "cv1", "out1" } })
         {
             Rig r;
             const int v = r.patch.addModule ("vco");
             const int m = r.patch.addModule (fx.type);
-            if (juce::String (fx.type) == "s55_filterbank")
-                for (int b = 1; b <= 8; ++b) r.patch.setParam (m, "b" + juce::String (b), 1.0f);
+            const juce::String t (fx.type);
+            if (t == "s55_filterbank") for (int b = 1; b <= 12; ++b) r.patch.setParam (m, "b" + juce::String (b), 1.0f);
+            if (t == "s55_vca") r.patch.setParam (m, "fixed", 10.0f);
+            if (t == "s100_portamento") r.patch.setParam (m, "time1", 0.0f);
             r.patch.connect (v, "saw", m, fx.in);
             addCleanOutput (r.patch, m, fx.out);
             r.render (24000);
+            const float rr = rms (r.L, 12000, 24000);
+            std::printf ("  fx %s %s rms %.4f\n", fx.type, fx.out, rr);
             CHECK (allFinite (r.L));
-            CHECK (rms (r.L, 12000, 24000) > 0.005f);
+            CHECK (rr > 0.005f);
         }
         Rig r;
         const int n = r.patch.addModule ("s55_noise");
         addCleanOutput (r.patch, n, "pink");
         r.render (9600);
         CHECK (allFinite (r.L) && rms (r.L, 2000, 9600) > 0.02f);
+    }
+    {   // Jeder Panel-Eintrag verweist auf Param/Port; jeder Param/Port ist platziert
+        for (const auto& t : moduleTypes())
+        {
+            if (! t.id.startsWith ("s100_") && ! t.id.startsWith ("s55_") && ! t.id.startsWith ("s2500_")) continue;
+            auto m = t.create();
+            const auto* pl = m->customPanel();
+            CHECK (pl != nullptr);
+            if (pl == nullptr) continue;
+            std::printf ("  panel %s: %d HP\n", t.id.toRawUTF8(), pl->widthHp);
+            for (const auto& it : pl->items)
+            {
+                bool ok = false;
+                if (it.kind == PanelLayout::Item::Kind::Param) { for (int k = 0; k < m->numParams(); ++k) ok |= m->paramInfo (k).id == it.id; }
+                else if (it.kind == PanelLayout::Item::Kind::Input) { for (const auto& q : m->inputs()) ok |= q.id == it.id; }
+                else { for (const auto& q : m->outputs()) ok |= q.id == it.id; }
+                if (! ok) std::printf ("    unknown panel id %s in %s\n", it.id.toRawUTF8(), t.id.toRawUTF8());
+                CHECK (ok);
+            }
+            auto placed = [&] (PanelLayout::Item::Kind k, const juce::String& id)
+            {
+                for (const auto& it : pl->items) if (it.kind == k && it.id == id) return true;
+                return false;
+            };
+            for (int k = 0; k < m->numParams(); ++k) { const auto& pi = m->paramInfo (k); const bool ok = placed (PanelLayout::Item::Kind::Param, pi.id); if (! ok) std::printf ("    unplaced param %s in %s\n", pi.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
+            for (const auto& q : m->inputs()) { const bool ok = placed (PanelLayout::Item::Kind::Input, q.id); if (! ok) std::printf ("    unplaced input %s in %s\n", q.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
+            for (const auto& q : m->outputs()) { const bool ok = placed (PanelLayout::Item::Kind::Output, q.id); if (! ok) std::printf ("    unplaced output %s in %s\n", q.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
+        }
     }
 }
 

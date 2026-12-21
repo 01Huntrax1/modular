@@ -78,16 +78,16 @@ Uncertainty (noise, stepped, smooth, fluctuating random) and Seq Voltage (8 stag
 The wavefolder is not oversampled, so high timbre settings alias.
 
 **System 100 / 55 / 2500** (classic multi-module systems, own implementations; modules carry the original module
-numbers, manufacturer names are not used):
-- *System 100* (studio-rack style): Dual VCO (saw/pulse/tri, PWM, hard sync, LFO range), Dual Filter (3-input mixer,
-  HPF + 24 dB low-pass per channel), Dual VCA, Dual Envelope / LFO, Ring Mod / Noise, 2-Row Sequencer, Dual Portamento
-  with CV mixer, Phaser / Delay / LFO, Parametric EQ, Mixer 4.
-- *System 55* (large-rack style): Oscillator (5 waveforms, ranges, sync), Ladder Filter (3 audio + 3 CV inputs),
-  High-Pass Filter (24 dB), Dual-Input VCA (linear/exponential), Contour Generator, Dual Trigger Delay, Noise Source
-  (white/pink/red), CV Summer, Fixed Filter Bank (8 bands), Mixer 5.
-- *System 2500* (matrix-rack style): Oscillator, Dual ADSR + Delay, Ring Mod / Amp, Filter / Amp (24 dB low-pass
-  followed by a VCA), 3-Row Sequencer. Not included are the matrix switchboard, the sample-and-hold and the
-  remaining special modules of the originals (use patch cables instead). Preset: "System 55 Bass".
+numbers and the HP widths, knobs, switches and jacks listed in the original manuals; manufacturer names are not used.
+Panels are drawn in code from the control lists, not traced from photos; LEDs are not drawn, sliders appear as knobs):
+- *System 100*: 112 Dual VCO (16 HP), 121 Dual Filter, 130 Dual VCA, 140 Dual Envelope / LFO, 150 Ring Mod / Noise /
+  S&H / LFO, 172 Phase Shifter / Delay (all 16 HP), 182 Sequencer (2 x 8 steps, parallel / series), 297 Dual Portamento
+  with CV mixer, 305 EQ / Mixer / Output (24 HP).
+- *System 55*: 921 Oscillator (14 HP), 904A Low Pass, 904B High Pass, 902 VCA, 911 Envelope, 911A Trigger Delay,
+  992 Control Voltages (8 HP each), 903A Noise (4 HP), 914 Fixed Filter Bank (28 HP, 12 bands), CP3A-M Mixer (14 HP).
+- *System 2500*: 1004 VCO, 1003 Envelope, 1005 Modulator Amplifier, 1006 Filter / Amplifier (16 HP each),
+  1027 Sequencer (24 HP assumed). The matrix switchboard is not included (use patch cables). Preset: "System 55 Bass".
+  Notes: the S-Trig inputs accept normal gates; the 1005 is a simplified interpretation.
 
 **Semi-Modular** (60 HP / 3U panels of 900 x 380 px with the same control sizes as the rest of the rack; own code and
 panels, names deliberately altered because the originals are trademarks): *Mama-32* (mono synth with 16-step

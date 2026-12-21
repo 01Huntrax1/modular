@@ -53,6 +53,9 @@ add_library(ModularEngine STATIC
     Source/Engine/CardinalModules.cpp
     Source/Engine/WestCoastModules.cpp
     Source/Engine/SystemModules.cpp
+    Source/Engine/System100Modules.cpp
+    Source/Engine/System55Modules.cpp
+    Source/Engine/System2500Modules.cpp
     Source/Engine/SemiModularModules.cpp
     Source/Engine/NeutronModule.cpp
     Source/Engine/MutableModules.cpp

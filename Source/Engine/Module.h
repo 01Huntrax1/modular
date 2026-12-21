@@ -98,9 +98,12 @@ struct PanelLayout
     struct Section { int x = 0, y = 0, w = 0, h = 0; juce::String title; };
 
     int widthHp = 0;                // 0 = kein eigenes Layout (automatisches Raster)
+    int cell = 58;                  // Breite einer Reglerzelle in Pixeln
+    bool values = true;             // Wertanzeige unter den Reglern (false: nur beim Ziehen)
     std::vector<Item> items;
     std::vector<Section> sections;
     int plateX = 0, plateY = 0, plateW = 0, plateH = 0;   // heller Ausgangsblock (plateW = 0: keiner)
+    std::vector<Section> plates;    // weitere helle Ausgangsbloecke (title unbenutzt)
     juce::String title, subtitle;
     uint32_t accent = 0xffff8a3d;      // ARGB-Farben des Panels
     uint32_t top = 0xff38322e, bottom = 0xff1c1917;          // Verlauf der Frontplatte

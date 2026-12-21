@@ -17,6 +17,7 @@
 #include "Dsp.h"
 #include "DspBlocks.h"
 #include "MidiUtil.h"
+#include "PanelHelpers.h"
 
 #include <algorithm>
 #include <array>
@@ -27,30 +28,11 @@ namespace mod
 namespace
 {
 using namespace blocks;
+using namespace panels;
 
 // ===========================================================================
 // Hilfen
 // ===========================================================================
-
-constexpr int kCell = 58;
-
-/** Zeichnet Frontplatten-Elemente in ein PanelLayout. */
-struct PanelBuilder
-{
-    PanelLayout& p;
-    using K = PanelLayout::Item::Kind;
-
-    static int secW (int cols) { return cols * kCell + 12; }
-
-    void sec (int x, int y, int w, int h, const char* title) { p.sections.push_back ({ x, y, w, h, title }); }
-    void knob (const char* id, int sx, int sy, int col, int row)
-    {
-        p.items.push_back ({ K::Param, id, sx + 6 + col * kCell, sy + 16 + row * kCell, 0 });
-    }
-    void wide (const char* id, int x, int y, int w) { p.items.push_back ({ K::Param, id, x, y, w }); }
-    void jackIn (const char* id, int cx, int cy) { p.items.push_back ({ K::Input, id, cx, cy, 0 }); }
-    void jackOut (const char* id, int cx, int cy) { p.items.push_back ({ K::Output, id, cx, cy, 0 }); }
-};
 
 /** Monophone MIDI-Notenverwaltung (letzte Taste hat Vorrang). */
 struct MonoMidi
@@ -180,21 +162,6 @@ inline float quantiseSemis (float st, int scale)
     }
     if (std::abs (12 - rem) < bestD) return (float) (octave * 12 + 12);
     return (float) (octave * 12 + best);
-}
-
-/** Frontplatten-Farben (dunkles Panel mit Akzentfarbe). */
-void darkTheme (PanelLayout& p, uint32_t accent, uint32_t top, uint32_t bottom)
-{
-    p.accent = accent;
-    p.top = top;
-    p.bottom = bottom;
-    p.ink = 0xffe9e6e0;
-    p.inkDim = 0xffb4b0a8;
-    p.line = 0xff56534f;
-    p.plateTop = 0xffd8d4cb;
-    p.plateBottom = 0xffb5b0a4;
-    p.plateInk = 0xff25231f;
-    p.plateMain = accent;
 }
 
 // ===========================================================================

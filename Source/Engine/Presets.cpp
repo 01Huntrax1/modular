@@ -317,23 +317,22 @@ void buildSystem55 (Patch& p)
     const int out = b.add ("output", c4, r0);
 
     b.set (osc, "range", 1.0f);
-    b.set (osc, "freq", 0.0f);
-    b.set (lad, "cutoff", 250.0f);
-    b.set (lad, "emph", 0.45f);
-    b.set (lad, "cv1", 0.35f);
+    b.set (lad, "fixed", 4.0f);
+    b.set (lad, "regen", 0.45f);
+    b.set (vca, "fixed", 0.0f);
     b.set (env, "t1", 0.005f);
     b.set (env, "t2", 0.35f);
-    b.set (env, "sus", 0.15f);
+    b.set (env, "esus", 0.15f);
     b.set (env, "t3", 0.25f);
 
-    b.wire (midi, "pitch", osc, "v");
+    b.wire (midi, "pitch", osc, "fcv1");
     b.wire (midi, "gate", env, "gate");
-    b.wire (osc, "saw", lad, "in1");
+    b.wire (osc, "saw", lad, "in");
     b.wire (env, "env", lad, "cv1");
     b.wire (lad, "out", vca, "in1");
     b.wire (env, "env", vca, "cv1");
-    b.wire (vca, "out", out, "l");
-    b.wire (vca, "out", out, "r");
+    b.wire (vca, "out1", out, "l");
+    b.wire (vca, "out1", out, "r");
 }
 
 /** Ein Semi-Modular-Synth direkt auf den Ausgang. */
