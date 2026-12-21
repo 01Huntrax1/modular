@@ -1046,6 +1046,46 @@ void testSystemModules()
     }
 }
 
+void testSemiModular()
+{
+    std::printf ("Semi-modular synths\n");
+    for (const char* t : { "mama32", "dfmdrum", "subharmonix", "spectravoice", "labyrinx" })
+    {
+        const juce::String type (t);
+        Rig r;
+        const int m = r.patch.addModule (t);
+        CHECK (m >= 0);
+        if (type == "mama32") r.patch.setParam (m, "run", 1.0f);
+        if (type == "spectravoice")
+        {
+            const int n = r.patch.addModule ("noise");
+            r.patch.connect (n, "white", m, "mod");
+        }
+        addCleanOutput (r.patch, m, type == "labyrinx" ? "mix" : "out");
+        r.render (48000 * 2);
+        CHECK (allFinite (r.L));
+        const float rm = rms (r.L, 0, r.L.size());
+        std::printf ("  %s peak %.3f rms %.4f\n", t, peak (r.L), rm);
+        CHECK (rm > 0.005f);
+        CHECK (peak (r.L) < 8.0f);
+    }
+    {   // Vocoder: ohne Modulator still, im Filterbank-Modus hoerbar
+        Rig r;
+        const int m = r.patch.addModule ("spectravoice");
+        addCleanOutput (r.patch, m, "out");
+        r.render (24000);
+        const float silent = rms (r.L, 4000, 24000);
+        Rig r2;
+        const int m2 = r2.patch.addModule ("spectravoice");
+        r2.patch.setParam (m2, "mode", 1.0f);
+        addCleanOutput (r2.patch, m2, "out");
+        r2.render (24000);
+        const float bank = rms (r2.L, 4000, 24000);
+        std::printf ("  spectravoice vocoder (no mod) %.5f, bank %.4f\n", silent, bank);
+        CHECK (silent < 0.001f && bank > 0.05f);
+    }
+}
+
 int main()
 {
     testVcoPitch();
@@ -1072,6 +1112,7 @@ int main()
     testNeutron();
     testMutableModules();
     testSystemModules();
+    testSemiModular();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

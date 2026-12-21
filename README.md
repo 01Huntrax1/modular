@@ -89,6 +89,15 @@ numbers, manufacturer names are not used):
   followed by a VCA), 3-Row Sequencer. Not included are the matrix switchboard, the sample-and-hold and the
   remaining special modules of the originals (use patch cables instead). Preset: "System 55 Bass".
 
+**Semi-Modular** (60 HP / 3U panels of 900 x 380 px with the same control sizes as the rest of the rack; own code and
+panels, names deliberately altered because the originals are trademarks): *Mama-32* (mono synth with 16-step
+sequencer, patch bay), *DFM Drummer* (percussion synth, 8-step pitch/velocity sequencer, VCO FM and sync),
+*Subharmonix* (two VCOs with two subharmonics each, two 4-step sequencers, four rhythm dividers), *Spectravoice*
+(10-band vocoder / filter bank) and *Labyrinx* (generative shift-register sequencers for two parallel voices).
+Presets: "Mama-32 Sequence", "DFM Drummer Groove", "Subharmonix Polyrhythm", "Labyrinx Generative",
+"Spectravoice Filter Bank". Sliders of the originals are drawn as knobs; the semi-modular patch bays are reduced to
+the most useful jacks.
+
 Not ported: polyphonic modules, wavetable VCO/LFO, momentary buttons (latching toggles are used).
 
 ## License

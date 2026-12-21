@@ -75,7 +75,6 @@ void buildFatBass (Patch& p)
     const int envF = b.add ("adsr", c2, r1);
     const int out = b.add ("output", c5, r1);
 
-    b.set (saw, "octave", -1.0f);
     b.set (pulse, "octave", -1.0f);
     b.set (pulse, "fine", 9.0f);
     b.set (pulse, "pw", 0.35f);
@@ -337,6 +336,34 @@ void buildSystem55 (Patch& p)
     b.wire (vca, "out", out, "r");
 }
 
+/** Ein Semi-Modular-Synth direkt auf den Ausgang. */
+void buildSolo (Patch& p, const char* type, const char* port, const std::vector<std::pair<const char*, float>>& params)
+{
+    p.clear();
+    Builder b { p };
+    const int syn = b.add (type, 20.0f, r0);
+    const int out = b.add ("output", 940.0f, r0);
+    for (auto& kv : params) b.set (syn, kv.first, kv.second);
+    b.wire (syn, port, out, "l");
+    b.wire (syn, port, out, "r");
+}
+void buildMama (Patch& p) { buildSolo (p, "mama32", "out", { { "run", 1.0f } }); }
+void buildDrummer (Patch& p) { buildSolo (p, "dfmdrum", "out", {}); }
+void buildSubharmonix (Patch& p) { buildSolo (p, "subharmonix", "out", {}); }
+void buildLabyrinx (Patch& p) { buildSolo (p, "labyrinx", "mix", {}); }
+void buildSpectravoice (Patch& p)
+{
+    p.clear();
+    Builder b { p };
+    const int midi = b.add ("midi", c0, r1);
+    const int voc = b.add ("spectravoice", 20.0f, r0);
+    const int out = b.add ("output", 940.0f, r0);
+    b.set (voc, "mode", 1.0f);
+    b.wire (midi, "pitch", voc, "pitch");
+    b.wire (voc, "out", out, "l");
+    b.wire (voc, "out", out, "r");
+}
+
 } // namespace
 
 const std::vector<FactoryPreset>& factoryPresets()
@@ -352,6 +379,11 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "West Coast Pluck", buildWestCoast },
         { "Semi-Modular Bass", buildNeutron },
         { "System 55 Bass", buildSystem55 },
+        { "Mama-32 Sequence", buildMama },
+        { "DFM Drummer Groove", buildDrummer },
+        { "Subharmonix Polyrhythm", buildSubharmonix },
+        { "Labyrinx Generative", buildLabyrinx },
+        { "Spectravoice Filter Bank", buildSpectravoice },
     };
     return presets;
 }
