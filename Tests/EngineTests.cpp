@@ -1023,7 +1023,7 @@ void testSystemModules()
     }
     {   // Effekte, Mixer, Filterbank: endlich und aktiv
         struct Fx { const char* type; const char* in; const char* out; };
-        for (auto fx : { Fx { "s100_phaser", "in", "out" }, Fx { "s55_filterbank", "in1", "out1" }, Fx { "s100_305", "m1", "outl" },
+        for (auto fx : { Fx { "s100_phaser", "in", "out" }, Fx { "s100_eq", "in", "out" }, Fx { "s55_filterbank", "in1", "out1" }, Fx { "s100_305", "m1", "outl" },
                          Fx { "s55_mixer", "in1", "pos1" }, Fx { "s100_portamento", "pin1", "pout1" }, Fx { "s55_vca", "in1", "out1" },
                          Fx { "s55_cvsum", "cv1", "out1" } })
         {

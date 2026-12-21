@@ -354,12 +354,16 @@ public:
         static const char* names[kBands] = { "125", "175", "250", "350", "500", "700", "1000", "1400", "2000", "2800", "4000", "5600" };
         for (int b = 0; b < kBands; ++b)
             addParam (ParamInfo::knob ("b" + juce::String (b + 1), names[b], 0.0f, 1.0f, 0.5f));
-        Pn pn (panel, 28, "914 FIXED FILTER BANK", kAcc, 34, 12);
+        Pn pn (panel, 28, "914 FIXED FILTER BANK", kAcc, 52, 6);
         pn.sec (30, 322, "FILTER BANK");
-        for (int b = 0; b < kBands; ++b) pn.knob (("b" + juce::String (b + 1)).toRawUTF8(), (float) b, 46);
-        pn.knob ("hp", 0, 100); pn.knob ("lp", 1, 100);
-        pn.in ("in1", 3, jy (110, 0)); pn.in ("in2", 4, jy (110, 0));
-        plateRow (pn, 6, 9, jy (110, 0)); pn.out ("out1", 6.5f, jy (110, 0)); pn.out ("out2", 7.8f, jy (110, 0));
+        // Reihen: 125 350 1000 2800 / 175 500 1400 4000 / 250 700 2000 5600 (Index in kBands)
+        static const int grid[3][4] = { { 0, 3, 6, 9 }, { 1, 4, 7, 10 }, { 2, 5, 8, 11 } };
+        for (int r = 0; r < 3; ++r)
+            for (int c = 0; c < 4; ++c)
+                pn.knob (("b" + juce::String (grid[r][c] + 1)).toRawUTF8(), (float) (c + 1), 46 + r * 62);
+        pn.knob ("lp", 0, 108); pn.knob ("hp", 5, 108);
+        pn.in ("in1", 0, jy (230, 0)); pn.in ("in2", 1, jy (230, 0));
+        plateRow (pn, 4, 6, jy (230, 0)); pn.out ("out1", 4, jy (230, 0)); pn.out ("out2", 5, jy (230, 0));
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { for (auto& f : band) f.reset(); lpF.reset(); hpF.reset(); }

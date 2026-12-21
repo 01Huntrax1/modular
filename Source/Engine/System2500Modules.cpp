@@ -224,9 +224,9 @@ public:
     enum P { Rate, Width, Range, Ext, Run, Rows = 5 };
     Seq1027() : Module ("s2500_seq")
     {
-        addInput ("step", "Step In"); addInput ("reset", "Reset In"); addInput ("on", "On In");
-        addInput ("off", "Off In"); addInput ("ratecv", "Rate In"); addInput ("widthcv", "Width In");
-        addOutput ("a", "CH A"); addOutput ("b", "CH B"); addOutput ("c", "CH C"); addOutput ("clk", "Clk Out");
+        addInput ("step", "Step"); addInput ("reset", "Reset"); addInput ("on", "On");
+        addInput ("off", "Off"); addInput ("ratecv", "Rate"); addInput ("widthcv", "Width");
+        addOutput ("a", "A"); addOutput ("b", "B"); addOutput ("c", "C"); addOutput ("clk", "Clk");
         for (int s = 1; s <= 8; ++s) addOutput ("g" + juce::String (s), juce::String (s));
         addParam (ParamInfo::knob ("rate", "Rate", 0.0f, 1.0f, 0.5f));
         addParam (ParamInfo::knob ("width", "Width", 0.05f, 0.95f, 0.5f));
@@ -238,20 +238,23 @@ public:
             for (int s = 1; s <= 8; ++s)
                 addParam (ParamInfo::knob (juce::String ("abc")[r] + juce::String (s), juce::String ("ABC")[r] + juce::String (s),
                                            -12.0f, 24.0f, r == 0 ? (float) pa[s - 1] : 0.0f, "st", 0.0f, 1.0f));
-        Pn pn (panel, 24, "1027 SEQUENCER", kAcc);
-        pn.sec (30, 150, "STEPS");
+        Pn pn (panel, 32, "1027 SEQUENCER", kAcc, 36, 13);
+        pn.sec (30, 326, "CLOCKED SEQUENTIAL CONTROL");
+        pn.knob ("rate", 0, 44); pn.knob ("width", 1, 44);
+        pn.comboCols ("range", 0, 3, 100); pn.comboCols ("ext", 0, 3, 128); pn.comboCols ("run", 0, 3, 156);
         const char* rows = "abc";
-        for (int r = 0; r < 3; ++r)
-            for (int s = 1; s <= 8; ++s)
-                pn.knob ((juce::String::charToString (rows[r]) + juce::String (s)).toRawUTF8(), (float) (s - 1), 44 + 44 * r);
-        pn.knob ("rate", 0, 184); pn.knob ("width", 1, 184);
-        pn.comboCols ("range", 2, 2, 198); pn.comboCols ("ext", 4, 2, 198); pn.comboCols ("run", 6, 2, 198);
-        pn.in ("step", 0, jy (226, 0)); pn.in ("reset", 1, jy (226, 0)); pn.in ("on", 2, jy (226, 0));
-        pn.in ("off", 3, jy (226, 0)); pn.in ("ratecv", 4, jy (226, 0)); pn.in ("widthcv", 5, jy (226, 0));
-        plateRow (pn, 0, 8, jy (226, 1));
-        pn.out ("a", 0, jy (226, 1)); pn.out ("b", 1, jy (226, 1)); pn.out ("c", 2, jy (226, 1)); pn.out ("clk", 3, jy (226, 1));
-        plateRow (pn, 0, 8, jy (226, 2));
-        for (int s = 1; s <= 8; ++s) pn.out (("g" + juce::String (s)).toRawUTF8(), (float) (s - 1), jy (226, 2));
+        for (int s = 1; s <= 8; ++s)
+            for (int r = 0; r < 3; ++r)
+                pn.knob ((juce::String::charToString (rows[r]) + juce::String (s)).toRawUTF8(), (float) (3 + r), 44 + (s - 1) * 35);
+        plateRow (pn, 7, 9, jy (44, 0));
+        pn.plateCols (7, 9, jy (44, 0) - 27, 134);
+        for (int s = 1; s <= 8; ++s)
+            pn.out (("g" + juce::String (s)).toRawUTF8(), (float) (7 + (s - 1) / 4), jy (44, (s - 1) % 4));
+        const char* ins[6] = { "step", "reset", "on", "off", "ratecv", "widthcv" };
+        for (int i = 0; i < 6; ++i) pn.in (ins[i], (float) (9 + i % 2), jy (44, i / 2));
+        pn.plateCols (11, 13, jy (44, 0) - 27, 70);
+        pn.out ("a", 11, jy (44, 0)); pn.out ("b", 12, jy (44, 0));
+        pn.out ("c", 11, jy (44, 1)); pn.out ("clk", 12, jy (44, 1));
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { pos = 7; acc = 1.0; edStep = edReset = edOn = edOff = {}; running = true; }
