@@ -108,6 +108,7 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 16, "112 DUAL VCO", kAccent, 38, 6);
+        pn.theme (1);
         for (int c = 1; c <= 2; ++c)
         {
             const juce::String n (c);
@@ -204,18 +205,21 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 16, "121 DUAL FILTER", kAccent, 38, 6);
+        pn.theme (1);
         for (int f = 1; f <= 2; ++f)
         {
             const juce::String n (f);
             const float b = (float) (f - 1) * 3.0f;
             halfSec (panel, f - 1, f == 1 ? "VCF 1" : "VCF 2");
-            pn.knob (("l1" + n).toRawUTF8(), b, 44); pn.knob (("l2" + n).toRawUTF8(), b + 1, 44); pn.knob (("l3" + n).toRawUTF8(), b + 2, 44);
-            pn.knob (("cut" + n).toRawUTF8(), b, 88); pn.knob (("res" + n).toRawUTF8(), b + 1, 88); pn.knob (("modlvl" + n).toRawUTF8(), b + 2, 88);
-            pn.comboCols (("hpf" + n).toRawUTF8(), b, 3, 134);
-            pn.in (("s1" + n).toRawUTF8(), b, jy (160, 0)); pn.in (("s2" + n).toRawUTF8(), b + 1, jy (160, 0)); pn.in (("s3" + n).toRawUTF8(), b + 2, jy (160, 0));
-            pn.in (("m1" + n).toRawUTF8(), b, jy (160, 1)); pn.in (("m2" + n).toRawUTF8(), b + 1, jy (160, 1)); pn.in (("m3" + n).toRawUTF8(), b + 2, jy (160, 1));
-            plateRow (pn, b, b + 2, jy (160, 2));
-            pn.out (("out1" + n).toRawUTF8(), b, jy (160, 2)); pn.out (("out2" + n).toRawUTF8(), b + 1, jy (160, 2));
+            pn.in (("s1" + n).toRawUTF8(), b, jy (44, 0)); pn.in (("s2" + n).toRawUTF8(), b + 1, jy (44, 0)); pn.in (("s3" + n).toRawUTF8(), b + 2, jy (44, 0));
+            pn.knob (("l1" + n).toRawUTF8(), b, 90); pn.knob (("l2" + n).toRawUTF8(), b + 1, 90); pn.knob (("l3" + n).toRawUTF8(), b + 2, 90);
+            pn.fader (("cut" + n).toRawUTF8(), b, 134, 104);
+            pn.fader (("res" + n).toRawUTF8(), b + 1, 134, 104);
+            pn.knob (("modlvl" + n).toRawUTF8(), b + 2, 134);
+            pn.comboCols (("hpf" + n).toRawUTF8(), b, 3, 242);
+            pn.in (("m1" + n).toRawUTF8(), b, jy (262, 0)); pn.in (("m2" + n).toRawUTF8(), b + 1, jy (262, 0)); pn.in (("m3" + n).toRawUTF8(), b + 2, jy (262, 0));
+            plateRow (pn, b, b + 2, jy (262, 1));
+            pn.out (("out1" + n).toRawUTF8(), b, jy (262, 1)); pn.out (("out2" + n).toRawUTF8(), b + 1, jy (262, 1));
         }
     }
 
@@ -280,6 +284,7 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 16, "130 DUAL VCA", kAccent, 38, 6);
+        pn.theme (1);
         for (int c = 1; c <= 2; ++c)
         {
             const juce::String n (c);
@@ -376,26 +381,23 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 16, "140 ENV / LFO", kAccent);
-        pn.sec (30, 150, "ENVELOPE");
-        const int k = 44;
-        pn.knob ("a", 0, k); pn.knob ("d", 1, k); pn.knob ("s", 2, k); pn.knob ("r", 3, k);
-        pn.in ("gate", 4, k + 26);
-        const int j = jy (k + 46, 0);
+        pn.theme (1);
+        pn.sec (30, 172, "ENVELOPE");
+        pn.fader ("a", 0, 44, 112); pn.fader ("d", 1, 44, 112); pn.fader ("s", 2, 44, 112); pn.fader ("r", 3, 44, 112);
+        pn.in ("gate", 4, 82);
+        pn.comboCols ("manual", 4.0f, 1.0f, 120);
+        const int j = jy (160, 0);
         plateRow (pn, 0, 3, j);
         pn.out ("env1", 0, j); pn.out ("env2", 1, j); pn.out ("envn", 2, j);
-        pn.comboCols ("manual", 3.0f, 2.0f, j - 10);
 
-        pn.sec (186, 186, "LFO");
-        const int c = 200;
-        pn.comboCols ("range", 0.0f, 1.667f, c);
-        pn.comboCols ("wave", 1.667f, 1.667f, c);
-        pn.comboCols ("level", 3.333f, 1.667f, c);
-        const int k2 = c + 28;
-        pn.knob ("freq", 0, k2); pn.knob ("delay", 1, k2);
-        pn.in ("fcv", 3, k2 + 26); pn.in ("trig", 4, k2 + 26);
-        const int j2 = jy (k2 + 46, 0);
-        plateRow (pn, 0, 2, j2);
-        pn.out ("lfo", 0, j2); pn.out ("lfon", 1, j2);
+        pn.sec (206, 164, "LFO");
+        pn.comboCols ("range", 0.0f, 1.667f, 220);
+        pn.comboCols ("wave", 1.667f, 1.667f, 220);
+        pn.comboCols ("level", 3.333f, 1.667f, 220);
+        pn.knob ("freq", 0, 250); pn.knob ("delay", 1, 250);
+        pn.in ("trig", 2, jy (250, 0)); pn.in ("fcv", 3, jy (250, 0));
+        plateRow (pn, 3, 5, jy (250, 1));
+        pn.out ("lfo", 3, jy (250, 1)); pn.out ("lfon", 4, jy (250, 1));
     }
 
     PanelLayout panel;
@@ -508,6 +510,7 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 16, "150 RING / NOISE", kAccent);
+        pn.theme (1);
         pn.sec (30, 90, "RING MOD / NOISE");
         const int j1 = jy (44, 0), j2 = jy (44, 1);
         pn.in ("x", 0, j1); pn.in ("y", 1, j1);
@@ -517,7 +520,7 @@ private:
         pn.out ("white1", 0, j2); pn.out ("white2", 1, j2);
         pn.sec (124, 120, "SAMPLE & HOLD");
         pn.comboCols ("shsrc", 0.0f, 3.0f, 138);
-        pn.knob ("clkrate", 0, 166); pn.knob ("lag", 1, 166);
+        pn.fader ("clkrate", 0, 160, 80); pn.fader ("lag", 1, 160, 80);
         pn.in ("shin", 2, jy (166, 0)); pn.in ("shclk", 3, jy (166, 0));
         plateRow (pn, 3, 5, jy (166, 1));
         pn.out ("clkout", 3, jy (166, 1)); pn.out ("shout", 4, jy (166, 1));
@@ -615,6 +618,7 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 16, "172 PHASE / DELAY", kAccent);
+        pn.theme (1);
         pn.sec (30, 170, "PHASE SHIFTER / DELAY");
         pn.knob ("modint", 0, 44); pn.knob ("shift", 1, 44); pn.knob ("res", 2, 44); pn.knob ("delay", 3, 44);
         pn.comboCols ("on", 4.0f, 1.0f, 57);
@@ -736,6 +740,7 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 16, "182 SEQUENCER", kAccent, 38, 6);
+        pn.theme (1);
         pn.sec (30, 96, "CHANNEL 1");
         for (int s = 1; s <= 8; ++s)
             pn.knob (("c1s" + juce::String (s)).toRawUTF8(), (float) ((s - 1) % 6), 44 + ((s - 1) / 6) * 38);
@@ -823,33 +828,29 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 16, "297 PORTAMENTO", kAccent, 40);
-        pn.sec (30, 98, "PORTAMENTO");
-        for (int c = 1; c <= 2; ++c)
-        {
-            const int y = 44 + (c - 1) * 44;
-            const juce::String n (c);
-            pn.knob (("time" + n).toRawUTF8(), 0, y);
-            pn.in (("pin" + n).toRawUTF8(), 1, y + 30);
-            pn.in (("pcv" + n).toRawUTF8(), 2, y + 30);
-            plateRow (pn, 3, 5, y + 30);
-            pn.out (("pout" + n).toRawUTF8(), 4, y + 30);
-        }
-        pn.knob ("v10", 3, 142);
+        pn.theme (1);
+        const int lw = (int) std::lround (pn.colw * 3.0f) + 2, rx = 3 + lw + 3;
         for (int m = 1; m <= 2; ++m)
         {
-            const int y = m == 1 ? 130 : 230;
-            pn.sec (y, 98, m == 1 ? "MIXER 1" : "MIXER 2 / +-10 V");
+            const int y = m == 1 ? 30 : 166;
+            panel.sections.push_back ({ 3, y, lw, 132, m == 1 ? "MIXER 1" : "MIXER 2" });
             const juce::String n (m);
-            for (int k = 1; k <= 3; ++k) pn.knob (("l" + n + juce::String (k)).toRawUTF8(), (float) (k - 1), y + 12);
-            const int j = jy (y + 56, 0);
-            for (int k = 1; k <= 3; ++k) pn.in (("m" + n + juce::String (k)).toRawUTF8(), (float) (k - 1), j);
-            plateRow (pn, 3, 5, j);
-            pn.out (("inv" + n).toRawUTF8(), 3, j);
-            pn.out (("non" + n).toRawUTF8(), 4, j);
+            for (int k = 1; k <= 3; ++k) pn.knob (("l" + n + juce::String (k)).toRawUTF8(), (float) (k - 1), y + 14);
+            for (int k = 1; k <= 3; ++k) pn.in (("m" + n + juce::String (k)).toRawUTF8(), (float) (k - 1), jy (y + 60, 0));
+            plateRow (pn, 0, 2, jy (y + 60, 1));
+            pn.out (("inv" + n).toRawUTF8(), 0, jy (y + 60, 1));
+            pn.out (("non" + n).toRawUTF8(), 1, jy (y + 60, 1));
         }
-        plateRow (pn, 3, 5, 230 + 12 + 30);
-        pn.out ("pos10", 3, 230 + 12 + 30);
-        pn.out ("neg10", 4, 230 + 12 + 30);
+        panel.sections.push_back ({ 3, 302, lw, 68, "OFFSET" });
+        pn.knob ("v10", 0, 314);
+        plateRow (pn, 1, 3, jy (314, 0));
+        pn.out ("pos10", 1, jy (314, 0)); pn.out ("neg10", 2, jy (314, 0));
+        panel.sections.push_back ({ rx, 30, 237 - rx, 340, "PORTAMENTO" });
+        pn.fader ("time1", 3, 46, 150); pn.fader ("time2", 4, 46, 150);
+        pn.in ("pin1", 3, jy (204, 0)); pn.in ("pin2", 4, jy (204, 0));
+        pn.in ("pcv1", 3, jy (204, 1)); pn.in ("pcv2", 4, jy (204, 1));
+        plateRow (pn, 3, 5, jy (204, 2));
+        pn.out ("pout1", 3, jy (204, 2)); pn.out ("pout2", 4, jy (204, 2));
     }
 
     PanelLayout panel;
@@ -930,30 +931,29 @@ private:
     void buildPanel()
     {
         Pn pn (panel, 24, "305 EQ / MIXER / OUTPUT", kAccent);
-        pn.sec (30, 118, "MIXER");
+        pn.theme (1);
+        const int lw = (int) std::lround (pn.colw * 4.0f) + 2;
+        panel.sections.push_back ({ 3, 30, lw, 218, "PARAMETRIC EQ" });
+        panel.sections.push_back ({ 3 + lw + 3, 30, 354 - lw - 3, 218, "MIXER" });
         for (int k = 1; k <= 4; ++k)
         {
-            pn.knob (("vol" + juce::String (k)).toRawUTF8(), (float) (k - 1), 44);
-            pn.knob (("pan" + juce::String (k)).toRawUTF8(), (float) (k + 3), 44);
+            pn.knob (("eqlvl" + juce::String (k)).toRawUTF8(), (float) (k - 1), 44);
+            pn.knob (("eqbw" + juce::String (k)).toRawUTF8(), (float) (k - 1), 88);
+            pn.knob (("eqfreq" + juce::String (k)).toRawUTF8(), (float) (k - 1), 132);
+            pn.fader (("vol" + juce::String (k)).toRawUTF8(), (float) (3 + k), 44, 104);
+            pn.knob (("pan" + juce::String (k)).toRawUTF8(), (float) (3 + k), 152);
+            pn.in (("m" + juce::String (k)).toRawUTF8(), (float) (3 + k), jy (196, 0));
         }
-        const int jm = jy (90, 0);
-        for (int k = 1; k <= 4; ++k) pn.in (("m" + juce::String (k)).toRawUTF8(), (float) (k - 1), jm);
-        pn.sec (152, 218, "EQ / OUTPUT");
-        for (int k = 1; k <= 4; ++k)
-        {
-            pn.knob (("eqlvl" + juce::String (k)).toRawUTF8(), (float) (k - 1), 166);
-            pn.knob (("eqbw" + juce::String (k)).toRawUTF8(), (float) (k - 1), 210);
-            pn.knob (("eqfreq" + juce::String (k)).toRawUTF8(), (float) (k - 1), 254);
-        }
-        pn.in ("eqin", 4, 166 + 26);
-        pn.comboCols ("eqbyp", 5.0f, 3.0f, 166 + 14);
-        plateRow (pn, 4, 8, 210 + 30);
-        pn.out ("eqout1", 5, 210 + 30); pn.out ("eqout2", 6, 210 + 30);
-        pn.knob ("mixlvl", 4, 254); pn.knob ("master", 5, 254); pn.knob ("phones", 6, 254);
-        pn.comboCols ("tone", 4.0f, 3.0f, 312);
-        const int jo = jy (298, 0) + 4;
-        plateRow (pn, 0, 8, jo);
-        pn.out ("outl", 1, jo); pn.out ("outr", 2, jo); pn.out ("phones", 3, jo);
+        pn.comboCols ("eqbyp", 0, 3, 174);
+        pn.in ("eqin", 0, jy (200, 0));
+        plateRow (pn, 1.5f, 4, jy (200, 0));
+        pn.out ("eqout1", 2, jy (200, 0)); pn.out ("eqout2", 3, jy (200, 0));
+        panel.sections.push_back ({ 3, 252, 354, 118, "OUTPUT" });
+        pn.knob ("mixlvl", 0, 268); pn.knob ("master", 1, 268); pn.knob ("phones", 2, 268);
+        pn.comboCols ("tone", 3, 2, 280);
+        const int jo = jy (288, 0);
+        plateRow (pn, 5, 8, jo);
+        pn.out ("outl", 5, jo); pn.out ("outr", 6, jo); pn.out ("phones", 7, jo);
     }
 
     PanelLayout panel;
@@ -976,16 +976,17 @@ public:
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("freq" + juce::String (k), "Freq " + juce::String (k), 40.0f, 14000.0f, fr[k - 1], "Hz", 800.0f));
         addParam (ParamInfo::choice ("byp", "EQ / Bypass", { "EQ", "Bypass" }, 0));
         Pn pn (panel, 16, "174 PARAMETRIC EQ", kAccent, 52, 4);
-        pn.sec (30, 322, "EQ");
+        pn.theme (1);
+        pn.sec (30, 340, "EQ");
         for (int k = 1; k <= 4; ++k)
         {
-            pn.knob (("lvl" + juce::String (k)).toRawUTF8(), (float) (k - 1), 44);
-            pn.knob (("bw" + juce::String (k)).toRawUTF8(), (float) (k - 1), 102);
-            pn.knob (("freq" + juce::String (k)).toRawUTF8(), (float) (k - 1), 160);
+            pn.fader (("lvl" + juce::String (k)).toRawUTF8(), (float) (k - 1), 44, 100);
+            pn.fader (("bw" + juce::String (k)).toRawUTF8(), (float) (k - 1), 150, 80);
+            pn.knob (("freq" + juce::String (k)).toRawUTF8(), (float) (k - 1), 234);
         }
-        pn.comboCols ("byp", 1, 2, 226);
-        pn.in ("in", 0, jy (252, 0));
-        plateRow (pn, 3, 4, jy (252, 0)); pn.out ("out", 3, jy (252, 0));
+        pn.comboCols ("byp", 1, 2, 292);
+        pn.in ("in", 0, jy (300, 0));
+        plateRow (pn, 3, 4, jy (300, 0)); pn.out ("out", 3, jy (300, 0));
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { for (auto& b : eq) b.reset(); }

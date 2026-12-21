@@ -109,6 +109,7 @@ public:
         setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
         setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         setColour (juce::Label::textColourId, print);
+        setColour (juce::ToggleButton::textColourId, print);
 
         // Toolbar und Menues sind dunkel
         setColour (juce::ComboBox::backgroundColourId, juce::Colour (0xff2a2a2d));
@@ -156,12 +157,50 @@ public:
                     c.x + d.x * topR * 0.92f, c.y + d.y * topR * 0.92f, 2.0f);
     }
 
+    void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float pos, float minPos, float maxPos,
+                           juce::Slider::SliderStyle style, juce::Slider& s) override
+    {
+        if (style != juce::Slider::LinearVertical)
+        {
+            juce::LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, pos, minPos, maxPos, style, s);
+            return;
+        }
+        const float cx = (float) x + (float) width * 0.5f;
+        const float top = (float) y + 6.0f, bot = (float) (y + height) - 6.0f;
+        // Skalenstriche
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        for (int i = 0; i <= 10; ++i)
+        {
+            const float ty = top + (bot - top) * (float) i / 10.0f;
+            const float len = (i % 5 == 0) ? 7.0f : 4.0f;
+            g.drawLine (cx - 12.0f - len + 4.0f, ty, cx - 12.0f + 4.0f, ty, 1.0f);
+            g.drawLine (cx + 12.0f - 4.0f, ty, cx + 12.0f + len - 4.0f, ty, 1.0f);
+        }
+        // Schlitz
+        g.setColour (juce::Colour (0xff050506));
+        g.fillRoundedRectangle (cx - 3.0f, top - 3.0f, 6.0f, bot - top + 6.0f, 3.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.25f));
+        g.drawRoundedRectangle (cx - 3.5f, top - 3.5f, 7.0f, bot - top + 7.0f, 3.5f, 1.0f);
+        // Kappe
+        const float cw = 22.0f, ch = 15.0f;
+        const juce::Rectangle<float> cap (cx - cw * 0.5f, pos - ch * 0.5f, cw, ch);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillRoundedRectangle (cap.translated (1.0f, 2.0f), 2.5f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4a4a50), cap.getX(), cap.getY(),
+                                                 juce::Colour (0xff1b1b1f), cap.getX(), cap.getBottom(), false));
+        g.fillRoundedRectangle (cap, 2.5f);
+        g.setColour (juce::Colour (0xff8a8a92));
+        g.drawRoundedRectangle (cap.reduced (0.5f), 2.5f, 1.0f);
+        g.setColour (juce::Colour (0xfff2f2f6));
+        g.fillRect (cap.getX() + 3.0f, pos - 1.0f, cap.getWidth() - 6.0f, 2.0f);
+    }
+
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& t, bool, bool) override
     {
         const auto b = t.getLocalBounds().toFloat();
         const bool on = t.getToggleState();
 
-        g.setColour (colours::print);
+        g.setColour (t.findColour (juce::ToggleButton::textColourId));
         g.setFont (juce::FontOptions (11.0f));
         g.drawText (t.getButtonText().toUpperCase(), b.withHeight (13.0f), juce::Justification::centred);
 

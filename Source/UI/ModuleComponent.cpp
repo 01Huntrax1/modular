@@ -193,7 +193,19 @@ void ModuleComponent::layoutCustom()
             {
                 if (c.paramIndex != pi) continue;
                 const int w = it.w > 0 ? it.w : custom->cell;
-                if (c.slider)
+                if (c.slider && it.style == 1)
+                {
+                    c.slider->setSliderStyle (Slider::LinearVertical);
+                    c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+                    c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                    c.label->setFont (Font (FontOptions (9.0f, Font::bold)));
+                    c.label->setColour (Label::textColourId, cream);
+                    c.label->setBounds (it.x, it.y, w, 11);
+                    c.slider->setBounds (it.x, it.y + 11, w, it.h - 11);
+                    c.label->setVisible (true);
+                    c.slider->setVisible (true);
+                }
+                else if (c.slider)
                 {
                     c.label->setFont (Font (FontOptions (custom->cell < 50 ? 9.0f : 10.0f, Font::bold)));
                     c.label->setColour (Label::textColourId, cream);
@@ -211,7 +223,7 @@ void ModuleComponent::layoutCustom()
                     c.slider->setVisible (true);
                 }
                 else if (c.combo) { c.combo->setBounds (it.x, it.y, w, 22); c.combo->setVisible (true); }
-                else if (c.toggle) { c.toggle->setBounds (it.x, it.y, w, 40); c.toggle->setVisible (true); }
+                else if (c.toggle) { c.toggle->setColour (ToggleButton::textColourId, cream); c.toggle->setBounds (it.x, it.y, w, 40); c.toggle->setVisible (true); }
             }
         }
     }

@@ -94,6 +94,8 @@ struct PanelLayout
         juce::String id;
         int x = 0, y = 0;   // Param: linke obere Ecke der Reglerzelle; Buchse: Mittelpunkt
         int w = 0;          // Breite fuer Auswahllisten/Schalter (0 = Reglerzelle)
+        int h = 0;          // Hoehe (nur Fader)
+        int style = 0;      // 0 = Drehregler, 1 = senkrechter Fader
     };
     struct Section { int x = 0, y = 0, w = 0, h = 0; juce::String title; };
 

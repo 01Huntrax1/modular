@@ -51,6 +51,7 @@ public:
         addParam (ParamInfo::knob ("auxlvl", "Aux", 0.0f, 1.0f, 0.8f));
 
         Pn pn (panel, 14, "921", kAcc);
+        pn.theme (3);
         pn.sec (30, 322, "OSCILLATOR");
         pn.knob ("freq", 0, 44); pn.knob ("width", 1, 44); pn.knob ("clamp", 2, 44); pn.knob ("auxlvl", 3, 44);
         pn.comboCols ("range", 0, 2, 92); pn.comboCols ("scale", 2, 2, 92);
@@ -106,6 +107,7 @@ public:
         addParam (ParamInfo::choice ("range", "Range", { "1 Hz-5 kHz", "4 Hz-20 kHz", "16 Hz-80 kHz" }, 1));
         addParam (ParamInfo::knob ("regen", "Regen", 0.0f, 1.0f, 0.2f));
         Pn pn (panel, 8, "904A", kAcc);
+        pn.theme (3);
         pn.sec (30, 322, "VCF");
         pn.knob ("fixed", 0, 44); pn.knob ("regen", 1, 44);
         pn.comboCols ("range", 0, 2, 96);
@@ -143,6 +145,7 @@ public:
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 3.0f));
         addParam (ParamInfo::choice ("range", "Range", { "Low", "High" }, 0));
         Pn pn (panel, 8, "904B", kAcc);
+        pn.theme (3);
         pn.sec (30, 322, "VCF");
         pn.knob ("fixed", 0, 44); pn.comboCols ("range", 0, 2, 96);
         pn.in ("in", 0, jy (126, 0)); pn.in ("cv1", 1, jy (126, 0));
@@ -178,6 +181,7 @@ public:
         addParam (ParamInfo::choice ("mode", "Response", { "Linear", "Exponential" }, 1));
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 0.0f));
         Pn pn (panel, 8, "902", kAcc);
+        pn.theme (3);
         pn.sec (30, 322, "VCA");
         pn.knob ("fixed", 0, 44); pn.comboCols ("mode", 0, 2, 96);
         pn.in ("in1", 0, jy (126, 0)); pn.in ("in2", 1, jy (126, 0));
@@ -215,6 +219,7 @@ public:
         addParam (ParamInfo::knob ("esus", "E Sus", 0.0f, 1.0f, 0.6f));
         addParam (ParamInfo::knob ("t3", "T3", 0.005f, 10.0f, 0.3f, "s", 0.8f));
         Pn pn (panel, 8, "911", kAcc);
+        pn.theme (3);
         pn.sec (30, 322, "ENVELOPE");
         pn.knob ("t1", 0, 44); pn.knob ("t2", 1, 44);
         pn.knob ("esus", 0, 92); pn.knob ("t3", 1, 92);
@@ -244,6 +249,7 @@ public:
         addParam (ParamInfo::knob ("time2", "Delay 2", 0.001f, 5.0f, 0.1f, "s", 0.5f));
         addParam (ParamInfo::choice ("coupling", "Coupling", { "Off", "Parallel", "Series" }, 0));
         Pn pn (panel, 8, "911A", kAcc);
+        pn.theme (3);
         pn.sec (30, 322, "DELAY");
         pn.knob ("time1", 0, 44); pn.knob ("time2", 1, 44);
         pn.comboCols ("coupling", 0, 2, 96);
@@ -281,6 +287,7 @@ public:
     {
         addOutput ("white", "White"); addOutput ("pink", "Pink");
         Pn pn (panel, 4, "903A", kAcc);
+        pn.theme (3);
         pn.sec (30, 322, "NOISE");
         plateRow (pn, 0, 1, jy (60, 0)); pn.out ("white", 0, jy (60, 0));
         plateRow (pn, 0, 1, jy (60, 1)); pn.out ("pink", 0, jy (60, 1));
@@ -313,6 +320,7 @@ public:
             addParam (ParamInfo::choice ("sw" + juce::String (k), "Switch " + juce::String (k), { "Off", "+", "-" }, 1));
         addParam (ParamInfo::knob ("atten", "Atten", -10.0f, 10.0f, 0.0f));
         Pn pn (panel, 8, "992", kAcc);
+        pn.theme (3);
         pn.sec (30, 322, "CV");
         pn.knob ("atten", 0, 44);
         pn.comboCols ("sw1", 1, 1, 50);
@@ -355,6 +363,7 @@ public:
         for (int b = 0; b < kBands; ++b)
             addParam (ParamInfo::knob ("b" + juce::String (b + 1), names[b], 0.0f, 1.0f, 0.5f));
         Pn pn (panel, 28, "914 FIXED FILTER BANK", kAcc, 52, 6);
+        pn.theme (3);
         pn.sec (30, 322, "FILTER BANK");
         // Reihen: 125 350 1000 2800 / 175 500 1400 4000 / 250 700 2000 5600 (Index in kBands)
         static const int grid[3][4] = { { 0, 3, 6, 9 }, { 1, 4, 7, 10 }, { 2, 5, 8, 11 } };
@@ -403,6 +412,7 @@ public:
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("g" + juce::String (k), "Gain " + juce::String (k), 0.0f, 1.5f, k == 1 ? 1.0f : 0.0f));
         addParam (ParamInfo::knob ("master", "Master", 0.0f, 1.5f, 1.0f));
         Pn pn (panel, 14, "CP3A-M MIXER", kAcc);
+        pn.theme (3);
         pn.sec (30, 186, "MIXER");
         for (int k = 1; k <= 4; ++k) pn.knob (("g" + juce::String (k)).toRawUTF8(), (float) (k - 1), 44);
         pn.knob ("master", 0, 88);

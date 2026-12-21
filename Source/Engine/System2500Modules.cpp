@@ -44,6 +44,7 @@ public:
         addParam (ParamInfo::knob ("fm2", "FM 2", 0.0f, 1.0f, 0.0f));
         addParam (ParamInfo::knob ("pwm", "PWM", 0.0f, 1.0f, 0.0f));
         Pn pn (panel, 16, "1004 VCO", kAcc);
+        pn.theme (2);
         pn.sec (30, 322, "OSCILLATOR");
         pn.knob ("coarse", 0, 44); pn.knob ("fine", 1, 44); pn.knob ("pw", 2, 44); pn.knob ("fm1", 3, 44); pn.knob ("fm2", 4, 44);
         pn.knob ("pwm", 0, 92);
@@ -91,6 +92,7 @@ public:
         addParam (ParamInfo::choice ("mode", "Trigger Mode", { "Single", "Multiple" }, 1));
         addParam (ParamInfo::toggle ("manual", "Manual Gate"));
         Pn pn (panel, 16, "1003 ENVELOPE", kAcc);
+        pn.theme (2);
         pn.sec (30, 322, "ENVELOPE");
         pn.knob ("a", 0, 44); pn.knob ("id", 1, 44); pn.knob ("s", 2, 44); pn.knob ("fd", 3, 44);
         pn.comboCols ("mode", 0, 2.5f, 100); pn.comboCols ("manual", 2.5f, 2.5f, 100);
@@ -134,6 +136,7 @@ public:
         addParam (ParamInfo::choice ("unmodbtn", "Unmod", { "Off", "On" }, 1));
         addParam (ParamInfo::choice ("modbtn", "Mod", { "Off", "On" }, 0));
         Pn pn (panel, 16, "1005 MODULATOR AMP", kAcc);
+        pn.theme (2);
         pn.sec (30, 322, "MOD / AMP");
         pn.knob ("ampgain", 0, 44); pn.knob ("unmodgain", 1, 44); pn.knob ("ratio", 2, 44); pn.knob ("tune", 3, 44);
         pn.knob ("lvla", 0, 92); pn.knob ("lvlb", 1, 92);
@@ -188,6 +191,7 @@ public:
         addParam (ParamInfo::knob ("c2a", "C2>VCA", 0.0f, 1.0f, 0.0f));
         addParam (ParamInfo::choice ("mode", "VCA Response", { "Linear", "Exponential" }, 1));
         Pn pn (panel, 16, "1006 FILTER / AMP", kAcc);
+        pn.theme (2);
         pn.sec (30, 322, "FILTER / AMP");
         pn.knob ("filter", 0, 44); pn.knob ("res", 1, 44); pn.knob ("amp", 2, 44); pn.knob ("kbd", 3, 44); pn.knob ("lvla", 4, 44);
         pn.knob ("lvlb", 0, 92); pn.knob ("c1f", 1, 92); pn.knob ("c2f", 2, 92); pn.knob ("c1a", 3, 92); pn.knob ("c2a", 4, 92);
@@ -239,6 +243,7 @@ public:
                 addParam (ParamInfo::knob (juce::String ("abc")[r] + juce::String (s), juce::String ("ABC")[r] + juce::String (s),
                                            -12.0f, 24.0f, r == 0 ? (float) pa[s - 1] : 0.0f, "st", 0.0f, 1.0f));
         Pn pn (panel, 32, "1027 SEQUENCER", kAcc, 36, 13);
+        pn.theme (2);
         pn.sec (30, 326, "CLOCKED SEQUENTIAL CONTROL");
         pn.knob ("rate", 0, 44); pn.knob ("width", 1, 44);
         pn.comboCols ("range", 0, 3, 100); pn.comboCols ("ext", 0, 3, 128); pn.comboCols ("run", 0, 3, 156);
