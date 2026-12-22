@@ -82,11 +82,15 @@ numbers and the HP widths, knobs, switches and jacks listed in the original manu
 Panels are drawn in code from the control lists, not traced from photos; LEDs are not drawn, sliders appear as knobs):
 - *System 100*: 112 Dual VCO (16 HP), 121 Dual Filter, 130 Dual VCA, 140 Dual Envelope / LFO, 150 Ring Mod / Noise /
   S&H / LFO, 172 Phase Shifter / Delay (all 16 HP), 182 Sequencer (2 x 8 steps, parallel / series), 297 Dual Portamento
-  with CV mixer, 174 Parametric EQ (16 HP), 305 EQ / Mixer / Output (24 HP).
+  with CV mixer, 174 Parametric EQ (16 HP), 305 EQ / Mixer / Output (24 HP), 110 VCO/VCF/VCA, 131 Output Mixer, 132 Mixer / Voltage Processor,
+  165 Dual Portamento, 173 Quad Gate / Multiple (16 HP each).
 - *System 55*: 921 Oscillator (14 HP), 904A Low Pass, 904B High Pass, 902 VCA, 911 Envelope, 911A Trigger Delay,
-  992 Control Voltages (8 HP each), 903A Noise (4 HP), 914 Fixed Filter Bank (28 HP, 12 bands), CP3A-M Mixer (14 HP).
+  992 Control Voltages (8 HP each), 903A Noise (4 HP), 914 Fixed Filter Bank (28 HP, 12 bands), CP3A-M Mixer (14 HP), 921A Driver, 921B Oscillator,
+  923 Filters / Noise, 962 Sequential Switch, 995 Attenuators, CP3A-O Controller (8 HP each), 961 Interface and CP35
+  (21 HP), 960 Sequential Controller (56 HP).
 - *System 2500*: 1004 VCO, 1003 Envelope, 1005 Modulator Amplifier, 1006 Filter / Amplifier (16 HP each),
-  1027 Sequencer (32 HP). The matrix switchboard is not included (use patch cables). Preset: "System 55 Bass".
+  1027 Sequencer (32 HP), 1033 Delayed Envelope, 1036 Sample & Hold / Random, 1047 Filter / Resonator (16 HP each),
+  1050 Mix-Sequencer (24 HP). The matrix switchboard is not included (use patch cables). Preset: "System 55 Bass".
   Notes: the S-Trig inputs accept normal gates; the 1005 is a simplified interpretation.
 
 **Semi-Modular** (60 HP / 3U panels of 900 x 380 px with the same control sizes as the rest of the rack; own code and
@@ -98,7 +102,7 @@ Presets: "Mama-32 Sequence", "DFM Drummer Groove", "Subharmonix Polyrhythm", "La
 "Spectravoice Filter Bank". Sliders of the originals are drawn as knobs; the semi-modular patch bays are reduced to
 the most useful jacks.
 
-Not ported: polyphonic modules, wavetable VCO/LFO, momentary buttons (latching toggles are used).
+Not ported: polyphonic modules, wavetable VCO/LFO.
 
 ## License
 

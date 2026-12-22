@@ -1048,6 +1048,66 @@ void testSystemModules()
         r.render (9600);
         CHECK (allFinite (r.L) && rms (r.L, 2000, 9600) > 0.02f);
     }
+    {   // Neue Module: Signale kommen an
+        struct N { const char* type; const char* in; const char* out; };
+        for (auto t : { N { "s55_filters", "lpin", "lp" }, N { "s55_atten", "in1", "out3" }, N { "s55_cp35", "in1", "out4" },
+                        N { "s55_oscctrl", "cv1", "out1" }, N { "s55_seqswitch", "sig1", "out" }, N { "s100_voice", "", "high" },
+                        N { "s100_outmixer", "in1", "left" }, N { "s100_mixproc", "m11", "non1" }, N { "s100_dualporta", "cv1", "out1" },
+                        N { "s100_gates", "a1", "d1" }, N { "s2500_resonator", "in", "lp" }, N { "s2500_mixseq", "", "outa" },
+                        N { "s2500_sh", "", "outb" }, N { "s55_oscslave", "", "saw" } })
+        {
+            Rig r;
+            const int m = r.patch.addModule (t.type);
+            if (juce::String (t.type) == "s100_voice") r.patch.setParam (m, "gain", 10.0f);
+            if (juce::String (t.type) == "s100_dualporta") r.patch.setParam (m, "init1", 0.0f);
+            if (juce::String (t.in).isNotEmpty())
+            {
+                const int v = r.patch.addModule ("vco");
+                r.patch.connect (v, "saw", m, t.in);
+            }
+            addCleanOutput (r.patch, m, t.out);
+            r.render (24000);
+            const float rr = rms (r.L, 12000, 24000);
+            std::printf ("  neu %s %s rms %.4f\n", t.type, t.out, rr);
+            CHECK (allFinite (r.L));
+            CHECK (rr > 0.005f);
+        }
+        // 921A steuert 921B
+        Rig r;
+        const int d = r.patch.addModule ("s55_oscdriver");
+        const int o = r.patch.addModule ("s55_oscslave");
+        r.patch.connect (d, "freq", o, "link");
+        r.patch.setParam (d, "mode", 1.0f);
+        r.patch.setParam (d, "freq", 2.0f);
+        addCleanOutput (r.patch, o, "saw");
+        r.render (48000);
+        const int c = crossingsOf (r.L);
+        CHECK (c >= 518 && c <= 530);
+    }
+    {   // 960: Zeilenwerte und Stufengates erscheinen
+        Rig r;
+        const int m = r.patch.addModule ("s55_seq");
+        r.patch.setParam (m, "range", 4.0f);
+        addCleanOutput (r.patch, m, "a1");
+        r.render (48000);
+        bool half = false, one = false;
+        for (float v : r.L) { if (std::abs (v - 0.5f) < 1e-4f) half = true; if (std::abs (v - 1.0f) < 1e-4f) one = true; }
+        CHECK (half && one);
+    }
+    {   // 961, 1033: Triggern erzeugt Gate bzw. Huellkurve
+        for (int k = 0; k < 2; ++k)
+        {
+            Rig r;
+            const int c = r.patch.addModule ("lfo");
+            r.patch.setParam (c, "rate", 1.0f);
+            r.patch.setParam (c, "unipolar", 1.0f);
+            const int m = r.patch.addModule (k == 0 ? "s55_interface" : "s2500_envdly");
+            r.patch.connect (c, "square", m, k == 0 ? "v1b1" : "gate");
+            addCleanOutput (r.patch, m, k == 0 ? "so1" : "l");
+            r.render (48000);
+            CHECK (peak (r.L) > 0.3f && peak (r.L) <= 1.0001f);
+        }
+    }
     {   // Jeder Panel-Eintrag verweist auf Param/Port; jeder Param/Port ist platziert
         for (const auto& t : moduleTypes())
         {
