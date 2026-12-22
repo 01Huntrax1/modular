@@ -331,8 +331,8 @@ void buildSystem55 (Patch& p)
     b.wire (env, "env", lad, "cv1");
     b.wire (lad, "out", vca, "in1");
     b.wire (env, "env", vca, "cv1");
-    b.wire (vca, "out1", out, "l");
-    b.wire (vca, "out1", out, "r");
+    b.wire (vca, "out2", out, "l");
+    b.wire (vca, "out2", out, "r");
 }
 
 /** Ein Semi-Modular-Synth direkt auf den Ausgang. */

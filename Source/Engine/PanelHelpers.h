@@ -65,6 +65,61 @@ inline void applyTheme (PanelLayout& p, int t)
     }
 }
 
+/** Frontplatte mit festen Positionen. Koordinaten in halben Panel-Pixeln (Panelhoehe 760). */
+struct Abs
+{
+    PanelLayout& p;
+    using K = PanelLayout::Item::Kind;
+
+    Abs (PanelLayout& layout, int hp, int theme) : p (layout)
+    {
+        p.widthHp = hp;
+        p.values = false;
+        p.autoLabels = false;
+        darkTheme (p, 0xffe9e6e0, 0xff2b2c31, 0xff17181b);
+        applyTheme (p, theme);
+    }
+
+    void add (K kind, const juce::String& id, int x, int y, int w, int h, int style, uint32_t cap = 0, uint32_t ptr = 0)
+    {
+        PanelLayout::Item it;
+        it.kind = kind; it.id = id; it.x = x; it.y = y; it.w = w; it.h = h; it.style = style; it.cap = cap; it.pointer = ptr;
+        p.items.push_back (it);
+    }
+
+    /** Drehregler mit Mittelpunkt X/Y und Durchmesser D. */
+    void knob (const juce::String& id, int X, int Y, int D, uint32_t cap = 0, uint32_t ptr = 0)
+    {
+        const int d = D / 2 + 5;
+        add (K::Param, id, X / 2 - d / 2, Y / 2 - d / 2, d, d, 8, cap, ptr);
+    }
+    void fader (const juce::String& id, int X, int Y0, int Y1, uint32_t cap = 0)
+    {
+        add (K::Param, id, X / 2 - 14, Y0 / 2 - 6, 28, (Y1 - Y0) / 2 + 12, 1, cap);
+    }
+    /** Senkrechter Hebel; bottomFirst: erste Stellung liegt unten. */
+    void lever (const juce::String& id, int X, int Y0, int Y1, bool bottomFirst = false)
+    {
+        add (K::Param, id, X / 2 - 8, Y0 / 2, 16, (Y1 - Y0) / 2, bottomFirst ? 3 : 2);
+    }
+    void slide (const juce::String& id, int X0, int X1, int Y) { add (K::Param, id, X0 / 2, Y / 2 - 7, (X1 - X0) / 2, 14, 4); }
+    void rotary (const juce::String& id, int X, int Y, int D, uint32_t cap = 0)
+    {
+        add (K::Param, id, X / 2 - D / 4 - 2, Y / 2 - D / 4 - 2, D / 2 + 4, D / 2 + 4, 5, cap);
+    }
+    void button (const juce::String& id, int X, int Y, int D, bool momentary, uint32_t cap = 0)
+    {
+        add (K::Param, id, X / 2 - D / 4 - 1, Y / 2 - D / 4 - 1, D / 2 + 2, D / 2 + 2, momentary ? 7 : 6, cap);
+    }
+    void in (const juce::String& id, int X, int Y) { add (K::Input, id, X / 2, Y / 2, 0, 0, 0); }
+    void out (const juce::String& id, int X, int Y) { add (K::Output, id, X / 2, Y / 2, 0, 0, 0); }
+
+    void text (int X, int Y, const juce::String& t, int size = 8) { p.texts.push_back ({ X / 2, Y / 2, t, size, false }); }
+    void pill (int X, int Y, const juce::String& t) { p.texts.push_back ({ X / 2, Y / 2, t, 8, true }); }
+    void hline (int X0, int X1, int Y) { p.lines.push_back ({ X0 / 2, Y / 2, (X1 - X0) / 2, 1, {} }); }
+    void vline (int X, int Y0, int Y1) { p.lines.push_back ({ X / 2, Y0 / 2, 1, (Y1 - Y0) / 2, {} }); }
+};
+
 /** Mittelpunkt-y einer Buchsenreihe r, wenn der Bereich bei y beginnt (Beschriftung darueber). */
 inline int jy (int y, int r) { return y + 25 + 32 * r; }
 

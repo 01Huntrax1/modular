@@ -71,7 +71,8 @@ namespace
 class SwitchControl : public juce::Component
 {
 public:
-    SwitchControl (juce::ComboBox& model, juce::Colour inkColour, bool lightPanel) : combo (model), ink (inkColour), light (lightPanel)
+    SwitchControl (juce::ComboBox& model, juce::Colour inkColour, bool lightPanel, int styleId = 0, uint32_t capColour = 0)
+        : combo (model), ink (inkColour), light (lightPanel), style (styleId), cap (capColour)
     {
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
     }
@@ -81,6 +82,10 @@ public:
         const int n = combo.getNumItems();
         if (n < 2) return;
         const int sel = juce::jlimit (0, n - 1, combo.getSelectedItemIndex());
+        if (style == 2 || style == 3) { paintLever (g, n, sel, true); return; }
+        if (style == 4) { paintLever (g, n, sel, false); return; }
+        if (style == 5) { paintSelector (g, n, sel); return; }
+        if (style == 6 || style == 7) { paintButton (g, sel); return; }
         if (n > 4) { paintRotary (g, n, sel); return; }
 
         const float slotW = slotWidth (n), x0 = leftEdge (n);
@@ -119,12 +124,17 @@ public:
         const int n = combo.getNumItems();
         dragStart = combo.getSelectedItemIndex();
         dragged = false;
-        if (n <= 4) pick (e);
+        if (style == 6) select (dragStart > 0 ? 0 : 1);
+        else if (style == 7) select (1);
+        else if (style == 2 || style == 3 || style == 4) pickLever (e);
+        else if (style == 0 && n <= 4) pick (e);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (combo.getNumItems() <= 4) { pick (e); return; }
+        if (style == 6 || style == 7) return;
+        if (style == 2 || style == 3 || style == 4) { pickLever (e); return; }
+        if (style == 0 && combo.getNumItems() <= 4) { pick (e); return; }
         const int steps = (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 12;
         if (steps != 0) dragged = true;
         select (dragStart + steps);
@@ -134,7 +144,8 @@ public:
     {
         // Klick auf den Drehschalter: eine Stellung weiter (Rechtsklick: zurueck)
         const int n = combo.getNumItems();
-        if (n > 4 && ! dragged)
+        if (style == 7) { select (0); return; }
+        if ((style == 5 || (style == 0 && n > 4)) && ! dragged)
             select ((combo.getSelectedItemIndex() + (e.mods.isPopupMenu() ? n - 1 : 1)) % n);
     }
 
@@ -171,6 +182,77 @@ private:
                           juce::Justification::centredLeft, 1, 0.6f);
     }
 
+    bool vertical() const { return style == 2 || style == 3; }
+
+    void pickLever (const juce::MouseEvent& e)
+    {
+        const int n = combo.getNumItems();
+        const float len = (float) (vertical() ? getHeight() : getWidth());
+        const float pos = (float) (vertical() ? e.y : e.x);
+        int idx = juce::roundToInt ((pos - 6.0f) / juce::jmax (1.0f, len - 12.0f) * (float) (n - 1));
+        idx = juce::jlimit (0, n - 1, idx);
+        select (style == 3 ? n - 1 - idx : idx);
+    }
+
+    void paintLever (juce::Graphics& g, int n, int sel, bool vert)
+    {
+        const auto b = getLocalBounds().toFloat();
+        const float len = vert ? b.getHeight() : b.getWidth();
+        const auto slot = vert ? juce::Rectangle<float> (b.getCentreX() - 4.0f, 0.0f, 8.0f, len)
+                               : juce::Rectangle<float> (0.0f, b.getCentreY() - 4.0f, len, 8.0f);
+        g.setColour (juce::Colour (0xff050506));
+        g.fillRoundedRectangle (slot.expanded (vert ? 2.0f : 0.0f, vert ? 0.0f : 1.0f), 3.0f);
+        g.setColour (juce::Colours::white.withAlpha (light ? 0.45f : 0.2f));
+        g.drawRoundedRectangle (slot.expanded (vert ? 2.0f : 0.0f, vert ? 0.0f : 1.0f).reduced (0.5f), 3.0f, 1.0f);
+
+        const int idx = style == 3 ? n - 1 - sel : sel;
+        const float pos = 6.0f + (len - 12.0f) * (float) idx / (float) juce::jmax (1, n - 1);
+        const auto knob = vert ? juce::Rectangle<float> (b.getCentreX() - 6.0f, pos - 5.0f, 12.0f, 10.0f)
+                               : juce::Rectangle<float> (pos - 5.0f, b.getCentreY() - 6.0f, 10.0f, 12.0f);
+        const auto base = cap != 0 ? juce::Colour (cap) : juce::Colour (0xff2b2b30);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.fillRoundedRectangle (knob.translated (1.0f, 1.5f), 2.0f);
+        g.setGradientFill (juce::ColourGradient (base.brighter (0.5f), knob.getX(), knob.getY(), base.darker (0.3f), knob.getX(), knob.getBottom(), false));
+        g.fillRoundedRectangle (knob, 2.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.45f));
+        g.drawRoundedRectangle (knob.reduced (0.5f), 2.0f, 1.0f);
+    }
+
+    void paintSelector (juce::Graphics& g, int n, int sel)
+    {
+        const auto c = getLocalBounds().toFloat().getCentre();
+        const float r = (float) juce::jmin (getWidth(), getHeight()) * 0.5f - 2.0f;
+        const float step = juce::jmin (juce::MathConstants<float>::pi * 1.5f / (float) juce::jmax (1, n - 1), juce::MathConstants<float>::pi * 0.25f);
+        const float a = step * ((float) sel - (float) (n - 1) * 0.5f);
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.fillEllipse (c.x - r + 1.0f, c.y - r + 2.0f, r * 2.0f, r * 2.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4a4a52), c.x - r, c.y - r, juce::Colour (0xff08080a), c.x + r, c.y + r, false));
+        g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+        const float ir = r * 0.55f;
+        const auto top = cap != 0 ? juce::Colour (cap) : juce::Colour (0xff2e2e34);
+        g.setGradientFill (juce::ColourGradient (top.brighter (0.3f), c.x - ir, c.y - ir, top.darker (0.3f), c.x + ir, c.y + ir, false));
+        g.fillEllipse (c.x - ir, c.y - ir, ir * 2.0f, ir * 2.0f);
+        g.setColour (cap != 0 ? juce::Colour (0xff101014) : juce::Colour (0xfff4f4f8));
+        g.drawLine (c.x, c.y, c.x + std::sin (a) * r, c.y - std::cos (a) * r, 2.0f);
+    }
+
+    void paintButton (juce::Graphics& g, int sel)
+    {
+        const auto c = getLocalBounds().toFloat().getCentre();
+        const float r = (float) juce::jmin (getWidth(), getHeight()) * 0.5f - 1.5f;
+        const bool on = sel > 0;
+        const auto base = cap != 0 ? juce::Colour (cap) : juce::Colour (0xffd8303c);
+        const bool square = base.getBrightness() > 0.85f && base.getSaturation() < 0.2f;
+        const auto colour = on ? base.brighter (0.25f) : base.darker (square ? 0.12f : 0.35f);
+        g.setColour (juce::Colour (0xff111114));
+        if (square) g.fillRoundedRectangle (c.x - r - 1.0f, c.y - r - 1.0f, r * 2.0f + 2.0f, r * 2.0f + 2.0f, 2.0f);
+        else        g.fillEllipse (c.x - r - 1.0f, c.y - r - 1.0f, r * 2.0f + 2.0f, r * 2.0f + 2.0f);
+        const float ir = r - (square ? 3.0f : 2.0f);
+        g.setGradientFill (juce::ColourGradient (colour.brighter (0.4f), c.x - ir, c.y - ir, colour, c.x + ir, c.y + ir, false));
+        if (square) g.fillRect (c.x - ir, c.y - ir, ir * 2.0f, ir * 2.0f);
+        else        g.fillEllipse (c.x - ir, c.y - ir, ir * 2.0f, ir * 2.0f);
+    }
+
     void pick (const juce::MouseEvent& e)
     {
         const int n = combo.getNumItems();
@@ -190,6 +272,8 @@ private:
     juce::ComboBox& combo;
     juce::Colour ink;
     bool light;
+    int style = 0;
+    uint32_t cap = 0;
     int dragStart = 0;
     bool dragged = false;
 };
@@ -325,7 +409,25 @@ void ModuleComponent::layoutCustom()
             {
                 if (c.paramIndex != pi) continue;
                 const int w = it.w > 0 ? it.w : custom->cell;
-                if (c.slider && it.style == 1)
+                if (c.slider && it.style == 8)
+                {
+                    c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+                    c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                    c.slider->getProperties().set ("cap", (int64) it.cap);
+                    c.slider->getProperties().set ("pointer", (int64) it.pointer);
+                    c.slider->setBounds (it.x, it.y, it.w, it.h);
+                    c.slider->setVisible (true);
+                }
+                else if (c.slider && it.style == 1 && ! custom->autoLabels)
+                {
+                    c.slider->setSliderStyle (Slider::LinearVertical);
+                    c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+                    c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                    c.slider->getProperties().set ("cap", (int64) it.cap);
+                    c.slider->setBounds (it.x, it.y, it.w, it.h);
+                    c.slider->setVisible (true);
+                }
+                else if (c.slider && it.style == 1)
                 {
                     c.slider->setSliderStyle (Slider::LinearVertical);
                     c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
@@ -353,6 +455,17 @@ void ModuleComponent::layoutCustom()
                     c.slider->setColour (Slider::textBoxTextColourId, Colour (custom->inkDim));
                     c.label->setVisible (true);
                     c.slider->setVisible (true);
+                }
+                else if (c.combo && it.style >= 2)
+                {
+                    if (c.sw == nullptr)
+                    {
+                        c.sw = std::make_unique<SwitchControl> (*c.combo, cream, custom->light, it.style, it.cap);
+                        addAndMakeVisible (*c.sw);
+                    }
+                    c.combo->setVisible (false);
+                    c.sw->setBounds (it.x, it.y, it.w, it.h);
+                    c.sw->setVisible (true);
                 }
                 else if (c.combo && c.combo->getNumItems() >= 2)
                 {
@@ -482,6 +595,8 @@ void ModuleComponent::paintCustom (Graphics& g)
     g.drawRect (full.reduced (1.0f), 1.0f);
 
     // Kopfzeile
+    if (custom->autoLabels)
+    {
     g.setColour (cream);
     g.setFont (FontOptions (15.0f, Font::bold));
     g.drawText (custom->title, 24, 5, jmax (40, w - 36), 18, Justification::centredLeft);
@@ -491,6 +606,7 @@ void ModuleComponent::paintCustom (Graphics& g)
     g.drawText (custom->subtitle, w - 24 - 470, 5, 470, 18, Justification::centredRight);
     g.setGradientFill (ColourGradient (accent, 8.0f, 0.0f, accent.withAlpha (0.0f), (float) w - 8.0f, 0.0f, false));
     g.fillRect (8.0f, 25.0f, (float) w - 16.0f, 2.0f);
+    }
 
     ui::drawScrew (g, { 11.0f, 11.0f }, 0);
     ui::drawScrew (g, { (float) w - 11.0f, 11.0f }, 0);
@@ -523,13 +639,46 @@ void ModuleComponent::paintCustom (Graphics& g)
         g.drawRoundedRectangle (box.reduced (0.5f), 7.0f, 1.0f);
     }
 
+    // Trennlinien, Skalen und freie Beschriftung
+    g.setColour (cream.withAlpha (0.75f));
+    for (const auto& l : custom->lines) g.fillRect (l.x, l.y, l.w, l.h);
+    for (const auto& it : custom->items)
+    {
+        if (it.kind != mod::PanelLayout::Item::Kind::Param || (it.style != 8 && it.style != 5)) continue;
+        const float cx = (float) it.x + (float) it.w * 0.5f, cy = (float) it.y + (float) it.h * 0.5f;
+        const float r = (float) jmin (it.w, it.h) * 0.5f + 0.5f;
+        if (it.style != 8) continue;
+        g.setColour (cream.withAlpha (0.6f));
+        for (int k = 0; k <= 10; ++k)
+        {
+            const float a = MathConstants<float>::pi * (-0.8f + 1.6f * (float) k / 10.0f);
+            g.fillEllipse (cx + std::sin (a) * r - 0.7f, cy - std::cos (a) * r - 0.7f, 1.4f, 1.4f);
+        }
+    }
+    for (const auto& t : custom->texts)
+    {
+        g.setFont (FontOptions ((float) t.size, Font::bold));
+        const Rectangle<float> box ((float) t.x - 120.0f, (float) t.y - 6.0f, 240.0f, 12.0f);
+        if (t.pill)
+        {
+            const float tw = GlyphArrangement::getStringWidth (g.getCurrentFont(), t.text) + 10.0f;
+            g.setColour (cream);
+            g.fillRoundedRectangle ((float) t.x - tw * 0.5f, (float) t.y - 5.5f, tw, 11.0f, 5.0f);
+            g.setColour (Colour (custom->top));
+        }
+        else
+            g.setColour (cream);
+        g.drawText (t.text, box, Justification::centred, false);
+    }
+
     g.setFont (FontOptions (9.5f, Font::bold));
     for (int i = 0; i < (int) module.inputs().size(); ++i)
     {
         const auto c = customIn[(size_t) i];
         g.setColour (cream);
-        g.drawText (module.inputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - 29.0f, c.y - 25.0f, 58.0f, 12.0f),
-                    Justification::centred);
+        if (custom->autoLabels)
+            g.drawText (module.inputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - 29.0f, c.y - 25.0f, 58.0f, 12.0f),
+                        Justification::centred);
         ui::drawJack (g, c, false);
     }
     for (int i = 0; i < (int) module.outputs().size(); ++i)
@@ -537,8 +686,9 @@ void ModuleComponent::paintCustom (Graphics& g)
         const auto c = customOut[(size_t) i];
         const bool main = module.outputs()[(size_t) i].id == "out";
         g.setColour (main ? Colour (custom->plateMain) : Colour (custom->plateInk));
-        g.drawText (module.outputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - 34.0f, c.y - 24.0f, 68.0f, 12.0f),
-                    Justification::centred);
+        if (custom->autoLabels)
+            g.drawText (module.outputs()[(size_t) i].name.toUpperCase(), Rectangle<float> (c.x - 34.0f, c.y - 24.0f, 68.0f, 12.0f),
+                        Justification::centred);
         ui::drawJack (g, c, true);
     }
 }

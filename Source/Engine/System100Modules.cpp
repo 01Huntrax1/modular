@@ -22,15 +22,6 @@ using namespace panels;
 
 constexpr uint32_t kAccent = 0xff6fcf97;
 
-inline void plateRow (Pn& pn, float c0, float c1, int cy, int rows = 1)
-{
-    pn.plateCols (c0, c1, cy - 27, 38 + (rows - 1) * 32);
-}
-
-
-/** Linke/rechte Haelfte (3 Spalten) fuer die Doppelmodule 112/121/130. */
-inline void halfSec (PanelLayout& p, int h, const char* title) { p.sections.push_back ({ 3 + h * 117, 30, 114, 330, title }); }
-
 /** Frequenz-Skalierung eines Reglers 0..1 in einem Bereich lo..hi (logarithmisch). */
 inline float logMap (float x, float lo, float hi) { return lo * std::pow (hi / lo, clampv (x, 0.0f, 1.0f)); }
 
@@ -71,6 +62,11 @@ public:
             addParam (ParamInfo::knob ("modlvl" + n, "Mod", 0.0f, 1.0f, 0.0f));
             addParam (ParamInfo::choice ("sync" + n, "Sync " + n, { "Weak", "Strong" }, 1));
         }
+        for (int v = 1; v <= 2; ++v)
+        {
+            addParam (ParamInfo::knob ("modb" + juce::String (v), "Mod 2", 0.0f, 1.0f, 0.0f));
+            addParam (ParamInfo::knob ("modc" + juce::String (v), "Mod 3", 0.0f, 1.0f, 0.0f));
+        }
         buildPanel();
     }
 
@@ -89,13 +85,13 @@ public:
             const int wv = (int) p (pb);
             for (int i = 0; i < n; ++i)
             {
-                const float cv = in (ib + 1)[i] + in (ib + 2)[i] + in (ib + 3)[i];
+                const float cv = in (ib + 1)[i] * p (pb + 5) + in (ib + 2)[i] * p (2 * kPer + c * 2) + in (ib + 3)[i] * p (2 * kPer + c * 2 + 1);
                 const float pw = p (pb + 4) - p (pb + 3) * in (ib)[i] * 0.45f;
                 bool sy = false;
                 if (syncPatched && ed[c].rising (in (ib + 4)[i]))
                     sy = strong || v[c].ph > 0.5;
                 float s, t, w, q;
-                v[c].tick (octToHz (base + cv * p (pb + 5)), sampleRate, pw, sy, s, t, w, q);
+                v[c].tick (octToHz (base + cv), sampleRate, pw, sy, s, t, w, q);
                 const float o = wv == 0 ? q : (wv == 1 ? t : w);
                 out (ob)[i] = o;
                 out (ob + 1)[i] = o;
@@ -107,31 +103,33 @@ public:
 private:
     void buildPanel()
     {
-        Pn pn (panel, 16, "112 DUAL VCO", kAccent, 38, 6);
-        pn.theme (1);
-        for (int c = 1; c <= 2; ++c)
+        Abs a (panel, 16, 1);
+        for (int c = 0; c < 2; ++c)
         {
-            const juce::String n (c);
-            const float b = (float) (c - 1) * 3.0f;
-            halfSec (panel, c - 1, c == 1 ? "VCO 1" : "VCO 2");
-            pn.knob (("pitch" + n).toRawUTF8(), b, 44);
-            pn.knob (("manual" + n).toRawUTF8(), b + 1, 44);
-            pn.knob (("pw" + n).toRawUTF8(), b + 2, 44);
-            pn.knob (("modlvl" + n).toRawUTF8(), b, 84);
-            pn.comboCols (("sync" + n).toRawUTF8(), b + 1, 2, 98);
-            pn.comboCols (("wave" + n).toRawUTF8(), b, 3, 128);
-            pn.comboCols (("range" + n).toRawUTF8(), b, 3, 156);
-            const int j = jy (184, 0);
-            pn.in (("pwm" + n).toRawUTF8(), b, j);
-            pn.in (("cva" + n).toRawUTF8(), b + 1, j);
-            pn.in (("cvb" + n).toRawUTF8(), b + 2, j);
-            pn.in (("cvc" + n).toRawUTF8(), b, jy (184, 1));
-            pn.in (("sync" + n).toRawUTF8(), b + 1, jy (184, 1));
-            plateRow (pn, b, b + 3, jy (184, 2));
-            pn.out (("outa" + n).toRawUTF8(), b, jy (184, 2));
-            pn.out (("outb" + n).toRawUTF8(), b + 1, jy (184, 2));
-            pn.out (("syncout" + n).toRawUTF8(), b + 2, jy (184, 2));
+            const juce::String n (c + 1);
+            const int x = c * 238;
+            a.pill (x + 119, 30, "VCO");
+            a.text (x + 45, 50, "PW MOD"); a.text (x + 160, 50, "1 VCO OUT 2");
+            a.in ("pwm" + n, x + 44, 86); a.out ("outa" + n, x + 119, 86); a.out ("outb" + n, x + 193, 86);
+            a.text (x + 119, 145, "MANUAL");
+            a.knob ("pw" + n, x + 45, 185, 42); a.knob ("manual" + n, x + 119, 185, 42);
+            a.lever ("wave" + n, x + 193, 162, 212);
+            a.text (x + 222, 165, "PUL", 6); a.text (x + 222, 186, "TRI", 6); a.text (x + 222, 207, "SAW", 6);
+            a.text (x + 80, 255, "RANGE");
+            a.rotary ("range" + n, x + 80, 328, 80);
+            a.text (x + 20, 310, "32'", 7); a.text (x + 36, 282, "16'", 7); a.text (x + 80, 270, "8'", 7);
+            a.text (x + 124, 282, "4'", 7); a.text (x + 140, 310, "2'", 7);
+            a.text (x + 193, 255, "SYNC"); a.text (x + 156, 275, "OUT", 7); a.out ("syncout" + n, x + 193, 297);
+            a.in ("sync" + n, x + 193, 363); a.text (x + 158, 388, "IN", 7);
+            a.text (x + 80, 392, "PITCH");
+            a.knob ("pitch" + n, x + 80, 465, 80, 0, 0xffff7a30);
+            a.text (x + 193, 430, "WEAK", 7); a.lever ("sync" + n, x + 193, 443, 488); a.text (x + 193, 502, "STRONG", 7);
+            a.knob ("modlvl" + n, x + 44, 563, 42); a.knob ("modb" + n, x + 119, 563, 42); a.knob ("modc" + n, x + 193, 563, 42);
+            a.in ("cva" + n, x + 44, 670); a.in ("cvb" + n, x + 119, 670); a.in ("cvc" + n, x + 193, 670);
+            a.text (x + 119, 712, "1 MOD IN 2 MOD IN 3", 7);
         }
+        a.vline (239, 20, 720);
+        a.text (240, 742, "112", 12);
     }
 
     PanelLayout panel;
@@ -169,6 +167,11 @@ public:
             addParam (ParamInfo::choice ("hpf" + n, "Fixed HPF " + n, { "Off", "1K", "2K", "5K" }, 0));
             addParam (ParamInfo::knob ("modlvl" + n, "Mod", 0.0f, 1.0f, 0.5f));
         }
+        for (int f = 1; f <= 2; ++f)
+        {
+            addParam (ParamInfo::knob ("modb" + juce::String (f), "Mod 2", 0.0f, 1.0f, 0.5f));
+            addParam (ParamInfo::knob ("modc" + juce::String (f), "Mod 3", 0.0f, 1.0f, 0.5f));
+        }
         buildPanel();
     }
 
@@ -191,7 +194,7 @@ public:
                     ch[f].hp.process (x, hpFc[hm], 0.7f, sampleRate, lp, bp, h);
                     x = h;
                 }
-                const float cv = (in (ib + 3)[i] + in (ib + 4)[i] + in (ib + 5)[i]) * p (pb + 6) * 4.0f;
+                const float cv = (in (ib + 3)[i] * p (pb + 6) + in (ib + 4)[i] * p (2 * kPer + f * 2) + in (ib + 5)[i] * p (2 * kPer + f * 2 + 1)) * 4.0f;
                 const float y = ch[f].lad.process (x, p (pb + 4) * std::exp2 (cv), p (pb + 3), 1.0f, sampleRate);
                 out (f * 2)[i] = y;
                 out (f * 2 + 1)[i] = y;
@@ -204,23 +207,27 @@ private:
 
     void buildPanel()
     {
-        Pn pn (panel, 16, "121 DUAL FILTER", kAccent, 38, 6);
-        pn.theme (1);
-        for (int f = 1; f <= 2; ++f)
+        Abs a (panel, 16, 1);
+        for (int f = 0; f < 2; ++f)
         {
-            const juce::String n (f);
-            const float b = (float) (f - 1) * 3.0f;
-            halfSec (panel, f - 1, f == 1 ? "VCF 1" : "VCF 2");
-            pn.in (("s1" + n).toRawUTF8(), b, jy (44, 0)); pn.in (("s2" + n).toRawUTF8(), b + 1, jy (44, 0)); pn.in (("s3" + n).toRawUTF8(), b + 2, jy (44, 0));
-            pn.knob (("l1" + n).toRawUTF8(), b, 90); pn.knob (("l2" + n).toRawUTF8(), b + 1, 90); pn.knob (("l3" + n).toRawUTF8(), b + 2, 90);
-            pn.fader (("cut" + n).toRawUTF8(), b, 134, 104);
-            pn.fader (("res" + n).toRawUTF8(), b + 1, 134, 104);
-            pn.knob (("modlvl" + n).toRawUTF8(), b + 2, 134);
-            pn.comboCols (("hpf" + n).toRawUTF8(), b, 3, 242);
-            pn.in (("m1" + n).toRawUTF8(), b, jy (262, 0)); pn.in (("m2" + n).toRawUTF8(), b + 1, jy (262, 0)); pn.in (("m3" + n).toRawUTF8(), b + 2, jy (262, 0));
-            plateRow (pn, b, b + 2, jy (262, 1));
-            pn.out (("out1" + n).toRawUTF8(), b, jy (262, 1)); pn.out (("out2" + n).toRawUTF8(), b + 1, jy (262, 1));
+            const juce::String n (f + 1);
+            const int x = f * 238;
+            a.pill (x + 119, 30, "VCF"); a.text (x + 119, 50, "1 SIG IN 2 SIG IN 3", 7);
+            a.in ("s1" + n, x + 45, 86); a.in ("s2" + n, x + 120, 86); a.in ("s3" + n, x + 193, 86);
+            a.knob ("l1" + n, x + 45, 185, 42); a.knob ("l2" + n, x + 120, 185, 42); a.knob ("l3" + n, x + 193, 185, 42);
+            a.text (x + 45, 268, "CUTOFF", 7); a.text (x + 117, 268, "RES", 7);
+            a.fader ("cut" + n, x + 45, 283, 512, 0xffe0403a); a.fader ("res" + n, x + 117, 283, 512, 0xffe0403a);
+            a.text (x + 205, 258, "VCF OUT", 7);
+            a.out ("out1" + n, x + 193, 297); a.out ("out2" + n, x + 193, 363);
+            a.text (x + 193, 398, "FIXED", 7); a.text (x + 193, 414, "HPF", 7);
+            a.lever ("hpf" + n, x + 193, 433, 510, true);
+            a.text (x + 224, 440, "3", 7); a.text (x + 224, 462, "2", 7); a.text (x + 224, 483, "1", 7); a.text (x + 224, 505, "OFF", 6);
+            a.knob ("modlvl" + n, x + 45, 563, 42); a.knob ("modb" + n, x + 120, 563, 42); a.knob ("modc" + n, x + 193, 563, 42);
+            a.in ("m1" + n, x + 45, 670); a.in ("m2" + n, x + 120, 670); a.in ("m3" + n, x + 193, 670);
+            a.text (x + 119, 712, "1 MOD IN 2 MOD IN 3", 7);
         }
+        a.vline (239, 20, 720);
+        a.text (240, 742, "121", 12);
     }
 
     PanelLayout panel;
@@ -283,23 +290,26 @@ public:
 private:
     void buildPanel()
     {
-        Pn pn (panel, 16, "130 DUAL VCA", kAccent, 38, 6);
-        pn.theme (1);
-        for (int c = 1; c <= 2; ++c)
+        Abs a (panel, 16, 1);
+        for (int c = 0; c < 2; ++c)
         {
-            const juce::String n (c);
-            const float b = (float) (c - 1) * 3.0f;
-            halfSec (panel, c - 1, c == 1 ? "VCA 1" : "VCA 2");
-            for (int k = 1; k <= 3; ++k) pn.knob (("sl" + juce::String (k) + n).toRawUTF8(), b + (float) (k - 1), 44);
-            for (int k = 1; k <= 3; ++k) pn.knob (("ml" + juce::String (k) + n).toRawUTF8(), b + (float) (k - 1), 88);
-            pn.knob (("init" + n).toRawUTF8(), b, 132);
-            pn.comboCols (("mode" + n).toRawUTF8(), b + 1, 2, 146);
-            for (int k = 1; k <= 3; ++k) pn.in (("s" + juce::String (k) + n).toRawUTF8(), b + (float) (k - 1), jy (176, 0));
-            for (int k = 1; k <= 3; ++k) pn.in (("m" + juce::String (k) + n).toRawUTF8(), b + (float) (k - 1), jy (176, 1));
-            plateRow (pn, b, b + 2, jy (176, 2));
-            pn.out (("hi" + n).toRawUTF8(), b, jy (176, 2));
-            pn.out (("lo" + n).toRawUTF8(), b + 1, jy (176, 2));
+            const juce::String n (c + 1);
+            const int x = c * 238;
+            a.pill (x + 119, 30, "VCA"); a.text (x + 119, 50, "1 SIG IN 2 SIG IN 3", 7);
+            a.in ("s1" + n, x + 45, 86); a.in ("s2" + n, x + 120, 86); a.in ("s3" + n, x + 193, 86);
+            a.knob ("sl1" + n, x + 45, 185, 42); a.knob ("sl2" + n, x + 120, 185, 42); a.knob ("sl3" + n, x + 193, 185, 42);
+            a.text (x + 205, 258, "VCA OUT", 7);
+            a.text (x + 145, 297, "HIGH", 7); a.out ("hi" + n, x + 193, 297);
+            a.text (x + 145, 363, "LOW", 7); a.out ("lo" + n, x + 193, 363);
+            a.text (x + 75, 405, "INITIAL GAIN", 7);
+            a.knob ("init" + n, x + 75, 465, 80, 0, 0xffff7a30);
+            a.text (x + 193, 430, "LINEAR", 7); a.lever ("mode" + n, x + 193, 443, 488); a.text (x + 193, 502, "EXPON.", 7);
+            a.knob ("ml1" + n, x + 45, 563, 42); a.knob ("ml2" + n, x + 120, 563, 42); a.knob ("ml3" + n, x + 193, 563, 42);
+            a.in ("m1" + n, x + 45, 670); a.in ("m2" + n, x + 120, 670); a.in ("m3" + n, x + 193, 670);
+            a.text (x + 119, 712, "1 MOD IN 2 MOD IN 3", 7);
         }
+        a.vline (239, 20, 720);
+        a.text (240, 742, "130", 12);
     }
 
     PanelLayout panel;
@@ -323,8 +333,10 @@ public:
         addOutput ("envn", "Env -");
         addOutput ("lfo", "LFO");
         addOutput ("lfon", "Inv");
+        addInput ("gate2", "Gate In 2");
+        addOutput ("e2a", "Env +"); addOutput ("e2b", "Env +"); addOutput ("e2n", "Env -");
 
-        addParam (ParamInfo::toggle ("manual", "Manual"));
+        addParam (ParamInfo::choice ("manual", "Manual", { "Off", "On" }, 0));
         addParam (ParamInfo::knob ("a", "Attack", 0.001f, 10.0f, 0.01f, "s", 0.5f));
         addParam (ParamInfo::knob ("d", "Decay", 0.005f, 10.0f, 0.3f, "s", 0.8f));
         addParam (ParamInfo::knob ("s", "Sustain", 0.0f, 1.0f, 0.6f));
@@ -334,11 +346,16 @@ public:
         addParam (ParamInfo::knob ("delay", "Delay", 0.0f, 7.0f, 0.0f, "s", 1.5f));
         addParam (ParamInfo::choice ("level", "Output Level", { "1 V", "10 V" }, 1));
         addParam (ParamInfo::choice ("wave", "Waveform", { "Sine", "Triangle", "Pulse", "Saw", "Rev Saw" }, 1));
+        addParam (ParamInfo::choice ("manual2", "Manual 2", { "Off", "On" }, 0));
+        addParam (ParamInfo::knob ("a2", "Attack", 0.001f, 10.0f, 0.01f, "s", 0.5f));
+        addParam (ParamInfo::knob ("d2", "Decay", 0.005f, 10.0f, 0.3f, "s", 0.8f));
+        addParam (ParamInfo::knob ("s2", "Sustain", 0.0f, 1.0f, 0.6f));
+        addParam (ParamInfo::knob ("r2", "Release", 0.005f, 10.0f, 0.3f, "s", 0.8f));
         buildPanel();
     }
 
     const PanelLayout* customPanel() const override { return &panel; }
-    void reset() override { env.reset(); ph = 0.0; edTrig = {}; sinceTrig = 1 << 30; }
+    void reset() override { env.reset(); env2.reset(); ph = 0.0; edTrig = {}; sinceTrig = 1 << 30; }
 
     void process (int n) override
     {
@@ -354,6 +371,9 @@ public:
             out (0)[i] = e;
             out (1)[i] = e;
             out (2)[i] = -e;
+            const float g2 = (p (Wave + 1) > 0.5f || in (3)[i] > 0.5f) ? 1.0f : 0.0f;
+            const float eb = env2.process (g2, p (Wave + 2), p (Wave + 3), p (Wave + 4), p (Wave + 5), 0.0f, sampleRate);
+            out (5)[i] = eb; out (6)[i] = eb; out (7)[i] = -eb;
 
             if (trigPatched && edTrig.rising (in (2)[i])) { sinceTrig = 0; ph = 0.0; }
             else if (sinceTrig < (1 << 30)) ++sinceTrig;
@@ -380,28 +400,49 @@ public:
 private:
     void buildPanel()
     {
-        Pn pn (panel, 16, "140 ENV / LFO", kAccent);
-        pn.theme (1);
-        pn.sec (30, 172, "ENVELOPE");
-        pn.fader ("a", 0, 44, 112); pn.fader ("d", 1, 44, 112); pn.fader ("s", 2, 44, 112); pn.fader ("r", 3, 44, 112);
-        pn.in ("gate", 4, 82);
-        pn.comboCols ("manual", 4.0f, 1.0f, 120);
-        const int j = jy (160, 0);
-        plateRow (pn, 0, 3, j);
-        pn.out ("env1", 0, j); pn.out ("env2", 1, j); pn.out ("envn", 2, j);
-
-        pn.sec (206, 164, "LFO");
-        pn.comboCols ("range", 0.0f, 1.667f, 220);
-        pn.comboCols ("wave", 1.667f, 1.667f, 220);
-        pn.comboCols ("level", 3.333f, 1.667f, 220);
-        pn.knob ("freq", 0, 250); pn.knob ("delay", 1, 250);
-        pn.in ("trig", 2, jy (250, 0)); pn.in ("fcv", 3, jy (250, 0));
-        plateRow (pn, 3, 5, jy (250, 1));
-        pn.out ("lfo", 3, jy (250, 1)); pn.out ("lfon", 4, jy (250, 1));
+        Abs a (panel, 16, 1);
+        for (int e = 0; e < 2; ++e)
+        {
+            const juce::String sfx = e == 0 ? "" : "2";
+            const int y = e * 218;
+            a.pill (240, 30 + y, e == 0 ? "ENVELOPE 1" : "ENVELOPE 2");
+            a.button ("manual" + sfx, 51, 91 + y, 38, false);
+            a.text (51, 128 + y, "MANUAL", 7); a.text (51, 143 + y, "GATE", 7);
+            a.text (51, 180 + y, "GATE IN", 7);
+            a.in (e == 0 ? "gate" : "gate2", 51, 217 + y);
+            const char* ids[4] = { "a", "d", "s", "r" };
+            const char* names[4] = { "A", "D", "S", "R" };
+            const int xs[4] = { 142, 207, 272, 338 };
+            for (int k = 0; k < 4; ++k)
+            {
+                a.text (xs[k], 66 + y, names[k]);
+                a.fader (juce::String (ids[k]) + sfx, xs[k], 85 + y, 242 + y, 0xffe0403a);
+            }
+            a.text (418, 52 + y, e == 0 ? "ENV 1 OUT" : "ENV 2 OUT", 7);
+            a.out (e == 0 ? "env1" : "e2a", 430, 91 + y); a.out (e == 0 ? "env2" : "e2b", 430, 153 + y); a.out (e == 0 ? "envn" : "e2n", 430, 217 + y);
+            a.text (462, 91 + y, "1", 6); a.text (462, 153 + y, "2", 6); a.text (462, 217 + y, "-", 8);
+            a.hline (10, 470, 253 + y);
+        }
+        a.pill (240, 482, "LFO");
+        a.in ("fcv", 51, 498); a.text (51, 533, "FREQ CV IN", 6);
+        a.in ("trig", 51, 568); a.text (51, 603, "TRIGGER", 6);
+        a.lever ("range", 40, 625, 675, true);
+        a.text (80, 630, "HIGH", 6); a.text (80, 650, "MID", 6); a.text (80, 670, "LOW", 6);
+        a.text (51, 704, "FREQ RANGE", 6);
+        a.fader ("freq", 142, 515, 670, 0xffe0403a); a.fader ("delay", 207, 515, 670, 0xffe0403a);
+        a.text (142, 690, "FREQ", 7); a.text (207, 690, "DELAY", 7);
+        a.text (320, 505, "WAVEFORM", 7);
+        a.rotary ("wave", 320, 590, 76);
+        a.text (268, 592, "SIN", 6); a.text (282, 553, "TRI", 6); a.text (320, 537, "PUL", 6);
+        a.text (358, 553, "SAW", 6); a.text (372, 592, "RSAW", 6);
+        a.slide ("level", 298, 342, 682); a.text (274, 682, "1V", 6); a.text (366, 682, "10V", 6);
+        a.text (320, 710, "OUTPUT LEVEL", 6);
+        a.out ("lfo", 430, 527); a.out ("lfon", 430, 655); a.text (430, 710, "LFO OUT", 7);
+        a.text (240, 742, "140", 12);
     }
 
     PanelLayout panel;
-    Adsr env;
+    Adsr env, env2;
     EdgeDetector edTrig;
     double ph = 0.0;
     int sinceTrig = 1 << 30;
@@ -442,7 +483,7 @@ public:
         addParam (ParamInfo::choice ("lforange", "Freq Range", { "Low", "Mid", "High" }, 1));
         addParam (ParamInfo::knob ("lfofreq", "Freq", 0.0f, 1.0f, 0.5f));
         addParam (ParamInfo::knob ("lfodelay", "Delay", 0.0f, 7.0f, 0.0f, "s", 1.5f));
-        addParam (ParamInfo::choice ("lfolevel", "Output Level", { "x1", "x1/10" }, 0));
+        addParam (ParamInfo::choice ("lfolevel", "Output Level", { "x1/10", "x1" }, 1));
         buildPanel();
     }
 
@@ -454,7 +495,7 @@ public:
         static const float lo[] = { 0.05f, 0.2f, 0.5f }, hi[] = { 1.8f, 9.0f, 30.0f };
         const int r = (int) p (LfoRange) % 3;
         const int wv = (int) p (LfoWave);
-        const float lvl = p (LfoLevel) > 0.5f ? 0.1f : 1.0f;
+        const float lvl = p (LfoLevel) > 0.5f ? 1.0f : 0.1f;
         const bool trigPatched = isConnected (ITrig), clkPatched = isConnected (IShClk);
         for (int i = 0; i < n; ++i)
         {
@@ -509,29 +550,43 @@ public:
 private:
     void buildPanel()
     {
-        Pn pn (panel, 16, "150 RING / NOISE", kAccent);
-        pn.theme (1);
-        pn.sec (30, 90, "RING MOD / NOISE");
-        const int j1 = jy (44, 0), j2 = jy (44, 1);
-        pn.in ("x", 0, j1); pn.in ("y", 1, j1);
-        plateRow (pn, 2, 5, j1);
-        pn.out ("ring", 2, j1); pn.out ("pink1", 3, j1); pn.out ("pink2", 4, j1);
-        plateRow (pn, 0, 2, j2);
-        pn.out ("white1", 0, j2); pn.out ("white2", 1, j2);
-        pn.sec (124, 120, "SAMPLE & HOLD");
-        pn.comboCols ("shsrc", 0.0f, 3.0f, 138);
-        pn.fader ("clkrate", 0, 160, 80); pn.fader ("lag", 1, 160, 80);
-        pn.in ("shin", 2, jy (166, 0)); pn.in ("shclk", 3, jy (166, 0));
-        plateRow (pn, 3, 5, jy (166, 1));
-        pn.out ("clkout", 3, jy (166, 1)); pn.out ("shout", 4, jy (166, 1));
-        pn.sec (248, 124, "LFO");
-        pn.comboCols ("lfowave", 0.0f, 1.667f, 262);
-        pn.comboCols ("lforange", 1.667f, 1.667f, 262);
-        pn.comboCols ("lfolevel", 3.333f, 1.667f, 262);
-        pn.knob ("lfofreq", 0, 288); pn.knob ("lfodelay", 1, 288);
-        pn.in ("trig", 2, jy (288, 0)); pn.in ("fcv", 2, jy (288, 1));
-        plateRow (pn, 3, 5, jy (288, 0));
-        pn.out ("lfo1", 3, jy (288, 0)); pn.out ("lfo2", 4, jy (288, 0));
+        Abs a (panel, 16, 1);
+        a.text (51, 50, "X"); a.text (88, 50, "SIG IN", 6); a.text (125, 50, "Y");
+        a.in ("x", 51, 86); a.in ("y", 125, 86);
+        a.text (89, 168, "RING MOD", 7);
+        a.text (38, 215, "RING", 6); a.text (38, 229, "MOD", 6); a.text (38, 243, "OUT", 6);
+        a.out ("ring", 89, 229);
+        a.hline (10, 160, 262);
+        a.text (89, 288, "NOISE GEN", 7);
+        a.out ("white1", 51, 354); a.out ("white2", 51, 418); a.out ("pink1", 126, 354); a.out ("pink2", 126, 418);
+        a.text (89, 354, "1", 7); a.text (89, 418, "2", 7); a.text (51, 455, "WHITE", 7); a.text (126, 455, "PINK", 7);
+        a.vline (163, 30, 462);
+        a.text (201, 50, "SIG IN", 7); a.in ("shin", 201, 86);
+        a.text (313, 34, "CLOCK", 7); a.text (313, 50, "OUT", 7); a.out ("clkout", 313, 86);
+        a.text (388, 34, "S&H", 7); a.text (388, 50, "OUT", 7); a.out ("shout", 388, 86);
+        a.lever ("shsrc", 201, 205, 255);
+        a.text (238, 210, "EXT", 6); a.text (238, 230, "LFO", 6); a.text (242, 250, "NOISE", 6);
+        a.fader ("clkrate", 313, 150, 308, 0xffe0403a); a.fader ("lag", 388, 150, 308, 0xffe0403a);
+        a.text (313, 324, "CLK RATE", 6); a.text (388, 324, "LAG TIME", 6);
+        a.pill (236, 354, "S & H");
+        a.in ("shclk", 313, 418); a.text (313, 455, "EXT CLOCK IN", 7);
+        a.hline (10, 470, 466);
+        a.pill (238, 482, "LFO");
+        a.in ("fcv", 51, 498); a.text (51, 533, "FREQ CV IN", 6);
+        a.in ("trig", 51, 568); a.text (51, 603, "TRIGGER", 6);
+        a.lever ("lforange", 51, 625, 672, true);
+        a.text (90, 630, "HIGH", 6); a.text (90, 649, "MID", 6); a.text (90, 668, "LOW", 6);
+        a.text (51, 700, "FREQ RANGE", 6);
+        a.fader ("lfofreq", 143, 512, 672, 0xffe0403a); a.fader ("lfodelay", 207, 512, 672, 0xffe0403a);
+        a.text (143, 690, "FREQ", 7); a.text (207, 690, "DELAY", 7);
+        a.text (318, 505, "WAVEFORM", 7);
+        a.rotary ("lfowave", 318, 590, 76);
+        a.text (266, 592, "SIN", 6); a.text (280, 553, "TRI", 6); a.text (318, 537, "SQR", 6);
+        a.text (356, 553, "RMP", 6); a.text (370, 592, "SAW", 6);
+        a.slide ("lfolevel", 297, 341, 682); a.text (268, 682, "x1/10", 6); a.text (360, 682, "x1", 6);
+        a.text (318, 710, "OUTPUT LEVEL", 6);
+        a.out ("lfo1", 430, 527); a.out ("lfo2", 430, 655); a.text (430, 710, "LFO OUT", 7);
+        a.text (240, 742, "150", 12);
     }
 
     PanelLayout panel;
@@ -544,29 +599,30 @@ private:
 };
 
 // ===========================================================================
-// 172 Phase Shifter / Delay / LFO (16 HP)
+// 172 Phase Shifter / Audio Delay / LFO / Gate Delay (16 HP)
 // ===========================================================================
 class Phaser172 : public Module
 {
 public:
-    enum P { ModInt, On, Shift, Res, Delay, LfoFreq, Thresh, GateTime };
+    enum P { ModInt, On, Shift, Res, DModInt, DOn, Delay, DRes, LfoFreq, Thresh, GDelay, GateTime };
+    enum In { ICv, IIn, IDcv, IDin, IGate };
+    enum Out { OOut, ODout, OLfo, OLfoInv, OGate };
 
     Phaser172() : Module ("s100_phaser")
     {
-        addInput ("cv", "CV In");
-        addInput ("in", "Sig In");
-        addInput ("gatein", "Gate In");
-        addOutput ("out", "Sig Out");
-        addOutput ("lfo", "LFO");
-        addOutput ("lfon", "Inv");
-        addOutput ("gateout", "Gate Out");
+        addInput ("cv", "CV In"); addInput ("in", "Sig In"); addInput ("dcv", "Delay CV"); addInput ("din", "Delay In"); addInput ("gatein", "Gate In");
+        addOutput ("out", "Sig Out"); addOutput ("dout", "Delay Out"); addOutput ("lfo", "LFO"); addOutput ("lfon", "Inv"); addOutput ("gateout", "Gate Out");
         addParam (ParamInfo::knob ("modint", "Mod", 0.0f, 1.0f, 0.7f));
-        addParam (ParamInfo::toggle ("on", "Effect", true));
+        addParam (ParamInfo::choice ("on", "Effect", { "Off", "On" }, 1));
         addParam (ParamInfo::knob ("shift", "Shift", 50.0f, 5000.0f, 600.0f, "Hz", 500.0f));
         addParam (ParamInfo::knob ("res", "Res", 0.0f, 0.95f, 0.4f));
-        addParam (ParamInfo::knob ("delay", "Delay", 0.001f, 0.8f, 0.005f, "s", 0.1f));
+        addParam (ParamInfo::knob ("dmodint", "Delay Mod", 0.0f, 1.0f, 0.0f));
+        addParam (ParamInfo::choice ("don", "Delay Effect", { "Off", "On" }, 1));
+        addParam (ParamInfo::knob ("delay", "Delay", 0.001f, 0.8f, 0.25f, "s", 0.1f));
+        addParam (ParamInfo::knob ("dres", "Delay Res", 0.0f, 0.95f, 0.35f));
         addParam (ParamInfo::knob ("lfofreq", "Freq", 0.02f, 20.0f, 0.5f, "Hz", 1.0f));
         addParam (ParamInfo::knob ("thresh", "Thresh", 0.0f, 1.0f, 0.3f));
+        addParam (ParamInfo::knob ("gdelay", "Gate Delay", 0.0f, 2.0f, 0.0f, "s", 0.3f));
         addParam (ParamInfo::knob ("gatetime", "Time", 0.005f, 2.0f, 0.1f, "s", 0.3f));
         buildPanel();
     }
@@ -576,69 +632,82 @@ public:
     void prepare (double sr) override
     {
         Module::prepare (sr);
-        buf.assign ((size_t) (sr * 0.85) + 8, 0.0f);
+        buf.assign ((size_t) (sr * 1.8) + 8, 0.0f);
         wp = 0;
     }
 
-    void reset() override { std::fill (buf.begin(), buf.end(), 0.0f); wp = 0; for (auto& z : ap) z = 0.0f; fbz = 0.0f; ph = 0.0; gateLeft = 0; }
+    void reset() override { std::fill (buf.begin(), buf.end(), 0.0f); wp = 0; for (auto& z : ap) z = 0.0f; fbz = 0.0f; ph = 0.0; wait = gateLeft = 0; above = false; }
 
     void process (int n) override
     {
         const int size = (int) buf.size();
-        const bool cvPatched = isConnected (0);
         for (int i = 0; i < n; ++i)
         {
             ph += (double) p (LfoFreq) / sampleRate; ph -= std::floor (ph);
             const float l = 1.0f - 4.0f * std::abs ((float) ph - 0.5f);
-            out (1)[i] = l; out (2)[i] = -l;
+            out (OLfo)[i] = l; out (OLfoInv)[i] = -l;
 
-            const float mod = cvPatched ? in (0)[i] : l;
+            // Phasenschieber
+            const float mod = isConnected (ICv) ? in (ICv)[i] : l;
             const float fc = p (Shift) * std::exp2 (mod * p (ModInt) * 2.5f);
             const float tn = std::tan (kPi * clampv (fc, 20.0f, 0.45f * (float) sampleRate) / (float) sampleRate);
             const float a = (tn - 1.0f) / (tn + 1.0f);
-            float x = std::tanh (in (1)[i] + p (Res) * fbz);
+            float x = std::tanh (in (IIn)[i] + p (Res) * fbz);
             for (auto& z : ap) { const float y = a * x + z; z = x - a * y; x = y; }
             fbz = std::tanh (x);
-            const float wet = p (On) > 0.5f ? 0.5f * (in (1)[i] + x) : in (1)[i];
+            out (OOut)[i] = p (On) > 0.5f ? 0.5f * (in (IIn)[i] + x) : in (IIn)[i];
 
-            const int d = clampv ((int) (p (Delay) * (float) sampleRate), 1, size - 2);
+            // Audio-Delay
+            const float dmod = isConnected (IDcv) ? in (IDcv)[i] : l;
+            const float time = p (Delay) * std::exp2 (dmod * p (DModInt));
+            const int d = clampv ((int) (time * (float) sampleRate), 1, size - 2);
             const float dl = buf[(size_t) ((wp - d + size) % size)];
-            buf[(size_t) wp] = std::tanh (wet);
+            buf[(size_t) wp] = std::tanh (in (IDin)[i] + dl * p (DRes));
             wp = (wp + 1) % size;
-            out (0)[i] = p (Delay) > 0.006f ? 0.5f * (wet + dl) : wet;
+            out (ODout)[i] = p (DOn) > 0.5f ? 0.5f * (in (IDin)[i] + dl) : in (IDin)[i];
 
-            // Gate: Signal ueber der Schwelle loest einen Gate-Impuls aus
-            if (std::abs (in (2)[i]) > p (Thresh)) gateLeft = (int) (p (GateTime) * (float) sampleRate);
-            else if (gateLeft > 0) --gateLeft;
-            out (3)[i] = gateLeft > 0 ? 1.0f : 0.0f;
+            // Gate-Delay: Ueberschreiten der Schwelle startet die Wartezeit, danach der Gate-Impuls
+            const bool now = std::abs (in (IGate)[i]) > p (Thresh);
+            if (now && ! above) { wait = 1 + (int) (p (GDelay) * (float) sampleRate); gateLeft = 0; }
+            above = now;
+            if (wait > 0 && --wait == 0) gateLeft = (int) (p (GateTime) * (float) sampleRate);
+            out (OGate)[i] = gateLeft > 0 ? 1.0f : 0.0f;
+            if (gateLeft > 0) --gateLeft;
         }
     }
 
 private:
     void buildPanel()
     {
-        Pn pn (panel, 16, "172 PHASE / DELAY", kAccent);
-        pn.theme (1);
-        pn.sec (30, 170, "PHASE SHIFTER / DELAY");
-        pn.knob ("modint", 0, 44); pn.knob ("shift", 1, 44); pn.knob ("res", 2, 44); pn.knob ("delay", 3, 44);
-        pn.comboCols ("on", 4.0f, 1.0f, 57);
-        pn.in ("cv", 0, jy (92, 0)); pn.in ("in", 1, jy (92, 0));
-        plateRow (pn, 2, 4, jy (92, 0));
-        pn.out ("out", 2, jy (92, 0));
-        pn.sec (204, 78, "LFO");
-        pn.knob ("lfofreq", 0, 218);
-        plateRow (pn, 1.5f, 3.5f, 218 + 30);
-        pn.out ("lfo", 1.75f, 218 + 30); pn.out ("lfon", 2.75f, 218 + 30);
-        pn.sec (286, 84, "GATE");
-        pn.knob ("thresh", 0, 300); pn.knob ("gatetime", 1, 300);
-        pn.in ("gatein", 2.5f, 300 + 30);
-        plateRow (pn, 3.4f, 5, 300 + 30);
-        pn.out ("gateout", 4.0f, 300 + 30);
+        Abs a (panel, 16, 1);
+        auto section = [&a] (int y, const char* cv, const char* onId, const char* inId, const char* outId,
+                             const char* k1, const char* k2, const char* k3, const char* title, const char* l2)
+        {
+            a.pill (238, 30 + y + (y > 0 ? 15 : 0), title);
+            a.text (82, 50 + y, "CV IN", 7); a.in (cv, 82, 86 + y);
+            a.text (238, 64 + y, "EFFECT", 7); a.text (193, 87 + y, "OFF", 6); a.slide (onId, 214, 262, 87 + y); a.text (282, 87 + y, "ON", 6);
+            a.text (395, 50 + y, "IN  SIG  OUT", 7); a.in (inId, 357, 86 + y); a.out (outId, 433, 86 + y);
+            a.knob (k1, 80, 164 + y, 80, 0, 0xffff7a30); a.knob (k2, 238, 164 + y, 80, 0, 0xffff7a30); a.knob (k3, 397, 164 + y, 80, 0, 0xffff7a30);
+            a.text (80, 231 + y, "MOD INTENSITY", 6); a.text (238, 231 + y, l2, 6); a.text (397, 231 + y, "RESONANCE", 6);
+        };
+        section (0, "cv", "on", "in", "out", "modint", "shift", "res", "PHASE SHIFTER", "SHIFT FREQ");
+        a.hline (10, 470, 244);
+        section (211, "dcv", "don", "din", "dout", "dmodint", "delay", "dres", "AUDIO DELAY", "DELAY TIME");
+        a.hline (10, 470, 456);
+        a.pill (160, 468, "LFO"); a.knob ("lfofreq", 80, 508, 80, 0, 0xffff7a30); a.text (80, 573, "FREQUENCY", 6);
+        a.text (238, 511, "LFO OUT", 7); a.out ("lfo", 201, 547); a.out ("lfon", 276, 547);
+        a.vline (320, 458, 582);
+        a.pill (395, 468, "GATE DELAY"); a.text (395, 511, "IN GATE OUT", 7); a.in ("gatein", 357, 547); a.out ("gateout", 433, 547);
+        a.hline (10, 320, 582);
+        a.knob ("thresh", 80, 637, 80, 0, 0xffff7a30); a.knob ("gdelay", 238, 637, 80, 0, 0xffff7a30); a.knob ("gatetime", 397, 637, 80, 0, 0xffff7a30);
+        a.text (80, 708, "THRESHOLD", 6); a.text (238, 708, "DELAY TIME", 6); a.text (397, 708, "GATE TIME", 6);
+        a.text (240, 742, "172", 12);
     }
 
     PanelLayout panel;
     std::vector<float> buf;
-    int wp = 0, gateLeft = 0;
+    int wp = 0, wait = 0, gateLeft = 0;
+    bool above = false;
     float ap[4] = { 0, 0, 0, 0 };
     float fbz = 0.0f;
     double ph = 0.0;
@@ -667,7 +736,7 @@ public:
         addParam (ParamInfo::knob ("gate", "Gate", 0.1f, 0.9f, 0.5f));
         addParam (ParamInfo::knob ("steps", "Steps", 1.0f, 8.0f, 8.0f, "", 0.0f, 1.0f));
         addParam (ParamInfo::choice ("stepmode", "Step Mode", { "Repeat", "Step", "Single" }, 0));
-        addParam (ParamInfo::toggle ("run", "Start/Stop", true));
+        addParam (ParamInfo::choice ("run", "Start/Stop", { "Off", "On" }, 1));
         addParam (ParamInfo::choice ("series", "Mode", { "Parallel", "Series" }, 0));
         static const int pat1[8] = { 0, 3, 7, 10, 12, 10, 7, 3 }, pat2[8] = { 0, 0, 5, 5, 7, 7, 12, 0 };
         for (int c = 1; c <= 2; ++c)
@@ -739,22 +808,29 @@ public:
 private:
     void buildPanel()
     {
-        Pn pn (panel, 16, "182 SEQUENCER", kAccent, 38, 6);
-        pn.theme (1);
-        pn.sec (30, 96, "CHANNEL 1");
-        for (int s = 1; s <= 8; ++s)
-            pn.knob (("c1s" + juce::String (s)).toRawUTF8(), (float) ((s - 1) % 6), 44 + ((s - 1) / 6) * 38);
-        pn.sec (128, 96, "CHANNEL 2");
-        for (int s = 1; s <= 8; ++s)
-            pn.knob (("c2s" + juce::String (s)).toRawUTF8(), (float) ((s - 1) % 6), 142 + ((s - 1) / 6) * 38);
-        pn.knob ("tempo", 0, 228); pn.knob ("delay", 1, 228); pn.knob ("gate", 2, 228); pn.knob ("steps", 3, 228);
-        pn.comboCols ("run", 4.0f, 2.0f, 226);
-        pn.comboCols ("stepmode", 0.0f, 3.0f, 268);
-        pn.comboCols ("series", 3.0f, 3.0f, 268);
-        const int j = jy (296, 0);
-        pn.in ("tempocv", 0, j); pn.in ("trig", 1, j);
-        plateRow (pn, 2, 6, j);
-        pn.out ("cv1", 2, j); pn.out ("cv2", 3, j); pn.out ("gate", 4, j); pn.out ("trigout", 5, j);
+        Abs a (panel, 16, 1);
+        a.pill (118, 30, "SEQUENCER");
+        const int rowY[8] = { 86, 166, 248, 329, 408, 490, 571, 651 };
+        for (int k = 0; k < 8; ++k)
+        {
+            const juce::String n (k + 1);
+            a.knob ("c1s" + n, 42, rowY[k], 40); a.knob ("c2s" + n, 193, rowY[k], 40);
+            a.text (118, rowY[k] - 24, n, 7);
+            a.hline (74, 162, rowY[k]);
+        }
+        a.text (42, 712, "CH-1", 7); a.text (193, 712, "CH-2", 7);
+        a.vline (235, 30, 720);
+        a.text (282, 46, "TEMPO", 7); a.text (358, 46, "DELAY", 7); a.text (436, 46, "GATE TIME", 7);
+        a.knob ("tempo", 282, 86, 40); a.knob ("delay", 358, 86, 40); a.knob ("gate", 433, 86, 40);
+        a.knob ("steps", 357, 213, 76, 0, 0xffff7a30);
+        a.text (357, 275, "STEP NUMBER", 7);
+        a.text (357, 316, "STEP", 7); a.text (290, 340, "REPEAT", 6); a.slide ("stepmode", 330, 384, 340); a.text (424, 340, "SINGLE", 6);
+        a.text (357, 368, "START/STOP", 7); a.button ("run", 357, 401, 40, false);
+        a.text (285, 460, "PARALLEL", 6); a.slide ("series", 336, 381, 460); a.text (426, 460, "SERIES", 6);
+        a.out ("cv1", 316, 522); a.out ("cv2", 400, 522); a.text (316, 558, "CV OUT-1", 6); a.text (400, 558, "CV OUT-2", 6);
+        a.out ("gate", 316, 598); a.in ("tempocv", 400, 598); a.text (316, 634, "GATE OUT", 6); a.text (400, 634, "TEMPO CV IN", 6);
+        a.out ("trigout", 316, 672); a.in ("trig", 400, 672); a.text (316, 708, "TRIG OUT", 6); a.text (400, 708, "TRIG IN", 6);
+        a.text (240, 742, "182", 12);
     }
 
     PanelLayout panel;
@@ -780,13 +856,14 @@ public:
             addInput ("pcv" + juce::String (c), "CV");
         }
         for (int m = 1; m <= 2; ++m)
-            for (int k = 1; k <= 3; ++k)
+            for (int k = 1; k <= 4; ++k)
                 addInput ("m" + juce::String (m) + juce::String (k), "Mix In");
         for (int c = 1; c <= 2; ++c) addOutput ("pout" + juce::String (c), "Out");
         for (int m = 1; m <= 2; ++m)
         {
-            addOutput ("inv" + juce::String (m), "Inv Out");
-            addOutput ("non" + juce::String (m), "Non-Inv");
+            const juce::String n (m);
+            addOutput ("inv" + n, "Inv Out"); addOutput ("non" + n, "Non-Inv");
+            addOutput ("inv" + n + "b", "Inv Out 2"); addOutput ("non" + n + "b", "Non-Inv 2");
         }
         addOutput ("pos10", "+10 V");
         addOutput ("neg10", "-10 V");
@@ -794,9 +871,10 @@ public:
         addParam (ParamInfo::knob ("time1", "Time 1", 0.0f, 3.0f, 0.1f, "s", 0.3f));
         addParam (ParamInfo::knob ("time2", "Time 2", 0.0f, 3.0f, 0.1f, "s", 0.3f));
         for (int m = 1; m <= 2; ++m)
-            for (int k = 1; k <= 3; ++k)
+            for (int k = 1; k <= 4; ++k)
                 addParam (ParamInfo::knob ("l" + juce::String (m) + juce::String (k), "Lvl " + juce::String (k), 0.0f, 1.0f, 1.0f));
-        addParam (ParamInfo::knob ("v10", "+/-10 V", 0.0f, 1.0f, 0.5f));
+        addParam (ParamInfo::knob ("v10", "+10 V", 0.0f, 1.0f, 0.5f));
+        addParam (ParamInfo::knob ("v10n", "-10 V", 0.0f, 1.0f, 0.5f));
         buildPanel();
     }
 
@@ -815,42 +893,50 @@ public:
             }
             for (int m = 0; m < 2; ++m)
             {
-                const float s = in (4 + m * 3)[i] * p (2 + m * 3) + in (5 + m * 3)[i] * p (3 + m * 3) + in (6 + m * 3)[i] * p (4 + m * 3);
-                out (2 + m * 2)[i] = -s;
-                out (3 + m * 2)[i] = s;
+                float sum = 0.0f;
+                for (int k = 0; k < 4; ++k) sum += in (4 + m * 4 + k)[i] * p (2 + m * 4 + k);
+                out (2 + m * 4)[i] = -sum; out (3 + m * 4)[i] = sum;
+                out (4 + m * 4)[i] = -sum; out (5 + m * 4)[i] = sum;
             }
-            out (6)[i] = p (8) * 2.0f;
-            out (7)[i] = -p (8) * 2.0f;
+            out (10)[i] = p (10) * 2.0f;
+            out (11)[i] = -p (11) * 2.0f;
         }
     }
 
 private:
     void buildPanel()
     {
-        Pn pn (panel, 16, "297 PORTAMENTO", kAccent, 40);
-        pn.theme (1);
-        const int lw = (int) std::lround (pn.colw * 3.0f) + 2, rx = 3 + lw + 3;
-        for (int m = 1; m <= 2; ++m)
+        Abs a (panel, 16, 1);
+        const int xs[4] = { 44, 120, 197, 273 };
+        for (int m = 0; m < 2; ++m)
         {
-            const int y = m == 1 ? 30 : 166;
-            panel.sections.push_back ({ 3, y, lw, 132, m == 1 ? "MIXER 1" : "MIXER 2" });
-            const juce::String n (m);
-            for (int k = 1; k <= 3; ++k) pn.knob (("l" + n + juce::String (k)).toRawUTF8(), (float) (k - 1), y + 14);
-            for (int k = 1; k <= 3; ++k) pn.in (("m" + n + juce::String (k)).toRawUTF8(), (float) (k - 1), jy (y + 60, 0));
-            plateRow (pn, 0, 2, jy (y + 60, 1));
-            pn.out (("inv" + n).toRawUTF8(), 0, jy (y + 60, 1));
-            pn.out (("non" + n).toRawUTF8(), 1, jy (y + 60, 1));
+            const juce::String n (m + 1);
+            const int o = m * 339;
+            a.pill (158, 30 + o, m == 0 ? "MIXER 1" : "MIXER 2");
+            for (int k = 0; k < 4; ++k)
+            {
+                a.text (xs[k], 48 + o, juce::String (k + 1), 7);
+                a.in ("m" + n + juce::String (k + 1), xs[k], 86 + o);
+                a.knob ("l" + n + juce::String (k + 1), xs[k], 168 + o, 42);
+            }
+            a.out ("inv" + n, 120, 251 + o); a.out ("inv" + n + "b", 197, 251 + o);
+            a.out ("non" + n, 120, 332 + o); a.out ("non" + n + "b", 197, 332 + o);
+            a.text (60, 286 + o, "INV OUT", 6); a.text (55, 348 + o, "NON", 6); a.text (60, 362 + o, "INV OUT", 6);
+            a.vline (236, 228 + o, 372 + o);
+            a.knob (m == 0 ? "v10" : "v10n", 273, 251 + o, 42);
+            a.out (m == 0 ? "pos10" : "neg10", 273, 332 + o);
+            a.text (273, 369 + o, m == 0 ? "+10V OUT" : "-10V OUT", 6);
+
+            a.pill (m == 0 ? 364 : 395, 30 + o, m == 0 ? "PORTA 1" : "PORTA 2");
+            a.text (364, 48 + o, "SIG IN", 6); a.in ("pin" + n, 364, 86 + o);
+            a.text (364, 131 + o, "SIG OUT", 6); a.out ("pout" + n, 364, 168 + o);
+            a.in ("pcv" + n, 364, 251 + o); a.text (364, 287 + o, "CV IN", 6);
+            a.text (433, 75 + o, "TIME", 7);
+            a.fader ("time" + n, 433, 95 + o, 325 + o, 0xffe0403a);
         }
-        panel.sections.push_back ({ 3, 302, lw, 68, "OFFSET" });
-        pn.knob ("v10", 0, 314);
-        plateRow (pn, 1, 3, jy (314, 0));
-        pn.out ("pos10", 1, jy (314, 0)); pn.out ("neg10", 2, jy (314, 0));
-        panel.sections.push_back ({ rx, 30, 237 - rx, 340, "PORTAMENTO" });
-        pn.fader ("time1", 3, 46, 150); pn.fader ("time2", 4, 46, 150);
-        pn.in ("pin1", 3, jy (204, 0)); pn.in ("pin2", 4, jy (204, 0));
-        pn.in ("pcv1", 3, jy (204, 1)); pn.in ("pcv2", 4, jy (204, 1));
-        plateRow (pn, 3, 5, jy (204, 2));
-        pn.out ("pout1", 3, jy (204, 2)); pn.out ("pout2", 4, jy (204, 2));
+        a.hline (10, 318, 378); a.hline (325, 478, 378);
+        a.vline (322, 20, 720);
+        a.text (240, 742, "297", 12);
     }
 
     PanelLayout panel;
@@ -930,30 +1016,43 @@ public:
 private:
     void buildPanel()
     {
-        Pn pn (panel, 24, "305 EQ / MIXER / OUTPUT", kAccent);
-        pn.theme (1);
-        const int lw = (int) std::lround (pn.colw * 4.0f) + 2;
-        panel.sections.push_back ({ 3, 30, lw, 218, "PARAMETRIC EQ" });
-        panel.sections.push_back ({ 3 + lw + 3, 30, 354 - lw - 3, 218, "MIXER" });
-        for (int k = 1; k <= 4; ++k)
+        Abs a (panel, 24, 1);
+        a.pill (208, 30, "PARAMETRIC EQ"); a.pill (533, 30, "OUTPUT MIXER");
+        const int ex[4] = { 72, 161, 252, 343 };
+        static const char* fl[4] = { "100", "400", "1.6K", "6K" };
+        for (int k = 0; k < 4; ++k)
         {
-            pn.knob (("eqlvl" + juce::String (k)).toRawUTF8(), (float) (k - 1), 44);
-            pn.knob (("eqbw" + juce::String (k)).toRawUTF8(), (float) (k - 1), 88);
-            pn.knob (("eqfreq" + juce::String (k)).toRawUTF8(), (float) (k - 1), 132);
-            pn.fader (("vol" + juce::String (k)).toRawUTF8(), (float) (3 + k), 44, 104);
-            pn.knob (("pan" + juce::String (k)).toRawUTF8(), (float) (3 + k), 152);
-            pn.in (("m" + juce::String (k)).toRawUTF8(), (float) (3 + k), jy (196, 0));
+            const juce::String n (k + 1);
+            a.text (ex[k], 48, n, 7);
+            a.knob ("eqlvl" + n, ex[k], 99, 40); a.knob ("eqbw" + n, ex[k], 220, 40); a.knob ("eqfreq" + n, ex[k], 343, 40);
+            a.text (ex[k], 303, fl[k], 7);
         }
-        pn.comboCols ("eqbyp", 0, 3, 174);
-        pn.in ("eqin", 0, jy (200, 0));
-        plateRow (pn, 1.5f, 4, jy (200, 0));
-        pn.out ("eqout1", 2, jy (200, 0)); pn.out ("eqout2", 3, jy (200, 0));
-        panel.sections.push_back ({ 3, 252, 354, 118, "OUTPUT" });
-        pn.knob ("mixlvl", 0, 268); pn.knob ("master", 1, 268); pn.knob ("phones", 2, 268);
-        pn.comboCols ("tone", 3, 2, 280);
-        const int jo = jy (288, 0);
-        plateRow (pn, 5, 8, jo);
-        pn.out ("outl", 5, jo); pn.out ("outr", 6, jo); pn.out ("phones", 7, jo);
+        a.text (208, 60, "LEVEL", 7); a.text (208, 178, "BANDWIDTH", 7); a.text (208, 283, "FREQUENCY", 7);
+        a.in ("eqin", 72, 470); a.text (72, 507, "IN", 7);
+        a.slide ("eqbyp", 140, 186, 470); a.text (142, 494, "EQ", 6); a.text (184, 494, "BYP", 6);
+        a.out ("eqout1", 252, 470); a.out ("eqout2", 343, 470); a.text (298, 507, "1  EQ OUT  2", 7);
+        a.vline (383, 20, 515);
+        const int mx[4] = { 422, 498, 573, 648 };
+        for (int k = 0; k < 4; ++k)
+        {
+            const juce::String n (k + 1);
+            a.text (mx[k], 48, n, 7);
+            a.in ("m" + n, mx[k], 86);
+            a.fader ("vol" + n, mx[k], 165, 395, 0xffe0403a);
+            a.text (mx[k], 420, "PANPOT", 6);
+            a.knob ("pan" + n, mx[k], 470, 40);
+        }
+        a.hline (10, 708, 521);
+        a.text (125, 536, "MIX LEVEL", 7); a.knob ("mixlvl", 125, 576, 40);
+        a.text (65, 652, "OFF", 6); a.text (102, 640, "220", 6); a.text (142, 640, "440", 6); a.text (180, 652, "880", 6);
+        a.slide ("tone", 90, 162, 670);
+        a.text (125, 710, "STANDARD OSC", 7);
+        a.out ("outl", 302, 570); a.text (302, 710, "L/MONO", 7);
+        a.out ("outr", 422, 570); a.text (422, 710, "R", 7);
+        a.knob ("master", 545, 615, 80, 0, 0xffff7a30); a.text (545, 690, "MASTER", 7); a.text (545, 705, "VOLUME", 7);
+        a.text (649, 536, "LEVEL", 7); a.knob ("phones", 649, 576, 40);
+        a.out ("phones", 649, 672); a.text (649, 710, "PHONES", 7);
+        a.text (360, 742, "305", 12);
     }
 
     PanelLayout panel;
@@ -969,24 +1068,29 @@ class Eq174 : public Module
 public:
     Eq174() : Module ("s100_eq")
     {
-        addInput ("in", "In"); addOutput ("out", "Out");
+        addInput ("in", "In"); addOutput ("out", "Out 1"); addOutput ("out2", "Out 2");
         static const float fr[4] = { 100.0f, 400.0f, 1600.0f, 6000.0f };
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("lvl" + juce::String (k), "Level " + juce::String (k), -15.0f, 15.0f, 0.0f, "dB"));
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("bw" + juce::String (k), "BW " + juce::String (k), 0.3f, 6.0f, 1.0f));
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("freq" + juce::String (k), "Freq " + juce::String (k), 40.0f, 14000.0f, fr[k - 1], "Hz", 800.0f));
         addParam (ParamInfo::choice ("byp", "EQ / Bypass", { "EQ", "Bypass" }, 0));
-        Pn pn (panel, 16, "174 PARAMETRIC EQ", kAccent, 52, 4);
-        pn.theme (1);
-        pn.sec (30, 340, "EQ");
-        for (int k = 1; k <= 4; ++k)
+        Abs a (panel, 16, 1);
+        a.pill (240, 38, "PARAMETRIC EQUALIZER");
+        const int ex[4] = { 81, 187, 290, 395 };
+        for (int k = 0; k < 4; ++k)
         {
-            pn.fader (("lvl" + juce::String (k)).toRawUTF8(), (float) (k - 1), 44, 100);
-            pn.fader (("bw" + juce::String (k)).toRawUTF8(), (float) (k - 1), 150, 80);
-            pn.knob (("freq" + juce::String (k)).toRawUTF8(), (float) (k - 1), 234);
+            const juce::String n (k + 1);
+            a.text (ex[k], 62, n, 7);
+            a.fader ("lvl" + n, ex[k], 102, 260, 0xffe8e8ec); a.fader ("bw" + n, ex[k], 316, 474, 0xffe8e8ec);
+            a.knob ("freq" + n, ex[k], 551, 40);
         }
-        pn.comboCols ("byp", 1, 2, 292);
-        pn.in ("in", 0, jy (300, 0));
-        plateRow (pn, 3, 4, jy (300, 0)); pn.out ("out", 3, jy (300, 0));
+        a.text (240, 82, "LEVEL", 7); a.text (240, 292, "BANDWIDTH", 7); a.text (240, 505, "FREQUENCY", 7);
+        a.vline (134, 60, 590); a.vline (238, 60, 590); a.vline (342, 60, 590);
+        a.hline (10, 470, 600);
+        a.in ("in", 80, 672); a.text (80, 712, "IN", 7);
+        a.text (148, 672, "EQ", 6); a.slide ("byp", 166, 208, 672); a.text (240, 672, "BYPASS", 6);
+        a.out ("out", 291, 672); a.out ("out2", 395, 672); a.text (343, 712, "1  OUT  2", 7);
+        a.text (240, 742, "174", 12);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { for (auto& b : eq) b.reset(); }
@@ -998,7 +1102,7 @@ public:
         {
             float x = in (0)[i];
             if (! byp) for (auto& b : eq) x = b.process (x);
-            out (0)[i] = x;
+            out (0)[i] = x; out (1)[i] = x;
         }
     }
 private:

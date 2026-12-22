@@ -95,11 +95,19 @@ struct PanelLayout
         int x = 0, y = 0;   // Param: linke obere Ecke der Reglerzelle; Buchse: Mittelpunkt
         int w = 0;          // Breite fuer Auswahllisten/Schalter (0 = Reglerzelle)
         int h = 0;          // Hoehe (nur Fader)
-        int style = 0;      // 0 = Drehregler, 1 = senkrechter Fader
+        // 0 automatisch, 1 Fader, 2 Hebel senkrecht, 3 Hebel senkrecht (Index 0 unten), 4 Schieber waagerecht,
+        // 5 Drehschalter, 6 Taste (rastend), 7 Taste (tastend), 8 Drehregler ohne Beschriftung
+        int style = 0;
+        uint32_t cap = 0, pointer = 0;   // Farben von Reglerkappe/Zeiger (0 = Standard)
     };
     struct Section { int x = 0, y = 0, w = 0, h = 0; juce::String title; };
 
+    struct Text { int x = 0, y = 0; juce::String text; int size = 8; bool pill = false; };   // x/y = Mitte
+
     int widthHp = 0;                // 0 = kein eigenes Layout (automatisches Raster)
+    bool autoLabels = true;         // false: keine Kopfzeile und keine Buchsen-/Reglernamen, nur texts
+    std::vector<Text> texts;
+    std::vector<Section> lines;     // Trennlinien (title unbenutzt)
     int cell = 58;                  // Breite einer Reglerzelle in Pixeln
     bool values = true;             // Wertanzeige unter den Reglern (false: nur beim Ziehen)
     std::vector<Item> items;

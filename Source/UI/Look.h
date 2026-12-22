@@ -125,8 +125,10 @@ public:
     }
 
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float pos,
-                           float startAngle, float endAngle, juce::Slider&) override
+                           float startAngle, float endAngle, juce::Slider& slider) override
     {
+        const auto capArgb = (uint32_t) (juce::int64) slider.getProperties().getWithDefault ("cap", 0);
+        const auto ptrArgb = (uint32_t) (juce::int64) slider.getProperties().getWithDefault ("pointer", 0);
         const auto b = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (2.0f);
         const float radius = juce::jmin (b.getWidth(), b.getHeight()) / 2.0f - 1.0f;
         const auto c = b.getCentre();
@@ -151,8 +153,18 @@ public:
                                                  juce::Colour (0xff111111), c.x + topR * 0.8f, c.y + topR * 0.9f, true));
         g.fillEllipse (c.x - topR, c.y - topR, topR * 2.0f, topR * 2.0f);
 
-        // weisser Zeiger
-        g.setColour (juce::Colour (0xfff4f4f8));
+        if (capArgb != 0)
+        {
+            const float cr = radius * 0.72f;
+            const juce::Colour capColour (capArgb);
+            g.setGradientFill (juce::ColourGradient (capColour.brighter (0.5f), c.x - cr, c.y - cr, capColour.darker (0.25f), c.x + cr, c.y + cr, false));
+            g.fillEllipse (c.x - cr, c.y - cr, cr * 2.0f, cr * 2.0f);
+        }
+
+        // Zeiger
+        g.setColour (ptrArgb != 0 ? juce::Colour (ptrArgb)
+                                  : (capArgb != 0 && juce::Colour (capArgb).getPerceivedBrightness() > 0.55f ? juce::Colour (0xff15151a)
+                                                                                                          : juce::Colour (0xfff4f4f8)));
         g.drawLine (c.x + d.x * topR * 0.45f, c.y + d.y * topR * 0.45f,
                     c.x + d.x * topR * 0.92f, c.y + d.y * topR * 0.92f, 2.0f);
     }
@@ -191,8 +203,9 @@ public:
         g.fillRoundedRectangle (cap, 2.5f);
         g.setColour (juce::Colour (0xff8a8a92));
         g.drawRoundedRectangle (cap.reduced (0.5f), 2.5f, 1.0f);
-        g.setColour (juce::Colour (0xfff2f2f6));
-        g.fillRect (cap.getX() + 3.0f, pos - 1.0f, cap.getWidth() - 6.0f, 2.0f);
+        const auto mark = (uint32_t) (juce::int64) s.getProperties().getWithDefault ("cap", 0);
+        g.setColour (mark != 0 ? juce::Colour (mark) : juce::Colour (0xfff2f2f6));
+        g.fillRect (cap.getX() + 3.0f, pos - 2.0f, cap.getWidth() - 6.0f, 4.0f);
     }
 
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& t, bool, bool) override

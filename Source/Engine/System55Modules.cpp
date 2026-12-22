@@ -18,8 +18,8 @@ using namespace blocks;
 using namespace panels;
 
 constexpr uint32_t kAcc = 0xffe0a458;
+constexpr uint32_t kCap = 0xffc9c9ce;   // helle Reglerkappe
 
-inline void plateRow (Pn& pn, float c0, float c1, int cy) { pn.plateCols (c0, c1, cy - 27, 38); }
 inline float expMap (float x01, float lo, float hi) { return lo * std::pow (hi / lo, clampv (x01, 0.0f, 1.0f)); }
 
 // ---------------------------------------------------------------- 921 Oscillator (14 HP)
@@ -41,6 +41,8 @@ public:
         addOutput ("saw", "Saw");
         addOutput ("rect", "Rect");
         addOutput ("aux", "Aux");
+        addInput ("trig2", "Trig S");
+        addOutput ("auxinv", "Aux -");
         addParam (ParamInfo::knob ("freq", "Freq", -6.0f, 6.0f, 0.0f, "oct"));
         addParam (ParamInfo::choice ("range", "Range", { "32'", "16'", "8'", "4'", "2'", "1'" }, 2));
         addParam (ParamInfo::choice ("scale", "Scale", { "6 oct", "12 st" }, 0));
@@ -50,17 +52,36 @@ public:
         addParam (ParamInfo::choice ("auxwave", "Aux Wave", { "Sine", "Triangle", "Saw", "Rect", "Rev Saw", "Noise" }, 1));
         addParam (ParamInfo::knob ("auxlvl", "Aux", 0.0f, 1.0f, 0.8f));
 
-        Pn pn (panel, 14, "921", kAcc);
-        pn.theme (3);
-        pn.sec (30, 322, "OSCILLATOR");
-        pn.knob ("freq", 0, 44); pn.knob ("width", 1, 44); pn.knob ("clamp", 2, 44); pn.knob ("auxlvl", 3, 44);
-        pn.comboCols ("range", 0, 2, 92); pn.comboCols ("scale", 2, 2, 92);
-        pn.comboCols ("coarse", 0, 2, 118); pn.comboCols ("auxwave", 2, 2, 118);
-        pn.in ("cntrl1", 0, jy (148, 0)); pn.in ("cntrl2", 1, jy (148, 0)); pn.in ("trig", 2, jy (148, 0)); pn.in ("fcv1", 3, jy (148, 0));
-        pn.in ("fcv2", 0, jy (148, 1)); pn.in ("fcv3", 1, jy (148, 1));
-        pn.plateCols (0, 4, jy (148, 2) - 27, 70);
-        pn.out ("sine", 0, jy (148, 2)); pn.out ("tri", 1, jy (148, 2)); pn.out ("saw", 2, jy (148, 2)); pn.out ("rect", 3, jy (148, 2));
-        pn.out ("aux", 0, jy (148, 3));
+        Abs a (panel, 14, 3);
+        a.text (210, 48, "VOLTAGE CONTROLLED OSCILLATOR", 9);
+        a.text (40, 86, "SCALE", 7); a.lever ("scale", 52, 105, 150, true);
+        a.text (82, 108, "12 ST", 6); a.text (82, 148, "6 OCT", 6);
+        a.text (70, 168, "COARSE RNG", 6); a.lever ("coarse", 52, 182, 227, true);
+        a.text (76, 186, "SUB", 6); a.text (82, 225, "AUDIO", 6);
+        a.text (173, 68, "FREQUENCY", 7); a.knob ("freq", 173, 142, 96, kCap);
+        a.text (332, 66, "RANGE", 7); a.rotary ("range", 332, 142, 86, kCap);
+        a.text (272, 168, "32'", 6); a.text (272, 118, "16'", 6); a.text (308, 84, "8'", 6);
+        a.text (356, 84, "4'", 6); a.text (392, 118, "2'", 6); a.text (392, 168, "1'", 6);
+        a.hline (10, 410, 232);
+        a.text (52, 245, "CTRL IN", 6); a.in ("cntrl1", 52, 288); a.in ("cntrl2", 52, 363);
+        a.text (175, 245, "RECT. WIDTH", 6); a.knob ("width", 173, 322, 92, kCap);
+        a.text (332, 245, "AUX OUT WAVEFORM", 6); a.rotary ("auxwave", 332, 325, 84, kCap);
+        a.text (272, 350, "SIN", 6); a.text (272, 300, "TRI", 6); a.text (308, 268, "SAW", 6);
+        a.text (356, 268, "RCT", 6); a.text (394, 300, "RSAW", 6); a.text (394, 350, "NSE", 6);
+        a.hline (10, 258, 400);
+        a.text (52, 405, "TRIG", 6); a.in ("trig", 52, 447); a.in ("trig2", 52, 523);
+        a.text (82, 447, "V", 6); a.text (82, 523, "S", 6);
+        a.text (175, 405, "CLAMPING POINT", 6); a.knob ("clamp", 173, 485, 92, kCap);
+        a.text (332, 405, "AUX OUT LEVEL", 6); a.knob ("auxlvl", 332, 485, 92, kCap);
+        a.vline (258, 232, 636);
+        a.hline (10, 410, 566);
+        a.text (126, 572, "FREQ. CONTROL INPUTS", 6); a.in ("fcv1", 50, 606); a.in ("fcv2", 126, 606); a.in ("fcv3", 201, 606);
+        a.text (335, 572, "AUX OUTPUTS", 6); a.out ("auxinv", 292, 606); a.out ("aux", 367, 606);
+        a.text (268, 606, "-", 9); a.text (398, 590, "+", 9);
+        a.hline (10, 410, 638);
+        a.out ("sine", 50, 672); a.out ("tri", 155, 672); a.out ("saw", 262, 672); a.out ("rect", 367, 672);
+        a.text (50, 710, "SIN", 7); a.text (155, 710, "TRI", 7); a.text (262, 710, "SAW", 7); a.text (367, 710, "RECT", 7);
+        a.text (210, 740, "921", 11);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { v.reset(); ed = {}; }
@@ -73,6 +94,7 @@ public:
         for (int i = 0; i < n; ++i)
         {
             if (isConnected (2) && ed.rising (in (2)[i])) v.ph = 0.0;
+            if (isConnected (6) && ed2.rising (in (6)[i])) v.ph = 0.0;
             const float cv = in (0)[i] + in (3)[i] + in (4)[i] + in (5)[i];
             float s, t, w, q;
             v.tick (octToHz (rangeOct + fk + cv), sampleRate, p (Width) + in (1)[i] * 0.3f, false, s, t, w, q);
@@ -88,10 +110,11 @@ public:
                 case 3: a = q; break; case 4: a = -w; break; default: a = rng.white(); break;
             }
             out (4)[i] = a * p (AuxLvl);
+            out (5)[i] = -a * p (AuxLvl);
         }
     }
 private:
-    PanelLayout panel; Vco v; EdgeDetector ed; Rng rng;
+    PanelLayout panel; Vco v; EdgeDetector ed, ed2; Rng rng;
 };
 
 // ---------------------------------------------------------------- 904A Low Pass (8 HP)
@@ -106,14 +129,15 @@ public:
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 6.0f));
         addParam (ParamInfo::choice ("range", "Range", { "5K", "20K", "80K" }, 1));
         addParam (ParamInfo::knob ("regen", "Regen", 0.0f, 1.0f, 0.2f));
-        Pn pn (panel, 8, "904A", kAcc);
-        pn.theme (3);
-        pn.sec (30, 322, "VCF");
-        pn.knob ("fixed", 0, 44); pn.knob ("regen", 1, 44);
-        pn.comboCols ("range", 0, 2, 96);
-        pn.in ("in", 0, jy (126, 0)); pn.in ("cv1", 1, jy (126, 0));
-        pn.in ("cv2", 0, jy (126, 1)); pn.in ("cv3", 1, jy (126, 1));
-        plateRow (pn, 0, 2, jy (126, 2)); pn.out ("out", 0.5f, jy (126, 2));
+        Abs a (panel, 8, 3);
+        a.text (120, 48, "VOLTAGE CONTROLLED", 8); a.text (120, 68, "LOW PASS FILTER", 8);
+        a.text (120, 92, "FIXED CONTROL VOLTAGE", 6); a.knob ("fixed", 112, 160, 74, kCap);
+        a.text (112, 240, "FREQUENCY RANGE", 6); a.rotary ("range", 112, 326, 90, kCap);
+        a.text (64, 282, "1", 8); a.text (112, 262, "2", 8); a.text (160, 282, "3", 8);
+        a.text (112, 410, "REGENERATION", 6); a.knob ("regen", 112, 485, 74, kCap);
+        a.text (40, 563, "SIG IN", 6); a.in ("in", 40, 600); a.text (186, 563, "SIG OUT", 6); a.out ("out", 188, 600);
+        a.text (112, 636, "CONTROL INPUTS", 6); a.in ("cv1", 40, 672); a.in ("cv2", 114, 672); a.in ("cv3", 188, 672);
+        a.text (114, 712, "904A", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { lad.reset(); }
@@ -144,13 +168,14 @@ public:
         addOutput ("out", "Out");
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 3.0f));
         addParam (ParamInfo::choice ("range", "Range", { "Low", "High" }, 0));
-        Pn pn (panel, 8, "904B", kAcc);
-        pn.theme (3);
-        pn.sec (30, 322, "VCF");
-        pn.knob ("fixed", 0, 44); pn.comboCols ("range", 0, 2, 96);
-        pn.in ("in", 0, jy (126, 0)); pn.in ("cv1", 1, jy (126, 0));
-        pn.in ("cv2", 0, jy (126, 1)); pn.in ("cv3", 1, jy (126, 1));
-        plateRow (pn, 0, 2, jy (126, 2)); pn.out ("out", 0.5f, jy (126, 2));
+        Abs a (panel, 8, 3);
+        a.text (120, 48, "VOLTAGE CONTROLLED", 8); a.text (120, 68, "HIGH PASS FILTER", 8);
+        a.text (120, 92, "FIXED CONTROL VOLTAGE", 6); a.knob ("fixed", 112, 160, 74, kCap);
+        a.text (112, 240, "FREQUENCY RANGE", 6); a.rotary ("range", 112, 326, 90, kCap);
+        a.text (86, 262, "LOW", 7); a.text (142, 262, "HIGH", 7);
+        a.text (40, 563, "SIG IN", 6); a.in ("in", 40, 600); a.text (186, 563, "SIG OUT", 6); a.out ("out", 188, 600);
+        a.text (112, 636, "CONTROL INPUTS", 6); a.in ("cv1", 40, 672); a.in ("cv2", 114, 672); a.in ("cv3", 188, 672);
+        a.text (114, 712, "904B", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { f.reset(); }
@@ -177,17 +202,21 @@ public:
     {
         addInput ("in1", "In 1"); addInput ("in2", "In 2");
         for (int k = 1; k <= 3; ++k) addInput ("cv" + juce::String (k), "CV " + juce::String (k));
-        addOutput ("out1", "Out 1"); addOutput ("out2", "Out 2");
+        addOutput ("out1", "Out -"); addOutput ("out2", "Out +");
         addParam (ParamInfo::choice ("mode", "Response", { "Lin", "Exp" }, 1));
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 0.0f));
-        Pn pn (panel, 8, "902", kAcc);
-        pn.theme (3);
-        pn.sec (30, 322, "VCA");
-        pn.knob ("fixed", 0, 44); pn.comboCols ("mode", 0, 2, 96);
-        pn.in ("in1", 0, jy (126, 0)); pn.in ("in2", 1, jy (126, 0));
-        pn.in ("cv1", 0, jy (126, 1)); pn.in ("cv2", 1, jy (126, 1));
-        pn.in ("cv3", 0, jy (126, 2));
-        plateRow (pn, 0, 2, jy (126, 3)); pn.out ("out1", 0, jy (126, 3)); pn.out ("out2", 1, jy (126, 3));
+        Abs a (panel, 8, 3);
+        a.text (120, 48, "VOLTAGE CONTROLLED", 8); a.text (120, 68, "AMPLIFIER", 8);
+        a.text (112, 126, "CONTROL MODE", 6); a.slide ("mode", 76, 150, 163);
+        a.text (44, 163, "LIN", 7); a.text (186, 163, "EXP", 7);
+        a.text (112, 262, "FIXED CONTROL VOLTAGE", 6); a.knob ("fixed", 112, 333, 74, kCap);
+        a.hline (10, 230, 408);
+        a.text (60, 424, "SIG IN", 7); a.text (168, 424, "SIG OUT", 7);
+        a.text (28, 458, "+", 10); a.in ("in1", 60, 458); a.text (28, 528, "-", 10); a.in ("in2", 60, 528);
+        a.out ("out1", 165, 458); a.text (202, 458, "-", 10); a.out ("out2", 165, 528); a.text (202, 528, "+", 10);
+        a.vline (112, 410, 556); a.hline (10, 230, 558);
+        a.text (112, 572, "CONTROL INPUTS", 6); a.in ("cv1", 60, 607); a.in ("cv2", 165, 607); a.in ("cv3", 112, 672);
+        a.text (112, 712, "902", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void process (int n) override
@@ -198,8 +227,9 @@ public:
             float g = p (1) / 10.0f + in (2)[i] + in (3)[i] + in (4)[i];
             g = clampv (g, 0.0f, 2.0f);
             if (ex) g *= g;
-            out (0)[i] = in (0)[i] * g;
-            out (1)[i] = in (1)[i] * g;
+            const float x = (in (0)[i] - in (1)[i]) * g;
+            out (0)[i] = -x;
+            out (1)[i] = x;
         }
     }
 private:
@@ -218,13 +248,14 @@ public:
         addParam (ParamInfo::knob ("t2", "T2", 0.005f, 10.0f, 0.3f, "s", 0.8f));
         addParam (ParamInfo::knob ("esus", "E Sus", 0.0f, 1.0f, 0.6f));
         addParam (ParamInfo::knob ("t3", "T3", 0.005f, 10.0f, 0.3f, "s", 0.8f));
-        Pn pn (panel, 8, "911", kAcc);
-        pn.theme (3);
-        pn.sec (30, 322, "ENVELOPE");
-        pn.knob ("t1", 0, 44); pn.knob ("t2", 1, 44);
-        pn.knob ("esus", 0, 92); pn.knob ("t3", 1, 92);
-        pn.in ("gate", 0, jy (146, 0));
-        plateRow (pn, 0, 2, jy (146, 1)); pn.out ("env", 0.5f, jy (146, 1));
+        Abs a (panel, 8, 3);
+        a.text (120, 48, "ENVELOPE GENERATOR", 8);
+        a.text (112, 94, "T1", 8); a.knob ("t1", 112, 162, 72, kCap);
+        a.text (112, 234, "T2", 8); a.knob ("t2", 112, 302, 72, kCap);
+        a.text (112, 374, "T3", 8); a.knob ("t3", 112, 442, 72, kCap);
+        a.text (112, 514, "E SUS", 7); a.knob ("esus", 112, 572, 72, kCap);
+        a.text (60, 636, "S-TRIG IN", 6); a.in ("gate", 60, 672); a.text (165, 636, "OUT", 7); a.out ("env", 165, 672);
+        a.text (112, 712, "911", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { e.reset(); }
@@ -248,13 +279,17 @@ public:
         addParam (ParamInfo::knob ("time1", "Delay 1", 0.001f, 5.0f, 0.1f, "s", 0.5f));
         addParam (ParamInfo::knob ("time2", "Delay 2", 0.001f, 5.0f, 0.1f, "s", 0.5f));
         addParam (ParamInfo::choice ("coupling", "Coupling", { "Off", "Par", "Ser" }, 0));
-        Pn pn (panel, 8, "911A", kAcc);
-        pn.theme (3);
-        pn.sec (30, 322, "DELAY");
-        pn.knob ("time1", 0, 44); pn.knob ("time2", 1, 44);
-        pn.comboCols ("coupling", 0, 2, 96);
-        pn.in ("trig1", 0, jy (126, 0)); pn.in ("trig2", 1, jy (126, 0));
-        plateRow (pn, 0, 2, jy (126, 1)); pn.out ("out1", 0, jy (126, 1)); pn.out ("out2", 1, jy (126, 1));
+        Abs a (panel, 8, 3);
+        a.text (120, 48, "DUAL TRIGGER DELAY", 8);
+        a.text (112, 90, "DELAY TIME", 6); a.knob ("time1", 112, 160, 74, kCap);
+        a.text (60, 235, "S-TRIG IN", 6); a.in ("trig1", 60, 270); a.text (165, 235, "S-TRIG OUT", 6); a.out ("out1", 165, 270);
+        a.hline (10, 230, 305);
+        a.text (112, 320, "COUPLING MODE", 6); a.rotary ("coupling", 112, 410, 90, kCap);
+        a.text (58, 358, "OFF", 7); a.text (112, 340, "PARALLEL", 7); a.text (174, 358, "SERIES", 7);
+        a.hline (10, 230, 470);
+        a.text (112, 486, "DELAY TIME", 6); a.knob ("time2", 112, 566, 74, kCap);
+        a.text (60, 636, "S-TRIG IN", 6); a.in ("trig2", 60, 672); a.text (165, 636, "S-TRIG OUT", 6); a.out ("out2", 165, 672);
+        a.text (112, 712, "911A", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { cnt[0] = cnt[1] = 0; o[0] = o[1] = 0.0f; }
@@ -286,11 +321,11 @@ public:
     Noise903A() : Module ("s55_noise")
     {
         addOutput ("white", "White"); addOutput ("pink", "Pink");
-        Pn pn (panel, 4, "903A", kAcc);
-        pn.theme (3);
-        pn.sec (30, 322, "NOISE");
-        plateRow (pn, 0, 1, jy (60, 0)); pn.out ("white", 0, jy (60, 0));
-        plateRow (pn, 0, 1, jy (60, 1)); pn.out ("pink", 0, jy (60, 1));
+        Abs a (panel, 4, 3);
+        a.text (60, 48, "NOISE", 8);
+        a.text (60, 180, "WHITE", 7); a.out ("white", 60, 220);
+        a.text (60, 300, "PINK", 7); a.out ("pink", 60, 340);
+        a.text (60, 712, "903A", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { pk = {}; }
@@ -317,25 +352,27 @@ public:
         for (int k = 1; k <= 3; ++k) addInput ("cv" + juce::String (k), "CV In " + juce::String (k));
         for (int k = 1; k <= 3; ++k) addOutput ("out" + juce::String (k), "CV Out " + juce::String (k));
         for (int k = 1; k <= 4; ++k)
-            addParam (ParamInfo::choice ("sw" + juce::String (k), "Switch " + juce::String (k), { "Off", "+", "-" }, 1));
+            addParam (ParamInfo::choice ("sw" + juce::String (k), "Switch " + juce::String (k), { "+", "Off", "-" }, 0));
         addParam (ParamInfo::knob ("atten", "Atten", -10.0f, 10.0f, 0.0f));
-        Pn pn (panel, 8, "992", kAcc);
-        pn.theme (3);
-        pn.sec (30, 322, "CV");
-        pn.knob ("atten", 0, 44);
-        pn.comboCols ("sw1", 1, 1, 50);
-        pn.comboCols ("sw2", 0, 1, 94); pn.comboCols ("sw3", 1, 1, 94);
-        pn.comboCols ("sw4", 0, 1, 120);
-        pn.in ("ext", 1, jy (150, 0)); pn.in ("cv1", 0, jy (150, 0));
-        pn.in ("cv2", 0, jy (150, 1)); pn.in ("cv3", 1, jy (150, 1));
-        pn.plateCols (0, 2, jy (150, 2) - 27, 70);
-        pn.out ("out1", 0, jy (150, 2)); pn.out ("out2", 1, jy (150, 2));
-        pn.out ("out3", 0, jy (150, 3));
+        Abs a (panel, 8, 3);
+        a.text (120, 48, "CONTROL VOLTAGES", 8);
+        a.lever ("sw1", 64, 142, 190); a.text (90, 165, "1", 8); a.text (136, 165, "2", 8); a.lever ("sw2", 165, 142, 190);
+        a.lever ("sw3", 64, 281, 329); a.text (90, 305, "3", 8); a.text (136, 305, "4", 8); a.lever ("sw4", 165, 281, 329);
+        a.text (58, 406, "EXT INPUT", 6); a.in ("ext", 63, 442);
+        a.vline (166, 330, 390); a.knob ("atten", 166, 442, 70, kCap);
+        a.hline (63, 166, 510); a.vline (63, 468, 510); a.vline (166, 490, 510);
+        a.text (112, 542, "CONTROL INPUTS", 6);
+        a.text (37, 566, "1", 7); a.text (112, 566, "2", 7); a.text (187, 566, "3", 7);
+        a.in ("cv1", 37, 600); a.in ("cv2", 112, 600); a.in ("cv3", 187, 600);
+        a.text (112, 636, "FREQ. CONTROL TO LPF", 6);
+        a.hline (58, 92, 672); a.hline (132, 166, 672);
+        a.out ("out1", 37, 672); a.out ("out2", 112, 672); a.out ("out3", 187, 672);
+        a.text (112, 712, "992", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void process (int n) override
     {
-        auto sg = [this] (int k) { const int m = (int) p (k); return m == 0 ? 0.0f : (m == 1 ? 1.0f : -1.0f); };
+        auto sg = [this] (int k) { const int m = (int) p (k); return m == 0 ? 1.0f : (m == 1 ? 0.0f : -1.0f); };
         const bool extP = isConnected (0);
         for (int i = 0; i < n; ++i)
         {
@@ -362,17 +399,22 @@ public:
         static const char* names[kBands] = { "125", "175", "250", "350", "500", "700", "1000", "1400", "2000", "2800", "4000", "5600" };
         for (int b = 0; b < kBands; ++b)
             addParam (ParamInfo::knob ("b" + juce::String (b + 1), names[b], 0.0f, 1.0f, 0.5f));
-        Pn pn (panel, 28, "914 FIXED FILTER BANK", kAcc, 52, 6);
-        pn.theme (3);
-        pn.sec (30, 322, "FILTER BANK");
-        // Reihen: 125 350 1000 2800 / 175 500 1400 4000 / 250 700 2000 5600 (Index in kBands)
+        Abs a (panel, 28, 3);
+        a.text (420, 48, "FIXED FILTER BANK", 11);
         static const int grid[3][4] = { { 0, 3, 6, 9 }, { 1, 4, 7, 10 }, { 2, 5, 8, 11 } };
+        static const char* fl[3][4] = { { "125", "350", "1000", "2800" }, { "175", "500", "1400", "4000" }, { "250", "700", "2000", "5600" } };
+        const int xs[4] = { 213, 351, 488, 624 }, ys[3] = { 162, 345, 527 };
         for (int r = 0; r < 3; ++r)
             for (int c = 0; c < 4; ++c)
-                pn.knob (("b" + juce::String (grid[r][c] + 1)).toRawUTF8(), (float) (c + 1), 46 + r * 62);
-        pn.knob ("lp", 0, 108); pn.knob ("hp", 5, 108);
-        pn.in ("in1", 0, jy (230, 0)); pn.in ("in2", 1, jy (230, 0));
-        plateRow (pn, 4, 6, jy (230, 0)); pn.out ("out1", 4, jy (230, 0)); pn.out ("out2", 5, jy (230, 0));
+            {
+                a.text (xs[c], ys[r] - 76, fl[r][c], 7);
+                a.knob ("b" + juce::String (grid[r][c] + 1), xs[c], ys[r], 76, kCap);
+            }
+        a.text (74, 178, "LOW PASS", 7); a.knob ("lp", 74, 253, 76, kCap);
+        a.text (762, 178, "HIGH PASS", 7); a.knob ("hp", 762, 253, 76, kCap);
+        a.text (80, 570, "INPUT", 7); a.in ("in1", 80, 607); a.in ("in2", 80, 673);
+        a.text (757, 570, "OUTPUT", 7); a.out ("out1", 757, 607); a.out ("out2", 757, 673);
+        a.text (420, 712, "914", 11);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void reset() override { for (auto& f : band) f.reset(); lpF.reset(); hpF.reset(); }
@@ -411,19 +453,28 @@ public:
         for (int k = 1; k <= 3; ++k) addOutput ("mb" + juce::String (k), "Out");
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("g" + juce::String (k), "Gain " + juce::String (k), 0.0f, 1.5f, k == 1 ? 1.0f : 0.0f));
         addParam (ParamInfo::knob ("master", "Master", 0.0f, 1.5f, 1.0f));
-        Pn pn (panel, 14, "CP3A-M MIXER", kAcc);
-        pn.theme (3);
-        pn.sec (30, 186, "MIXER");
-        for (int k = 1; k <= 4; ++k) pn.knob (("g" + juce::String (k)).toRawUTF8(), (float) (k - 1), 44);
-        pn.knob ("master", 0, 88);
-        for (int k = 1; k <= 4; ++k) pn.in (("in" + juce::String (k)).toRawUTF8(), (float) (k - 1), jy (134, 0));
-        plateRow (pn, 0, 4, jy (134, 1));
-        pn.out ("pos1", 0, jy (134, 1)); pn.out ("pos2", 1, jy (134, 1)); pn.out ("neg1", 2, jy (134, 1)); pn.out ("neg2", 3, jy (134, 1));
-        pn.sec (220, 130, "MULTIPLES");
-        pn.in ("m1", 0, jy (240, 0)); plateRow (pn, 1, 4, jy (240, 0));
-        pn.out ("ma1", 1, jy (240, 0)); pn.out ("ma2", 2, jy (240, 0)); pn.out ("ma3", 3, jy (240, 0));
-        pn.in ("m2", 0, jy (240, 1)); plateRow (pn, 1, 4, jy (240, 1));
-        pn.out ("mb1", 1, jy (240, 1)); pn.out ("mb2", 2, jy (240, 1)); pn.out ("mb3", 3, jy (240, 1));
+        Abs a (panel, 14, 3);
+        a.text (210, 48, "MIXER", 11);
+        const int ky[4] = { 160, 322, 482, 640 };
+        for (int k = 0; k < 4; ++k)
+        {
+            const juce::String n (k + 1);
+            a.knob ("g" + n, 95, ky[k], 74, kCap);
+            a.in ("in" + n, 209, ky[k]);
+            a.hline (148, 184, ky[k]);
+        }
+        a.text (209, 128, "INPUTS", 6);
+        a.text (324, 90, "MASTER GAIN", 6); a.knob ("master", 324, 160, 74, kCap);
+        a.text (322, 254, "MULTIPLE", 6); a.text (322, 412, "MULTIPLE", 6);
+        for (int y : { 290, 357, 447, 515 }) a.hline (308, 337, y);
+        a.vline (285, 312, 335); a.vline (360, 312, 335); a.vline (285, 469, 493); a.vline (360, 469, 493);
+        a.in ("m1", 285, 290); a.out ("ma1", 360, 290); a.out ("ma2", 285, 357); a.out ("ma3", 360, 357);
+        a.in ("m2", 285, 447); a.out ("mb1", 360, 447); a.out ("mb2", 285, 515); a.out ("mb3", 360, 515);
+        a.text (322, 567, "OUTPUTS", 6);
+        a.out ("pos1", 285, 606); a.out ("pos2", 360, 606); a.hline (308, 337, 606);
+        a.out ("neg1", 285, 673); a.out ("neg2", 360, 673); a.hline (308, 337, 673);
+        a.text (322, 628, "+", 9); a.text (322, 650, "-", 9);
+        a.text (210, 712, "CP3A-M", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
     void process (int n) override
