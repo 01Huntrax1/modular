@@ -480,7 +480,7 @@ void ModuleComponent::layoutCustom()
                     c.sw->repaint();
                 }
                 else if (c.combo) { c.combo->setBounds (it.x, it.y, w, 22); c.combo->setVisible (true); }
-                else if (c.toggle) { c.toggle->setColour (ToggleButton::textColourId, cream); c.toggle->setBounds (it.x, it.y, w, 40); c.toggle->setVisible (true); }
+                else if (c.toggle) { c.toggle->setColour (ToggleButton::textColourId, cream); c.toggle->setBounds (it.x, it.h > 0 ? it.y + it.h / 2 - 20 : it.y, w, 40); if (! custom->autoLabels && w < 50) c.toggle->setButtonText ({}); c.toggle->setVisible (true); }
             }
         }
     }

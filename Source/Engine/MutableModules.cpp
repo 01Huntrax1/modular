@@ -12,6 +12,7 @@
 
 #include "ModuleFactory.h"
 #include "Dsp.h"
+#include "PanelHelpers.h"
 #include "RateAdapter.h"
 
 #include "plaits/dsp/voice.h"
@@ -190,23 +191,24 @@ private:
 
     void buildPanel()
     {
-        panel.widthHp = 22;
-        panel.title = "MACRO OSCILLATOR";
-        panel.subtitle = "16 ENGINES";
-        lightTheme (panel, 0xffe0572f);
-        panel.sections.push_back ({ 8, 30, 314, 160, "VOICE" });
-        panel.sections.push_back ({ 8, 194, 314, 98, "INPUTS" });
-        panel.sections.push_back ({ 8, 296, 314, 70, "OUTPUTS" });
-        Grid g { panel, 14, 72 };
-        g.wide ("model", 14, 46, 302);
-        g.knob ("freq", 0, 0); g.knob ("harmonics", 1, 0); g.knob ("timbre", 2, 0); g.knob ("morph", 3, 0); g.knob ("lpgcolour", 4, 0);
-        g.knob ("lpgdecay", 0, 1); g.knob ("timbrecv", 1, 1); g.knob ("freqcv", 2, 1); g.knob ("morphcv", 3, 1);
-        static const char* ins[] = { "pitch", "trig", "level", "model", "harmonics", "timbre", "fm", "morph" };
-        for (int i = 0; i < 8; ++i)
-            g.in (ins[i], i % 5, 236 + (i / 5) * 44);
-        panel.plateX = 14; panel.plateY = 314; panel.plateW = 302; panel.plateH = 44;
-        g.outJack ("out", 14 + 75, 314 + 29);
-        g.outJack ("aux", 14 + 226, 314 + 29);
+        panels::Abs a (panel, 12, 2);
+        a.text (180, 40, "MACRO OSC", 16);
+        a.text (178, 96, "MODEL", 6); a.rotary ("model", 178, 135, 48, 0xff17171b);
+        a.text (178, 190, "LPG COL", 6); a.knob ("lpgcolour", 178, 228, 44, 0xff17171b, 0xfff2f1ec);
+        a.text (178, 290, "LPG DEC", 6); a.knob ("lpgdecay", 178, 328, 44, 0xff17171b, 0xfff2f1ec);
+        a.knob ("freq", 68, 170, 108, 0xfff2f1ec, 0xff17171b); a.text (68, 248, "FREQUENCY", 7);
+        a.knob ("harmonics", 290, 170, 108, 0xfff2f1ec, 0xff17171b); a.text (284, 248, "HARMONICS", 7);
+        a.knob ("timbre", 68, 335, 84, 0xfff2f1ec, 0xff17171b); a.text (73, 398, "TIMBRE", 7);
+        a.knob ("morph", 292, 335, 84, 0xfff2f1ec, 0xff17171b); a.text (287, 398, "MORPH", 7);
+        a.text (178, 432, "FM", 7);
+        a.knob ("timbrecv", 66, 477, 42, 0xff17171b, 0xfff2f1ec); a.knob ("freqcv", 178, 477, 42, 0xff17171b, 0xfff2f1ec); a.knob ("morphcv", 292, 477, 42, 0xff17171b, 0xfff2f1ec);
+        a.text (45, 532, "MODEL", 7); a.text (312, 532, "HARMO", 7);
+        a.in ("model", 42, 573); a.in ("timbre", 110, 573); a.in ("fm", 176, 573); a.in ("morph", 243, 573); a.in ("harmonics", 312, 573);
+        a.text (44, 620, "TRIG", 7); a.text (110, 620, "LEVEL", 7); a.text (178, 620, "V/OCT", 7);
+        panel.plates.push_back ({ 108, 303, 68, 45, "" });
+        a.text (245, 620, "OUT", 7); a.text (312, 620, "AUX", 7);
+        a.in ("trig", 42, 659); a.in ("level", 110, 659); a.in ("pitch", 176, 659);
+        a.out ("out", 245, 661); a.out ("aux", 310, 661);
     }
 
     PanelLayout panel;
@@ -361,22 +363,23 @@ private:
 
     void buildPanel()
     {
-        panel.widthHp = 18;
-        panel.title = "DIGITAL OSCILLATOR";
-        panel.subtitle = "49 MODELS";
-        lightTheme (panel, 0xff2a7fbf);
-        panel.sections.push_back ({ 8, 30, 254, 198, "VOICE" });
-        panel.sections.push_back ({ 8, 232, 254, 66, "INPUTS" });
-        panel.sections.push_back ({ 8, 302, 254, 66, "OUTPUT" });
-        Grid g { panel, 14, 76 };
-        g.wide ("shape", 14, 50, 242);
-        g.knob ("coarse", 0, 0); g.knob ("fine", 1, 0); g.knob ("fm", 2, 0); g.knob ("timbre", 3, 0);
-        g.knob ("timbremod", 0, 1); g.knob ("colour", 1, 1);
-        static const char* ins[] = { "pitch", "trig", "fm", "timbre", "colour" };
-        for (int i = 0; i < 5; ++i)
-            panel.items.push_back ({ PanelLayout::Item::Kind::Input, ins[i], 14 + 25 + i * 50, 278, 0 });
-        panel.plateX = 14; panel.plateY = 322; panel.plateW = 242; panel.plateH = 40;
-        g.outJack ("out", 14 + 121, 322 + 27);
+        panels::Abs a (panel, 16, 2);
+        a.text (170, 30, "DIGITAL OSC", 16); a.text (385, 34, "49 MODELS", 7);
+        panel.items.push_back ({ PanelLayout::Item::Kind::Param, "shape", 16, 68, 144 });
+        a.text (240, 236, "MODEL SELECT", 7);
+        a.knob ("fine", 80, 325, 90, 0xfff2f1ec, 0xff17171b); a.text (80, 390, "FINE", 7);
+        a.knob ("coarse", 237, 325, 90, 0xfff2f1ec, 0xff17171b); a.text (237, 390, "COARSE", 7);
+        a.knob ("fm", 394, 325, 90, 0xfff2f1ec, 0xff17171b); a.text (394, 390, "FM", 7); a.text (394, 268, "-  +", 7);
+        a.knob ("timbre", 81, 482, 90, 0xff1596a0, 0xfff2f1ec); a.pill (81, 549, "TIMBRE");
+        a.knob ("timbremod", 237, 482, 90, 0xff1596a0, 0xfff2f1ec); a.pill (237, 549, "MODULATION"); a.text (237, 426, "-  +", 7);
+        a.knob ("colour", 394, 482, 90, 0xffb52250, 0xfff2f1ec); a.pill (394, 549, "COLOR");
+        a.hline (14, 466, 582);
+        const int x[5] = { 42, 116, 190, 264, 338 };
+        const char* id[5] = { "trig", "pitch", "fm", "timbre", "colour" };
+        const char* n[5] = { "TRIG", "V/OCT", "FM", "TIMBRE", "COLOR" };
+        for (int k = 0; k < 5; ++k) { a.text (x[k], 614, n[k], 7); a.in (id[k], x[k], 658); }
+        panel.plates.push_back ({ 200, 298, 34, 48, "" });
+        a.text (432, 614, "OUT", 7); a.out ("out", 432, 658);
     }
 
     PanelLayout panel;
@@ -508,25 +511,24 @@ private:
 
     void buildPanel()
     {
-        panel.widthHp = 22;
-        panel.title = "RESONATOR";
-        panel.subtitle = "MODAL / STRING";
-        lightTheme (panel, 0xff1f9d6b);
-        panel.sections.push_back ({ 8, 30, 314, 188, "VOICE" });
-        panel.sections.push_back ({ 8, 222, 314, 96, "INPUTS" });
-        panel.sections.push_back ({ 8, 322, 314, 54, "OUTPUTS" });
-        Grid g { panel, 14, 0 };
-        g.wide ("poly", 14, 46, 148);
-        g.wide ("model", 168, 46, 148);
-        g.y0 = 74;
-        g.knob ("freq", 0, 0); g.knob ("structure", 1, 0); g.knob ("brightness", 2, 0); g.knob ("damping", 3, 0); g.knob ("position", 4, 0);
-        g.knob ("freqmod", 0, 1); g.knob ("structmod", 1, 1); g.knob ("brightmod", 2, 1); g.knob ("dampmod", 3, 1); g.knob ("posmod", 4, 1);
-        static const char* ins[] = { "pitch", "strum", "audio", "freq", "struct", "bright", "damp", "pos" };
-        for (int i = 0; i < 8; ++i)
-            g.in (ins[i], i % 5, 264 + (i / 5) * 40);
-        panel.plateX = 14; panel.plateY = 334; panel.plateW = 302; panel.plateH = 40;
-        g.outJack ("odd", 14 + 75, 334 + 27);
-        g.outJack ("even", 14 + 226, 334 + 27);
+        panels::Abs a (panel, 14, 2);
+        a.text (208, 30, "RESONATOR", 16);
+        a.rotary ("poly", 40, 96, 44, 0xff17171b); a.text (108, 96, "POLY", 7);
+        a.rotary ("model", 374, 96, 44, 0xff17171b); a.text (298, 96, "MODE", 7);
+        a.knob ("freq", 112, 197, 108, 0xfff2f1ec, 0xff17171b); a.text (110, 273, "FREQUENCY", 7);
+        a.knob ("structure", 305, 197, 108, 0xfff2f1ec, 0xff17171b); a.text (305, 273, "STRUCTURE", 7);
+        a.knob ("brightness", 68, 358, 82, 0xfff2f1ec, 0xff17171b); a.text (68, 422, "BRIGHTNESS", 6);
+        a.knob ("damping", 208, 358, 82, 0xfff2f1ec, 0xff17171b); a.text (208, 422, "DAMPING", 6);
+        a.knob ("position", 347, 358, 82, 0xfff2f1ec, 0xff17171b); a.text (347, 422, "POSITION", 6);
+        const int x[5] = { 54, 130, 207, 283, 359 };
+        const char* cv[5] = { "brightmod", "freqmod", "dampmod", "structmod", "posmod" };
+        const char* j[5] = { "bright", "freq", "damp", "struct", "pos" };
+        for (int k = 0; k < 5; ++k) { a.text (x[k], 450, "-  +", 6); a.knob (cv[k], x[k], 480, 42, 0xff17171b, 0xfff2f1ec); a.in (j[k], x[k], 572); }
+        a.text (54, 620, "STRUM", 7); a.text (130, 620, "V/OCT", 7); a.text (207, 620, "IN", 7);
+        panel.plates.push_back ({ 126, 303, 72, 45, "" });
+        a.text (283, 620, "ODD", 7); a.text (359, 620, "EVEN", 7);
+        a.in ("strum", 54, 660); a.in ("pitch", 130, 660); a.in ("audio", 207, 660);
+        a.out ("odd", 283, 660); a.out ("even", 359, 660);
     }
 
     PanelLayout panel;
@@ -672,26 +674,32 @@ private:
 
     void buildPanel()
     {
-        panel.widthHp = 26;
-        panel.title = "TEXTURE SYNTH";
-        panel.subtitle = "GRANULAR / STRETCH / DELAY / SPECTRAL";
-        lightTheme (panel, 0xff8e5fc7);
-        panel.sections.push_back ({ 8, 30, 374, 232, "GRAINS" });
-        panel.sections.push_back ({ 8, 266, 374, 100, "INPUTS / OUTPUTS" });
-        Grid g { panel, 14, 0 };
-        g.wide ("playback", 14, 46, 178);
-        g.wide ("quality", 198, 46, 178);
-        g.wide ("blendtarget", 14, 72, 178);
-        g.wide ("freeze", 198, 72, 178);
-        g.y0 = 100;
-        g.knob ("position", 0, 0); g.knob ("size", 1, 0); g.knob ("pitch", 2, 0); g.knob ("density", 3, 0); g.knob ("texture", 4, 0); g.knob ("ingain", 5, 0);
-        g.knob ("blend", 0, 1); g.knob ("spread", 1, 1); g.knob ("feedback", 2, 1); g.knob ("reverb", 3, 1);
-        static const char* ins[] = { "freeze", "trig", "pos", "size", "pitch", "blend", "l", "r", "density", "texture" };
-        for (int i = 0; i < 10; ++i)
-            g.in (ins[i], i % 6, i < 6 ? 304 : 354);
-        panel.plateX = 14 + 4 * 58; panel.plateY = 322; panel.plateW = 116; panel.plateH = 46;
-        g.outJack ("l", 14 + 4 * 58 + 29, 354);
-        g.outJack ("r", 14 + 5 * 58 + 29, 354);
+        panels::Abs a (panel, 18, 2);
+        a.text (270, 30, "TEXTURE SYNTH", 16);
+        a.button ("freeze", 50, 116, 50, false, 0xffb52250); a.text (50, 156, "FREEZE", 7);
+        a.text (138, 78, "MODE", 6); a.rotary ("playback", 138, 116, 44, 0xff17171b);
+        a.text (212, 78, "SPREAD", 6); a.knob ("spread", 212, 116, 40, 0xff17171b, 0xfff2f1ec);
+        a.text (284, 78, "FEEDB", 6); a.knob ("feedback", 284, 116, 40, 0xff17171b, 0xfff2f1ec);
+        a.text (356, 78, "REVERB", 6); a.knob ("reverb", 356, 116, 40, 0xff17171b, 0xfff2f1ec);
+        a.text (428, 78, "QUALITY", 6); a.rotary ("quality", 428, 116, 40, 0xff17171b);
+        a.text (498, 78, "CV DEST", 6); a.rotary ("blendtarget", 498, 116, 40, 0xff17171b);
+        a.knob ("position", 102, 240, 108, 0xffb52250, 0xfff2f1ec); a.pill (102, 318, "POSITION");
+        a.knob ("size", 266, 240, 108, 0xff1596a0, 0xfff2f1ec); a.pill (266, 318, "SIZE");
+        a.knob ("pitch", 432, 240, 108, 0xfff2f1ec, 0xff17171b); a.text (432, 318, "PITCH", 7);
+        a.knob ("ingain", 78, 408, 82, 0xffb52250, 0xfff2f1ec); a.pill (72, 468, "IN GAIN");
+        a.knob ("density", 201, 408, 82, 0xffb52250, 0xfff2f1ec); a.pill (201, 468, "DENSITY");
+        a.knob ("texture", 335, 408, 82, 0xff1596a0, 0xfff2f1ec); a.pill (335, 468, "TEXTURE");
+        a.knob ("blend", 465, 408, 82, 0xfff2f1ec, 0xff17171b); a.text (465, 468, "BLEND", 7);
+        a.hline (20, 520, 505);
+        const int x[6] = { 50, 136, 222, 308, 398, 482 };
+        const char* i1[6] = { "freeze", "trig", "pos", "size", "pitch", "blend" };
+        const char* n1[6] = { "FREEZE", "TRIG", "POS", "SIZE", "V/OCT", "BLEND" };
+        for (int k = 0; k < 6; ++k) { a.text (x[k], 531, n1[k], 7); a.in (i1[k], x[k], 571); }
+        a.text (50, 618, "IN L", 7); a.text (136, 618, "IN R", 7); a.text (222, 618, "DENS", 7); a.text (308, 618, "TEXT", 7);
+        a.in ("l", 50, 657); a.in ("r", 136, 657); a.in ("density", 222, 657); a.in ("texture", 308, 657);
+        panel.plates.push_back ({ 182, 303, 80, 45, "" });
+        a.text (396, 618, "OUT L", 7); a.text (482, 618, "OUT R", 7);
+        a.out ("l", 396, 657); a.out ("r", 482, 657);
     }
 
     PanelLayout panel;
@@ -949,22 +957,20 @@ private:
 
     void buildPanel()
     {
-        panel.widthHp = 18;
-        panel.title = "META MODULATOR";
-        panel.subtitle = "CROSS MODULATION";
-        lightTheme (panel, 0xffd24a6b);
-        panel.sections.push_back ({ 8, 30, 254, 138, "CONTROLS" });
-        panel.sections.push_back ({ 8, 172, 254, 106, "INPUTS" });
-        panel.sections.push_back ({ 8, 282, 254, 90, "OUTPUTS" });
-        Grid g { panel, 14, 76 };
-        g.wide ("carrier", 14, 50, 242);
-        g.knob ("algorithm", 0, 0); g.knob ("timbre", 1, 0); g.knob ("level1", 2, 0); g.knob ("level2", 3, 0);
-        static const char* ins[] = { "carrier", "modulator", "algorithm", "timbre", "level1", "level2" };
-        for (int i = 0; i < 6; ++i)
-            g.in (ins[i], i % 4, i < 4 ? 214 : 258);
-        panel.plateX = 14; panel.plateY = 312; panel.plateW = 242; panel.plateH = 48;
-        g.outJack ("out", 14 + 60, 312 + 30);
-        g.outJack ("aux", 14 + 182, 312 + 30);
+        panels::Abs a (panel, 10, 2);
+        a.text (150, 30, "META MOD", 16);
+        a.knob ("algorithm", 149, 192, 160, 0xfff2f1ec, 0xff17171b); a.text (149, 323, "ALGORITHM", 7);
+        a.rotary ("carrier", 46, 379, 40, 0xff17171b); a.pill (112, 380, "INT. OSC");
+        a.knob ("timbre", 233, 384, 82, 0xfff2f1ec, 0xff17171b); a.text (228, 449, "TIMBRE", 7);
+        a.knob ("level1", 49, 447, 48, 0xff17171b, 0xffb52250); a.knob ("level2", 124, 447, 48, 0xff17171b, 0xff1596a0);
+        a.hline (14, 286, 492);
+        a.text (43, 529, "LVL 1", 7); a.text (112, 529, "LVL 2", 7); a.text (184, 529, "ALGO", 7); a.text (254, 529, "TIMBRE", 6);
+        a.in ("level1", 43, 571); a.in ("level2", 112, 571); a.in ("algorithm", 184, 571); a.in ("timbre", 256, 571);
+        a.text (43, 620, "CAR 1", 7); a.text (112, 620, "MOD 2", 7);
+        a.in ("carrier", 43, 657); a.in ("modulator", 112, 657);
+        panel.plates.push_back ({ 77, 303, 68, 45, "" });
+        a.text (187, 620, "OUT", 7); a.text (256, 620, "AUX", 7);
+        a.out ("out", 187, 659); a.out ("aux", 256, 659);
     }
 
     PanelLayout panel;

@@ -1146,7 +1146,8 @@ void testSystemModules()
     {   // Jeder Panel-Eintrag verweist auf Param/Port; jeder Param/Port ist platziert
         for (const auto& t : moduleTypes())
         {
-            if (! t.id.startsWith ("s100_") && ! t.id.startsWith ("s55_") && ! t.id.startsWith ("s2500_") && ! t.id.startsWith ("x_")) continue;
+            if (! t.id.startsWith ("s100_") && ! t.id.startsWith ("s55_") && ! t.id.startsWith ("s2500_") && ! t.id.startsWith ("x_")
+                && ! juce::StringArray { "macroosc", "digiosc", "resonator", "texture", "metamod", "mama32", "dfmdrum", "subharmonix", "spectravoice", "labyrinx" }.contains (t.id)) continue;
             auto m = t.create();
             const auto* pl = m->customPanel();
             CHECK (pl != nullptr);

@@ -350,69 +350,67 @@ private:
 
 void Mama32::buildPanel()
 {
-    PanelBuilder b { panel };
-    panel.widthHp = 60;
-    panel.title = "MAMA-32";
-    panel.subtitle = "SEMI-MODULAR MONO SYNTH / 16-STEP SEQUENCER";
-    darkTheme (panel, 0xff4fa3d9, 0xff34373c, 0xff1b1d21);
-
-    const int rowA = 30, rowH = 132, rowB = rowA + rowH + 6, rowC = rowB + rowH + 6;
-    int x = 8;
-    b.sec (x, rowA, PanelBuilder::secW (2), rowH, "LFO / GLIDE");
-    b.knob ("lforate", x, rowA, 0, 0); b.knob ("glide", x, rowA, 1, 0);
-    b.wide ("lfowave", x + 6, rowA + 16 + 64, 2 * kCell);
-    x += PanelBuilder::secW (2) + 6;
-
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "VCO");
-    b.knob ("freq", x, rowA, 0, 0); b.knob ("pw", x, rowA, 1, 0); b.knob ("modamt", x, rowA, 2, 0);
-    b.wide ("wave", x + 6, rowA + 16 + 62, 84);
-    b.wide ("moddest", x + 6 + 88, rowA + 16 + 62, 86);
-    b.wide ("modsrc", x + 6, rowA + 16 + 88, 3 * kCell);
-    x += PanelBuilder::secW (3) + 6;
-
-    b.sec (x, rowA, PanelBuilder::secW (2), rowH, "MIXER");
-    b.knob ("mixvco", x, rowA, 0, 0); b.knob ("mixnoise", x, rowA, 1, 0);
-    x += PanelBuilder::secW (2) + 6;
-
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "VCF");
-    b.knob ("cutoff", x, rowA, 0, 0); b.knob ("res", x, rowA, 1, 0); b.knob ("vcfamt", x, rowA, 2, 0);
-    b.wide ("vcfsrc", x + 6, rowA + 16 + 62, 84);
-    b.wide ("vcfpol", x + 6 + 88, rowA + 16 + 62, 86);
-    b.wide ("vcfmode", x + 6, rowA + 16 + 88, 3 * kCell);
-    x += PanelBuilder::secW (3) + 6;
-
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "EG / VCA");
-    b.knob ("attack", x, rowA, 0, 0); b.knob ("decay", x, rowA, 1, 0); b.knob ("volume", x, rowA, 2, 0);
-    b.wide ("sustain", x + 6, rowA + 16 + 62, kCell - 4);
-    b.wide ("vcamode", x + 6 + kCell, rowA + 16 + 62, 2 * kCell - 4);
-
-    // Reihe B: Sequencer, Transport, Patchfeld (Eingaenge)
-    x = 8;
-    b.sec (x, rowB, PanelBuilder::secW (8), rowH, "SEQUENCER");
+    panels::Abs a (panel, 60, 3);
+    a.text (260, 722, "MAMA-32", 18); a.text (560, 722, "SEMI-MODULAR MONO SYNTH", 8);
+    a.text (125, 33, "FREQUENCY", 7); a.knob ("freq", 125, 105, 104, 0xffd9d9de, 0xff17171b);
+    a.text (465, 33, "PULSE WIDTH", 7); a.knob ("pw", 465, 105, 104, 0xffd9d9de, 0xff17171b);
+    a.text (642, 38, "MIX", 7); a.knob ("mixvco", 642, 108, 100, 0xffd9d9de, 0xff17171b);
+    a.text (850, 38, "CUTOFF", 7); a.knob ("cutoff", 850, 108, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1062, 38, "RESONANCE", 7); a.knob ("res", 1062, 108, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1342, 38, "VOLUME", 7); a.knob ("volume", 1342, 108, 100, 0xffd9d9de, 0xff17171b);
+    a.text (125, 210, "GLIDE", 7); a.knob ("glide", 125, 280, 100, 0xffd9d9de, 0xff17171b);
+    a.text (470, 213, "VCO MOD AMOUNT", 7); a.knob ("modamt", 470, 283, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1163, 213, "VCF MOD AMOUNT", 7); a.knob ("vcfamt", 1163, 283, 100, 0xffd9d9de, 0xff17171b);
+    a.text (238, 385, "TEMPO", 7); a.knob ("tempo", 238, 455, 100, 0xffd9d9de, 0xff17171b);
+    a.text (470, 385, "LFO RATE", 7); a.knob ("lforate", 470, 455, 100, 0xffd9d9de, 0xff17171b);
+    a.text (818, 388, "ATTACK", 7); a.knob ("attack", 818, 458, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1165, 388, "DECAY", 7); a.knob ("decay", 1165, 458, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1340, 388, "NOISE LEVEL", 7); a.knob ("mixnoise", 1340, 458, 100, 0xffd9d9de, 0xff17171b);
+    a.text (300, 66, "PULSE", 6); a.lever ("wave", 300, 80, 128, true); a.text (300, 142, "SAW", 6);
+    a.text (298, 240, "EG", 6); a.lever ("modsrc", 298, 254, 302, true); a.text (298, 316, "LFO", 6);
+    a.text (645, 242, "PWM", 6); a.lever ("moddest", 645, 256, 304, true); a.text (645, 318, "PITCH", 6);
+    a.text (817, 242, "HIGH PASS", 6); a.lever ("vcfmode", 817, 256, 304, true); a.text (817, 318, "LOW PASS", 6);
+    a.text (990, 242, "EG", 6); a.lever ("vcfsrc", 990, 256, 304, false); a.text (990, 318, "LFO", 6);
+    a.text (1335, 242, "+", 6); a.lever ("vcfpol", 1335, 256, 304, false); a.text (1335, 318, "-", 6);
+    a.text (645, 412, "SQUARE", 6); a.lever ("lfowave", 645, 426, 474, true); a.text (645, 488, "TRI", 6);
+    a.text (1198, 68, "DRONE", 6); a.lever ("vcamode", 1198, 82, 130, true); a.text (1198, 144, "EG", 6);
+    a.text (990, 414, "SUSTAIN", 6); a.button ("sustain", 990, 450, 44, false, 0xffb8b8bc);
+    a.text (411, 606, "RUN / STOP", 6); a.button ("run", 411, 640, 40, false, 0xffb8b8bc);
+    a.text (233, 538, "LENGTH", 6); a.knob ("length", 233, 572, 40, 0xff17171b, 0xffd9d9de);
+    a.text (411, 538, "GATE LEN", 6); a.knob ("gatelen", 411, 572, 40, 0xff17171b, 0xffd9d9de);
+    a.text (233, 611, "SWING", 6); a.knob ("swing", 233, 645, 40, 0xff17171b, 0xffd9d9de);
     for (int i = 0; i < kSteps; ++i)
-        b.knob (("s" + juce::String (i + 1)).toRawUTF8 (), x, rowB, i % 8, i / 8);
-    x += PanelBuilder::secW (8) + 6;
-
-    b.sec (x, rowB, PanelBuilder::secW (3), rowH, "TRANSPORT");
-    b.knob ("tempo", x, rowB, 0, 0); b.knob ("swing", x, rowB, 1, 0); b.knob ("length", x, rowB, 2, 0);
-    b.knob ("gatelen", x, rowB, 0, 1);
-    b.wide ("run", x + 6 + kCell, rowB + 16 + kCell + 8, kCell - 4);
-    x += PanelBuilder::secW (3) + 6;
-
-    const int bayW = 900 - 8 - x;
-    b.sec (x, rowB, bayW, rowH, "PATCH IN");
-    static const char* ins[] = { "pitch", "gate", "linfm", "expfm", "pwm", "mixvco", "mixext", "cutoff", "res", "vca", "lforate", "clock", "run", "reset" };
-    const int cols = 5, jx = (bayW - 12) / cols;
-    for (int i = 0; i < 14; ++i)
-        b.jackIn (ins[i], x + 6 + jx / 2 + (i % cols) * jx, rowB + 16 + 24 + (i / cols) * 36);
-
-    // Reihe C: Ausgaenge
-    b.sec (8, rowC, 900 - 16, 62, "PATCH OUT");
-    panel.plateX = 14; panel.plateY = rowC + 18; panel.plateW = 900 - 28; panel.plateH = 40;
-    static const char* outs[] = { "vco", "pulse", "noise", "lfotri", "lfosq", "eg", "mix", "vcf", "pitch", "gate", "out" };
-    const int span = (900 - 28) / 11;
-    for (int i = 0; i < 11; ++i)
-        b.jackOut (outs[i], 14 + span / 2 + i * span, rowC + 18 + 27);
+    {
+        const int x = 737 + (i % 8) * 89, y = i < 8 ? 570 : 650;
+        a.text (x, y - 34, juce::String (i + 1), 6);
+        a.knob ("s" + juce::String (i + 1), x, y, 40, 0xff17171b, 0xffd9d9de);
+    }
+    a.vline (1442, 20, 740); a.text (1618, 22, "IN / OUT", 8);
+    a.text (1497, 58, "EXT AUDIO", 6); a.in ("mixext", 1497, 98);
+    a.text (1578, 58, "MIX VCO", 6); a.in ("mixvco", 1578, 98);
+    a.text (1659, 58, "VCA CV", 6); a.in ("vca", 1659, 98);
+    a.text (1737, 58, "VCA", 6); a.out ("out", 1737, 98);
+    a.text (1497, 138, "NOISE", 6); a.out ("noise", 1497, 178);
+    a.text (1578, 138, "VCF CUTOFF", 6); a.in ("cutoff", 1578, 178);
+    a.text (1659, 138, "VCF RES", 6); a.in ("res", 1659, 178);
+    a.text (1737, 138, "VCF", 6); a.out ("vcf", 1737, 178);
+    a.text (1497, 220, "1V/OCT", 6); a.in ("pitch", 1497, 260);
+    a.text (1578, 220, "LIN FM", 6); a.in ("linfm", 1578, 260);
+    a.text (1659, 220, "SAW", 6); a.out ("vco", 1659, 260);
+    a.text (1737, 220, "PULSE", 6); a.out ("pulse", 1737, 260);
+    a.text (1497, 299, "VCO MOD", 6); a.in ("expfm", 1497, 339);
+    a.text (1578, 299, "LFO RATE", 6); a.in ("lforate", 1578, 339);
+    a.text (1659, 299, "LFO TRI", 6); a.out ("lfotri", 1659, 339);
+    a.text (1737, 299, "LFO SQ", 6); a.out ("lfosq", 1737, 339);
+    a.text (1497, 378, "PWM", 6); a.in ("pwm", 1497, 418);
+    a.text (1737, 378, "VC MIX", 6); a.out ("mix", 1737, 418);
+    a.text (1497, 458, "GATE", 6); a.in ("gate", 1497, 498);
+    a.text (1578, 458, "EG", 6); a.out ("eg", 1578, 498);
+    a.text (1497, 540, "TEMPO", 6); a.in ("clock", 1497, 580);
+    a.text (1578, 540, "RUN/STOP", 6); a.in ("run", 1578, 580);
+    a.text (1659, 540, "RESET", 6); a.in ("reset", 1659, 580);
+    a.text (1737, 540, "KB", 6); a.out ("pitch", 1737, 580);
+    a.text (1737, 620, "GATE", 6); a.out ("gate", 1737, 660);
 }
 
 // ===========================================================================
@@ -568,63 +566,57 @@ private:
 
 void DrummerSynth::buildPanel()
 {
-    PanelBuilder b { panel };
-    panel.widthHp = 60;
-    panel.title = "DFM DRUMMER";
-    panel.subtitle = "SEMI-MODULAR PERCUSSION SYNTH / 8-STEP SEQUENCER";
-    darkTheme (panel, 0xffe8963c, 0xff3a3532, 0xff1d1a18);
-
-    const int rowA = 30, rowH = 132, rowB = rowA + rowH + 6, rowC = rowB + rowH + 6;
-    int x = 8;
-    b.sec (x, rowA, PanelBuilder::secW (8), rowH, "SEQUENCER  PITCH / VELOCITY");
+    panels::Abs a (panel, 60, 3);
+    a.text (260, 722, "DFM DRUMMER", 18); a.text (560, 722, "SEMI-MODULAR PERCUSSION SYNTH", 8);
+    a.text (90, 70, "VCO DECAY", 7); a.knob ("vcodecay", 90, 138, 96, 0xffd9d9de, 0xff17171b);
+    a.text (348, 70, "VCO 1 EG AMOUNT", 7); a.knob ("v1eg", 348, 138, 96, 0xffd9d9de, 0xff17171b);
+    a.text (520, 58, "VCO 1 FREQUENCY", 7); a.knob ("v1freq", 520, 138, 120, 0xffd9d9de, 0xff17171b);
+    a.text (90, 262, "1>2 FM AMOUNT", 7); a.knob ("fm12", 90, 330, 96, 0xffd9d9de, 0xff17171b);
+    a.text (348, 262, "VCO 2 EG AMOUNT", 7); a.knob ("v2eg", 348, 330, 96, 0xffd9d9de, 0xff17171b);
+    a.text (520, 250, "VCO 2 FREQUENCY", 7); a.knob ("v2freq", 520, 330, 120, 0xffd9d9de, 0xff17171b);
+    a.text (1017, 66, "CUTOFF", 7); a.knob ("cutoff", 1017, 136, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1190, 66, "RESONANCE", 7); a.knob ("res", 1190, 136, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1455, 66, "VOLUME", 7); a.knob ("volume", 1455, 136, 100, 0xffd9d9de, 0xff17171b);
+    a.text (925, 261, "VCF DECAY", 7); a.knob ("vcfdecay", 925, 331, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1096, 261, "VCF EG AMOUNT", 7); a.knob ("vcfamt", 1096, 331, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1455, 261, "VCA DECAY", 7); a.knob ("vcadecay", 1455, 331, 100, 0xffd9d9de, 0xff17171b);
+    a.text (252, 445, "TEMPO", 7); a.knob ("tempo", 252, 515, 100, 0xffd9d9de, 0xff17171b);
+    a.text (228, 104, "SEQ PITCH", 6); a.knob ("seqpitch", 228, 140, 44, 0xff17171b, 0xffd9d9de);
+    a.text (766, 71, "VCO 1 LEVEL", 6); a.knob ("mixv1", 766, 108, 46, 0xff17171b, 0xffd9d9de);
+    a.text (766, 199, "NOISE LEVEL", 6); a.knob ("mixnoise", 766, 236, 46, 0xff17171b, 0xffd9d9de);
+    a.text (766, 328, "VCO 2 LEVEL", 6); a.knob ("mixv2", 766, 365, 46, 0xff17171b, 0xffd9d9de);
+    a.text (1322, 99, "VCA ATTACK", 6); a.knob ("vcaattack", 1322, 138, 50, 0xff17171b, 0xffd9d9de);
+    a.text (654, 102, "VCO 1 WAVE", 6); a.rotary ("v1wave", 654, 140, 48, 0xff17171b);
+    a.text (654, 292, "VCO 2 WAVE", 6); a.rotary ("v2wave", 654, 330, 48, 0xff17171b);
+    a.text (884, 100, "HP", 6); a.lever ("vcfmode", 884, 114, 162, true); a.text (884, 176, "LP", 6);
+    a.text (230, 296, "HARD SYNC", 6); a.button ("sync", 230, 330, 40, false, 0xffb8b8bc);
+    a.text (103, 475, "TRIGGER", 6); a.button ("trigger", 103, 515, 52, false, 0xffb8b8bc);
+    a.text (210, 596, "RUN / STOP", 6); a.button ("run", 210, 636, 52, false, 0xffd9473a);
+    a.text (412, 498, "PITCH", 6); a.text (405, 640, "VELOCITY", 6);
     for (int i = 0; i < kSteps; ++i)
     {
-        b.knob (("p" + juce::String (i + 1)).toRawUTF8 (), x, rowA, i, 0);
-        b.knob (("v" + juce::String (i + 1)).toRawUTF8 (), x, rowA, i, 1);
+        const int x = 465 + i * 141 + (i > 0 ? 1 : 0);
+        a.text (x, 442, juce::String (i + 1), 9);
+        a.knob ("p" + juce::String (i + 1), x, 498, 48, 0xff17171b, 0xffd9d9de);
+        a.knob ("v" + juce::String (i + 1), x, 640, 48, 0xff17171b, 0xffd9d9de);
     }
-    x += PanelBuilder::secW (8) + 6;
-
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "TRANSPORT");
-    b.knob ("tempo", x, rowA, 0, 0); b.knob ("seqpitch", x, rowA, 1, 0);
-    b.wide ("run", x + 6, rowA + 16 + kCell + 8, kCell - 4);
-    b.wide ("trigger", x + 6 + kCell, rowA + 16 + kCell + 8, kCell - 4);
-    x += PanelBuilder::secW (3) + 6;
-
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "MIXER");
-    b.knob ("mixv1", x, rowA, 0, 0); b.knob ("mixv2", x, rowA, 1, 0); b.knob ("mixnoise", x, rowA, 2, 0);
-    b.knob ("volume", x, rowA, 0, 1);
-
-    x = 8;
-    b.sec (x, rowB, PanelBuilder::secW (3), rowH, "VCO 1");
-    b.knob ("v1freq", x, rowB, 0, 0); b.knob ("v1eg", x, rowB, 1, 0);
-    b.wide ("v1wave", x + 6, rowB + 16 + 64, 2 * kCell);
-    x += PanelBuilder::secW (3) + 6;
-    b.sec (x, rowB, PanelBuilder::secW (3), rowH, "VCO 2");
-    b.knob ("v2freq", x, rowB, 0, 0); b.knob ("v2eg", x, rowB, 1, 0);
-    b.wide ("v2wave", x + 6, rowB + 16 + 64, 2 * kCell);
-    x += PanelBuilder::secW (3) + 6;
-    b.sec (x, rowB, PanelBuilder::secW (2), rowH, "VCO MOD");
-    b.knob ("vcodecay", x, rowB, 0, 0); b.knob ("fm12", x, rowB, 1, 0);
-    b.wide ("sync", x + 6, rowB + 16 + kCell + 8, kCell - 4);
-    x += PanelBuilder::secW (2) + 6;
-    b.sec (x, rowB, PanelBuilder::secW (3), rowH, "VCF");
-    b.knob ("cutoff", x, rowB, 0, 0); b.knob ("res", x, rowB, 1, 0); b.knob ("vcfamt", x, rowB, 2, 0);
-    b.knob ("vcfdecay", x, rowB, 0, 1);
-    b.wide ("vcfmode", x + 6 + kCell + 4, rowB + 16 + kCell + 20, 2 * kCell - 8);
-    x += PanelBuilder::secW (3) + 6;
-    b.sec (x, rowB, PanelBuilder::secW (2), rowH, "VCA");
-    b.knob ("vcaattack", x, rowB, 0, 0); b.knob ("vcadecay", x, rowB, 1, 0);
-
-    // Patchfeld
-    const int inW = 8 * 48 + 12, outW = 8 * 48 + 12;
-    b.sec (8, rowC, inW, 62, "PATCH IN");
-    static const char* ins[] = { "trig", "reset", "v1", "v2", "cutoff", "vca", "decay", "ext" };
-    for (int i = 0; i < 8; ++i) b.jackIn (ins[i], 8 + 6 + 24 + i * 48, rowC + 45);
-    const int ox = 8 + inW + 6;
-    b.sec (ox, rowC, outW, 62, "PATCH OUT");
-    panel.plateX = ox + 6; panel.plateY = rowC + 18; panel.plateW = outW - 12; panel.plateH = 40;
-    static const char* outs[] = { "seqpitch", "vel", "trigout", "v1", "v2", "noise", "vcf", "out" };
-    for (int i = 0; i < 8; ++i) b.jackOut (outs[i], ox + 6 + 24 + i * 48, rowC + 45);
+    a.vline (1535, 20, 740); a.text (1650, 30, "IN / OUT", 8);
+    a.text (1575, 58, "TRIGGER", 6); a.in ("trig", 1575, 98);
+    a.text (1653, 58, "VCA CV", 6); a.in ("vca", 1653, 98);
+    a.text (1733, 58, "VCA", 6); a.out ("out", 1733, 98);
+    a.text (1575, 138, "RESET", 6); a.in ("reset", 1575, 178);
+    a.text (1653, 138, "VCA DECAY", 6); a.in ("decay", 1653, 178);
+    a.text (1733, 138, "NOISE", 6); a.out ("noise", 1733, 178);
+    a.text (1575, 218, "EXT AUDIO", 6); a.in ("ext", 1575, 258);
+    a.text (1653, 218, "CUTOFF", 6); a.in ("cutoff", 1653, 258);
+    a.text (1733, 218, "VCF", 6); a.out ("vcf", 1733, 258);
+    a.text (1575, 298, "VCO 1 CV", 6); a.in ("v1", 1575, 338);
+    a.text (1653, 298, "VCO 2 CV", 6); a.in ("v2", 1653, 338);
+    a.text (1733, 298, "VCO 1", 6); a.out ("v1", 1733, 338);
+    a.text (1733, 378, "VCO 2", 6); a.out ("v2", 1733, 418);
+    a.text (1733, 458, "VELOCITY", 6); a.out ("vel", 1733, 498);
+    a.text (1733, 538, "TRIGGER", 6); a.out ("trigout", 1733, 578);
+    a.text (1733, 620, "PITCH", 6); a.out ("seqpitch", 1733, 660);
 }
 
 // ===========================================================================
@@ -782,59 +774,58 @@ private:
 
 void Subharmonix::buildPanel()
 {
-    PanelBuilder b { panel };
-    panel.widthHp = 60;
-    panel.title = "SUBHARMONIX";
-    panel.subtitle = "POLYRHYTHMIC SUBHARMONIC SYNTH";
-    darkTheme (panel, 0xffd9473a, 0xff2f2d2f, 0xff171618);
-
-    const int rowA = 30, rowH = 132, rowB = rowA + rowH + 6, rowC = rowB + rowH + 6;
-    int x = 8;
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "VCO 1");
-    b.knob ("v1freq", x, rowA, 0, 0); b.knob ("sub1", x, rowA, 1, 0); b.knob ("sub2", x, rowA, 2, 0);
-    x += PanelBuilder::secW (3) + 6;
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "VCO 2");
-    b.knob ("v2freq", x, rowA, 0, 0); b.knob ("sub3", x, rowA, 1, 0); b.knob ("sub4", x, rowA, 2, 0);
-    x += PanelBuilder::secW (3) + 6;
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "MIXER");
-    b.knob ("mixv1", x, rowA, 0, 0); b.knob ("mixs1", x, rowA, 1, 0); b.knob ("mixs2", x, rowA, 2, 0);
-    b.knob ("mixv2", x, rowA, 0, 1); b.knob ("mixs3", x, rowA, 1, 1); b.knob ("mixs4", x, rowA, 2, 1);
-    x += PanelBuilder::secW (3) + 6;
-    b.sec (x, rowA, PanelBuilder::secW (2), rowH, "VCF");
-    b.knob ("cutoff", x, rowA, 0, 0); b.knob ("res", x, rowA, 1, 0); b.knob ("vcfamt", x, rowA, 0, 1);
-    x += PanelBuilder::secW (2) + 6;
-    b.sec (x, rowA, PanelBuilder::secW (2), rowH, "TEMPO");
-    b.knob ("tempo", x, rowA, 0, 0); b.knob ("level", x, rowA, 1, 0);
-
-    x = 8;
-    b.sec (x, rowB, PanelBuilder::secW (4), rowH, "SEQUENCER 1");
-    for (int i = 0; i < 4; ++i) b.knob (("a" + juce::String (i + 1)).toRawUTF8 (), x, rowB, i, 0);
-    b.wide ("quant", x + 6, rowB + 16 + 70, 4 * kCell - 4);
-    x += PanelBuilder::secW (4) + 6;
-    b.sec (x, rowB, PanelBuilder::secW (4), rowH, "SEQUENCER 2");
-    for (int i = 0; i < 4; ++i) b.knob (("b" + juce::String (i + 1)).toRawUTF8 (), x, rowB, i, 0);
-    x += PanelBuilder::secW (4) + 6;
-    b.sec (x, rowB, PanelBuilder::secW (4), rowH, "RHYTHM  DIVIDE / ASSIGN");
+    panels::Abs a (panel, 60, 3);
+    a.text (330, 722, "SUBHARMONIX", 18); a.text (640, 722, "POLYRHYTHMIC SYNTH", 8);
+    a.text (240, 36, "SEQUENCER 1", 7); a.text (240, 186, "SEQUENCER 2", 7); a.text (240, 332, "POLYRHYTHM", 7);
+    a.text (793, 22, "OSCILLATORS", 10); a.hline (480, 700, 22); a.hline (890, 1105, 22); a.vline (793, 40, 180); a.vline (793, 540, 690);
     for (int i = 0; i < 4; ++i)
     {
-        b.knob (("div" + juce::String (i + 1)).toRawUTF8 (), x, rowB, i, 0);
-        b.wide (("asg" + juce::String (i + 1)).toRawUTF8 (), x + 6 + i * kCell, rowB + 16 + 70, kCell - 2);
+        const int x = i == 0 ? 70 : i == 1 ? 183 : i == 2 ? 298 : 409;
+        const juce::String n (i + 1);
+        a.text (x, 62, "STEP " + n, 6); a.knob ("a" + n, x, 102, 50, 0xff17171b, 0xffd9d9de);
+        a.text (x, 208, "STEP " + n, 6); a.knob ("b" + n, x, 248, 50, 0xff17171b, 0xffd9d9de);
+        a.text (x, 352, "RHYTHM " + n, 6); a.knob ("div" + n, x, 397, 62, 0xff17171b, 0xffd9d9de);
+        a.text (x, 452, "ASSIGN", 6); a.rotary ("asg" + n, x, 492, 44, 0xffd9473a);
     }
-    x += PanelBuilder::secW (4) + 6;
-    b.sec (x, rowB, PanelBuilder::secW (2), rowH, "ENVELOPES");
-    b.knob ("vcfa", x, rowB, 0, 0); b.knob ("vcfd", x, rowB, 1, 0);
-    b.knob ("vcaa", x, rowB, 0, 1); b.knob ("vcad", x, rowB, 1, 1);
-
-    const int inW = 6 * 50 + 12;
-    b.sec (8, rowC, inW, 62, "PATCH IN");
-    static const char* ins[] = { "clock", "reset", "v1", "v2", "cutoff", "vca" };
-    for (int i = 0; i < 6; ++i) b.jackIn (ins[i], 8 + 6 + 25 + i * 50, rowC + 45);
-    const int ox = 8 + inW + 6, ow = 900 - 8 - ox;
-    b.sec (ox, rowC, ow, 62, "PATCH OUT");
-    panel.plateX = ox + 6; panel.plateY = rowC + 18; panel.plateW = ow - 12; panel.plateH = 40;
-    static const char* outs[] = { "seq1", "seq2", "rhy1", "rhy2", "rhy3", "rhy4", "v1", "v2", "mix", "out" };
-    const int span = (ow - 12) / 10;
-    for (int i = 0; i < 10; ++i) b.jackOut (outs[i], ox + 6 + span / 2 + i * span, rowC + 45);
+    a.text (104, 580, "TEMPO", 7); a.knob ("tempo", 104, 650, 100, 0xffd9d9de, 0xff17171b);
+    a.text (628, 70, "VCO 1 FREQ", 7); a.knob ("v1freq", 628, 152, 124, 0xffd9d9de, 0xff17171b);
+    a.text (958, 70, "VCO 2 FREQ", 7); a.knob ("v2freq", 958, 152, 124, 0xffd9d9de, 0xff17171b);
+    a.text (548, 241, "SUB 1 FREQ", 7); a.knob ("sub1", 548, 305, 88, 0xffd9d9de, 0xff17171b);
+    a.text (712, 241, "SUB 2 FREQ", 7); a.knob ("sub2", 712, 305, 88, 0xffd9d9de, 0xff17171b);
+    a.text (875, 241, "SUB 1 FREQ", 7); a.knob ("sub3", 875, 305, 88, 0xffd9d9de, 0xff17171b);
+    a.text (1040, 241, "SUB 2 FREQ", 7); a.knob ("sub4", 1040, 305, 88, 0xffd9d9de, 0xff17171b);
+    a.text (628, 457, "VCO 1 LEVEL", 7); a.knob ("mixv1", 628, 515, 76, 0xffd9d9de, 0xff17171b);
+    a.text (548, 590, "SUB 1 LEVEL", 7); a.knob ("mixs1", 548, 648, 76, 0xffd9d9de, 0xff17171b);
+    a.text (712, 590, "SUB 2 LEVEL", 7); a.knob ("mixs2", 712, 648, 76, 0xffd9d9de, 0xff17171b);
+    a.text (958, 457, "VCO 2 LEVEL", 7); a.knob ("mixv2", 958, 515, 76, 0xffd9d9de, 0xff17171b);
+    a.text (875, 590, "SUB 1 LEVEL", 7); a.knob ("mixs3", 875, 648, 76, 0xffd9d9de, 0xff17171b);
+    a.text (1040, 590, "SUB 2 LEVEL", 7); a.knob ("mixs4", 1040, 648, 76, 0xffd9d9de, 0xff17171b);
+    a.text (793, 472, "QUANTIZE", 6); a.rotary ("quant", 793, 510, 48, 0xff17171b);
+    a.text (1215, 26, "CUTOFF", 7); a.knob ("cutoff", 1215, 98, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1392, 26, "VOLUME", 7); a.knob ("level", 1392, 98, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1215, 208, "RESONANCE", 7); a.knob ("res", 1215, 280, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1392, 208, "VCF EG AMT", 7); a.knob ("vcfamt", 1392, 280, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1203, 393, "VCF ATTACK", 7); a.knob ("vcfa", 1203, 465, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1385, 393, "VCF DECAY", 7); a.knob ("vcfd", 1385, 465, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1203, 576, "VCA ATTACK", 7); a.knob ("vcaa", 1203, 648, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1385, 576, "VCA DECAY", 7); a.knob ("vcad", 1385, 648, 104, 0xffd9d9de, 0xff17171b);
+    a.vline (1456, 20, 740); a.text (1610, 26, "IN / OUT", 8);
+    a.text (1493, 60, "VCO 1", 6); a.in ("v1", 1493, 100);
+    a.text (1573, 60, "VCO 1", 6); a.out ("v1", 1573, 100);
+    a.text (1733, 60, "VCA CV", 6); a.in ("vca", 1733, 100);
+    a.text (1493, 140, "SEQ 1", 6); a.out ("seq1", 1493, 180);
+    a.text (1573, 140, "MIX", 6); a.out ("mix", 1573, 180);
+    a.text (1733, 140, "VCA", 6); a.out ("out", 1733, 180);
+    a.text (1493, 220, "VCO 2", 6); a.in ("v2", 1493, 260);
+    a.text (1573, 220, "VCO 2", 6); a.out ("v2", 1573, 260);
+    a.text (1733, 220, "CUTOFF", 6); a.in ("cutoff", 1733, 260);
+    a.text (1493, 300, "SEQ 2", 6); a.out ("seq2", 1493, 340);
+    a.text (1573, 378, "RESET", 6); a.in ("reset", 1573, 418);
+    a.text (1493, 457, "RHYTHM 1", 6); a.out ("rhy1", 1493, 497);
+    a.text (1573, 457, "RHYTHM 2", 6); a.out ("rhy2", 1573, 497);
+    a.text (1653, 457, "RHYTHM 3", 6); a.out ("rhy3", 1653, 497);
+    a.text (1733, 457, "RHYTHM 4", 6); a.out ("rhy4", 1733, 497);
+    a.text (1573, 615, "CLOCK", 6); a.in ("clock", 1573, 655);
 }
 
 // ===========================================================================
@@ -970,40 +961,37 @@ private:
 
 void Spectravoice::buildPanel()
 {
-    PanelBuilder b { panel };
-    panel.widthHp = 60;
-    panel.title = "SPECTRAVOICE";
-    panel.subtitle = "10-BAND VOCODER / FILTER BANK";
-    darkTheme (panel, 0xff8bd450, 0xff2e3330, 0xff161a17);
-
-    const int rowA = 30, rowH = 132, rowB = rowA + rowH + 6, rowC = rowB + rowH + 6;
-    int x = 8;
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "MODULATOR");
-    b.knob ("sens", x, rowA, 0, 0); b.knob ("attack", x, rowA, 1, 0); b.knob ("release", x, rowA, 2, 0);
-    b.knob ("unvoiced", x, rowA, 0, 1); b.knob ("bandwidth", x, rowA, 1, 1);
-    x += PanelBuilder::secW (3) + 6;
-    b.sec (x, rowA, PanelBuilder::secW (3), rowH, "CARRIER");
-    b.knob ("tune", x, rowA, 0, 0); b.knob ("formant", x, rowA, 1, 0); b.knob ("carlevel", x, rowA, 2, 0);
-    b.wide ("carrier", x + 6, rowA + 16 + kCell + 4, 3 * kCell - 6);
-    b.wide ("wave", x + 6, rowA + 16 + kCell + 32, 3 * kCell - 6);
-    x += PanelBuilder::secW (3) + 6;
-    b.sec (x, rowA, PanelBuilder::secW (2), rowH, "OUT / MODE");
-    b.knob ("outlevel", x, rowA, 0, 0);
-    b.wide ("mode", x + 6, rowA + 16 + 66, 2 * kCell);
-
-    b.sec (8, rowB, PanelBuilder::secW (10), rowH, "BAND LEVELS  120 Hz ... 6.8 kHz");
+    panels::Abs a (panel, 60, 3);
+    a.text (260, 722, "SPECTRAVOICE", 18); a.text (560, 722, "10-BAND SPECTRAL PROCESSOR", 8);
+    a.text (533, 72, "CARRIER LEVEL", 7); a.knob ("carlevel", 533, 142, 100, 0xffd9d9de, 0xff17171b);
+    a.text (838, 72, "SPECTRAL SHIFT", 7); a.knob ("formant", 838, 142, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1082, 72, "ATTACK", 7); a.knob ("attack", 1082, 142, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1322, 72, "DECAY", 7); a.knob ("release", 1322, 142, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1522, 72, "VOLUME", 7); a.knob ("outlevel", 1522, 142, 100, 0xffd9d9de, 0xff17171b);
+    a.text (410, 228, "VCO FREQ", 7); a.knob ("tune", 410, 298, 100, 0xffd9d9de, 0xff17171b);
+    a.text (958, 228, "RESONANCE", 7); a.knob ("bandwidth", 958, 298, 100, 0xffd9d9de, 0xff17171b);
+    a.text (1208, 228, "UNVOICED", 7); a.knob ("unvoiced", 1208, 298, 100, 0xffd9d9de, 0xff17171b);
+    a.text (652, 234, "CARRIER MIX", 6); a.rotary ("carrier", 652, 298, 100, 0xff17171b);
+    a.text (120, 301, "GAIN LEVEL", 6); a.knob ("sens", 120, 340, 50, 0xff17171b, 0xffd9d9de);
+    a.text (286, 104, "PULSE", 6); a.lever ("wave", 286, 118, 166, true); a.text (286, 180, "SAW", 6);
+    a.text (1512, 586, "VOCODER", 6); a.lever ("mode", 1512, 600, 648, false); a.text (1512, 662, "FILTER BANK", 6);
+    a.text (836, 390, "FILTER BANDS", 7);
     for (int i = 0; i < kBands; ++i)
-        b.knob (("b" + juce::String (i + 1)).toRawUTF8 (), 8, rowB, i, 0);
-
-    const int inW = 4 * 70 + 12;
-    b.sec (8, rowC, inW, 62, "PATCH IN");
-    static const char* ins[] = { "mod", "car", "pitch", "formant" };
-    for (int i = 0; i < 4; ++i) b.jackIn (ins[i], 8 + 6 + 35 + i * 70, rowC + 45);
-    const int ox = 8 + inW + 6, ow = 4 * 70 + 12;
-    b.sec (ox, rowC, ow, 62, "PATCH OUT");
-    panel.plateX = ox + 6; panel.plateY = rowC + 18; panel.plateW = ow - 12; panel.plateH = 40;
-    static const char* outs[] = { "out", "carrier", "env", "unvoiced" };
-    for (int i = 0; i < 4; ++i) b.jackOut (outs[i], ox + 6 + 35 + i * 70, rowC + 45);
+    {
+        const int x = 290 + i * 121;
+        a.text (x, 424, juce::String (i + 1), 8);
+        a.knob ("b" + juce::String (i + 1), x, 482, 50, 0xff17171b, 0xffd9d9de);
+        a.vline (x, 530, 660);
+    }
+    a.vline (1600, 20, 740); a.text (1696, 28, "IN / OUT", 8);
+    a.text (1657, 60, "PROGRAM", 6); a.in ("mod", 1657, 100);
+    a.text (1737, 60, "VCA", 6); a.out ("out", 1737, 100);
+    a.text (1657, 140, "CARRIER", 6); a.in ("car", 1657, 180);
+    a.text (1737, 140, "VCO", 6); a.out ("carrier", 1737, 180);
+    a.text (1657, 220, "1V/OCT", 6); a.in ("pitch", 1657, 260);
+    a.text (1737, 220, "ENV SUM", 6); a.out ("env", 1737, 260);
+    a.text (1737, 300, "UNVOICED", 6); a.out ("unvoiced", 1737, 340);
+    a.text (1657, 540, "SHIFT", 6); a.in ("formant", 1657, 580);
 }
 
 // ===========================================================================
@@ -1140,44 +1128,45 @@ private:
 
 void Labyrinx::buildPanel()
 {
-    PanelBuilder b { panel };
-    panel.widthHp = 60;
-    panel.title = "LABYRINX";
-    panel.subtitle = "PARALLEL GENERATIVE SYNTH";
-    darkTheme (panel, 0xffb57bee, 0xff332f3a, 0xff19171e);
-
-    const int rowA = 30, rowH = 132, rowB = rowA + rowH + 6, rowC = rowB + rowH + 6;
-    int x = 8;
-    b.sec (x, rowA, PanelBuilder::secW (6), rowH, "GENERATOR");
-    b.knob ("tempo", x, rowA, 0, 0); b.knob ("length", x, rowA, 1, 0); b.knob ("muta", x, rowA, 2, 0);
-    b.knob ("mutb", x, rowA, 3, 0); b.knob ("offset", x, rowA, 4, 0); b.knob ("density", x, rowA, 5, 0);
-    b.wide ("scale", x + 6, rowA + 16 + kCell + 6, 2 * kCell);
-    b.knob ("range", x, rowA, 2, 1); b.knob ("root", x, rowA, 3, 1); b.knob ("shiftb", x, rowA, 4, 1);
-    b.wide ("lock", x + 6 + 5 * kCell, rowA + 16 + kCell + 6, kCell - 4);
-    x += PanelBuilder::secW (6) + 6;
-    b.sec (x, rowA, PanelBuilder::secW (2), rowH, "MIXER");
-    b.knob ("levela", x, rowA, 0, 0); b.knob ("levelb", x, rowA, 1, 0);
-
-    x = 8;
-    b.sec (x, rowB, PanelBuilder::secW (6), rowH, "VOICE A");
-    b.knob ("atune", x, rowB, 0, 0); b.knob ("acut", x, rowB, 1, 0); b.knob ("ares", x, rowB, 2, 0);
-    b.knob ("aenv", x, rowB, 3, 0); b.knob ("adecay", x, rowB, 4, 0);
-    b.wide ("awave", x + 6, rowB + 16 + kCell + 20, 2 * kCell);
-    x += PanelBuilder::secW (6) + 6;
-    b.sec (x, rowB, PanelBuilder::secW (6), rowH, "VOICE B");
-    b.knob ("btune", x, rowB, 0, 0); b.knob ("bcut", x, rowB, 1, 0); b.knob ("bres", x, rowB, 2, 0);
-    b.knob ("benv", x, rowB, 3, 0); b.knob ("bdecay", x, rowB, 4, 0);
-    b.wide ("bwave", x + 6, rowB + 16 + kCell + 20, 2 * kCell);
-
-    const int inW = 4 * 54 + 12;
-    b.sec (8, rowC, inW, 62, "PATCH IN");
-    static const char* ins[] = { "clock", "reset", "pitcha", "pitchb" };
-    for (int i = 0; i < 4; ++i) b.jackIn (ins[i], 8 + 6 + 27 + i * 54, rowC + 45);
-    const int ox = 8 + inW + 6, ow = 7 * 54 + 12;
-    b.sec (ox, rowC, ow, 62, "PATCH OUT");
-    panel.plateX = ox + 6; panel.plateY = rowC + 18; panel.plateW = ow - 12; panel.plateH = 40;
-    static const char* outs[] = { "seqa", "seqb", "gatea", "gateb", "voicea", "voiceb", "mix" };
-    for (int i = 0; i < 7; ++i) b.jackOut (outs[i], ox + 6 + 27 + i * 54, rowC + 45);
+    panels::Abs a (panel, 60, 3);
+    a.text (260, 722, "LABYRINX", 18); a.text (560, 722, "PARALLEL GENERATIVE SYNTH", 8);
+    a.text (105, 60, "VCO A FREQUENCY", 7); a.knob ("atune", 105, 142, 124, 0xffd9d9de, 0xff17171b);
+    a.text (105, 282, "VCO B FREQUENCY", 7); a.knob ("btune", 105, 364, 124, 0xffd9d9de, 0xff17171b);
+    a.text (245, 105, "EG1 AMT", 6); a.knob ("aenv", 245, 142, 46, 0xff17171b, 0xffd9d9de);
+    a.text (297, 213, "DENSITY", 6); a.knob ("density", 297, 250, 46, 0xff17171b, 0xffd9d9de);
+    a.text (245, 327, "EG2 AMT", 6); a.knob ("benv", 245, 364, 46, 0xff17171b, 0xffd9d9de);
+    a.text (350, 327, "SHIFT B", 6); a.knob ("shiftb", 350, 364, 46, 0xff17171b, 0xffd9d9de);
+    a.text (455, 70, "WAVE A", 6); a.rotary ("awave", 455, 108, 48, 0xff17171b);
+    a.text (455, 212, "SCALE", 6); a.rotary ("scale", 455, 250, 48, 0xff17171b);
+    a.text (455, 352, "WAVE B", 6); a.rotary ("bwave", 455, 390, 48, 0xff17171b);
+    a.text (535, 284, "ROOT", 6); a.knob ("root", 535, 320, 44, 0xff17171b, 0xffd9d9de);
+    a.text (672, 70, "CUTOFF A", 7); a.knob ("acut", 672, 142, 104, 0xffd9d9de, 0xff17171b);
+    a.text (672, 296, "CUTOFF B", 7); a.knob ("bcut", 672, 368, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1058, 70, "LEVEL A", 7); a.knob ("levela", 1058, 142, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1228, 70, "LEVEL B", 7); a.knob ("levelb", 1228, 142, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1394, 70, "LENGTH", 7); a.knob ("length", 1394, 142, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1062, 296, "RESONANCE A", 7); a.knob ("ares", 1062, 368, 104, 0xffd9d9de, 0xff17171b);
+    a.text (1228, 296, "RESONANCE B", 7); a.knob ("bres", 1228, 368, 104, 0xffd9d9de, 0xff17171b);
+    a.text (215, 522, "TEMPO", 7); a.knob ("tempo", 215, 592, 100, 0xffd9d9de, 0xff17171b);
+    a.text (645, 492, "CORRUPT A", 6); a.knob ("muta", 645, 530, 48, 0xff17171b, 0xffd9d9de);
+    a.text (645, 614, "CORRUPT B", 6); a.knob ("mutb", 645, 652, 48, 0xff17171b, 0xffd9d9de);
+    a.text (1055, 492, "CV RANGE", 6); a.knob ("range", 1055, 530, 48, 0xff17171b, 0xffd9d9de);
+    a.text (1055, 614, "SEQ B OFFSET", 6); a.knob ("offset", 1055, 652, 48, 0xff17171b, 0xffd9d9de);
+    a.text (1378, 492, "EG1 DECAY", 6); a.knob ("adecay", 1378, 530, 48, 0xff17171b, 0xffd9d9de);
+    a.text (1378, 614, "EG2 DECAY", 6); a.knob ("bdecay", 1378, 652, 48, 0xff17171b, 0xffd9d9de);
+    a.text (345, 494, "LOCK", 6); a.button ("lock", 345, 530, 44, false, 0xffb8b8bc);
+    a.vline (1452, 20, 740); a.text (1610, 30, "IN / OUT", 8);
+    a.text (1492, 62, "VCO A V/OCT", 6); a.in ("pitcha", 1492, 102);
+    a.text (1650, 62, "VCO B V/OCT", 6); a.in ("pitchb", 1650, 102);
+    a.text (1730, 62, "VCA", 6); a.out ("mix", 1730, 102);
+    a.text (1730, 140, "VOICE A", 6); a.out ("voicea", 1730, 180);
+    a.text (1730, 222, "VOICE B", 6); a.out ("voiceb", 1730, 262);
+    a.text (1650, 460, "GATE A", 6); a.out ("gatea", 1650, 500);
+    a.text (1730, 460, "GATE B", 6); a.out ("gateb", 1730, 500);
+    a.text (1650, 540, "SEQ A", 6); a.out ("seqa", 1650, 580);
+    a.text (1730, 540, "SEQ B", 6); a.out ("seqb", 1730, 580);
+    a.text (1650, 618, "RESET", 6); a.in ("reset", 1650, 658);
+    a.text (1730, 618, "CLOCK", 6); a.in ("clock", 1730, 658);
 }
 } // namespace
 
