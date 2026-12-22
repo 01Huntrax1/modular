@@ -1108,10 +1108,44 @@ void testSystemModules()
             CHECK (peak (r.L) > 0.3f && peak (r.L) <= 1.0001f);
         }
     }
+    {   // Zusatzmodule: Audio kommt durch bzw. wird erzeugt
+        struct N { const char* type; const char* in; const char* out; };
+        for (auto t : { N { "x_pvco_a", "", "saw" }, N { "x_pvco_b", "", "pulse" }, N { "x_pvcf_a", "in1", "lp" },
+                        N { "x_pvcf_b", "in1", "bp" }, N { "x_kickperf", "in", "out" }, N { "x_distmatrix", "inl", "outr" },
+                        N { "x_multifx", "inl", "outl" }, N { "x_dspspace", "inl", "outl" } })
+        {
+            Rig r;
+            const int m = r.patch.addModule (t.type);
+            if (juce::String (t.in).isNotEmpty())
+            {
+                const int v = r.patch.addModule ("vco");
+                r.patch.connect (v, "saw", m, t.in);
+            }
+            addCleanOutput (r.patch, m, t.out);
+            r.render (24000);
+            const float rr = rms (r.L, 12000, 24000);
+            std::printf ("  extra %s %s rms %.4f\n", t.type, t.out, rr);
+            CHECK (allFinite (r.L));
+            CHECK (rr > 0.005f && peak (r.L) < 4.0f);
+        }
+        for (const char* id : { "x_kick", "x_kickgroove" })
+        {
+            Rig r;
+            const int c = r.patch.addModule ("lfo");
+            r.patch.setParam (c, "rate", 4.0f);
+            r.patch.setParam (c, "unipolar", 1.0f);
+            const int m = r.patch.addModule (id);
+            r.patch.connect (c, "square", m, juce::String (id) == "x_kick" ? "hit" : "trig");
+            addCleanOutput (r.patch, m, juce::String (id) == "x_kick" ? "outl" : "out");
+            r.render (24000);
+            CHECK (allFinite (r.L));
+            CHECK (rms (r.L, 0, 24000) > 0.02f);
+        }
+    }
     {   // Jeder Panel-Eintrag verweist auf Param/Port; jeder Param/Port ist platziert
         for (const auto& t : moduleTypes())
         {
-            if (! t.id.startsWith ("s100_") && ! t.id.startsWith ("s55_") && ! t.id.startsWith ("s2500_")) continue;
+            if (! t.id.startsWith ("s100_") && ! t.id.startsWith ("s55_") && ! t.id.startsWith ("s2500_") && ! t.id.startsWith ("x_")) continue;
             auto m = t.create();
             const auto* pl = m->customPanel();
             CHECK (pl != nullptr);

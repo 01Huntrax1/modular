@@ -93,6 +93,9 @@ Panels are drawn in code from the control lists, not traced from photos; LEDs ar
   1050 Mix-Sequencer (24 HP). The matrix switchboard is not included (use patch cables). Preset: "System 55 Bass".
   Notes: the S-Trig inputs accept normal gates; the 1005 is a simplified interpretation.
 
+*Additional modules* (own names and graphics): Polivox VCO / VCO II / VCF / VCF II, MIDI-CV A / B / C, Kick Voice,
+Kick Groove, Kick Performer, Distortion Matrix, Stereo Multi FX, DSP Space.
+
 **Semi-Modular** (60 HP / 3U panels of 900 x 380 px with the same control sizes as the rest of the rack; own code and
 panels, names deliberately altered because the originals are trademarks): *Mama-32* (mono synth with 16-step
 sequencer, patch bay), *DFM Drummer* (percussion synth, 8-step pitch/velocity sequencer, VCO FM and sync),
