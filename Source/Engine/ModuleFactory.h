@@ -26,6 +26,7 @@ void registerCardinalModules (std::vector<ModuleType>&);
 void registerWestCoastModules (std::vector<ModuleType>&);
 void registerSystemModules (std::vector<ModuleType>&);
 void registerExtraModules1 (std::vector<ModuleType>&);
+void registerExtraModules2 (std::vector<ModuleType>&);
 void registerSemiModularModules (std::vector<ModuleType>&);
 void registerNeutronModule (std::vector<ModuleType>&);
 void registerMutableModules (std::vector<ModuleType>&);

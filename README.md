@@ -94,7 +94,8 @@ Panels are drawn in code from the control lists, not traced from photos; LEDs ar
   Notes: the S-Trig inputs accept normal gates; the 1005 is a simplified interpretation.
 
 *Additional modules* (own names and graphics): Polivox VCO / VCO II / VCF / VCF II, MIDI-CV A / B / C, Kick Voice,
-Kick Groove, Kick Performer, Distortion Matrix, Stereo Multi FX, DSP Space.
+Kick Groove, Kick Performer, Distortion Matrix, Stereo Multi FX, DSP Space, Dual Function Generator, FM Donut,
+FM Donut III, Piston Table, Tidal Modulator, Dual Multimode Filter.
 
 **Semi-Modular** (60 HP / 3U panels of 900 x 380 px with the same control sizes as the rest of the rack; own code and
 panels, names deliberately altered because the originals are trademarks): *Mama-32* (mono synth with 16-step

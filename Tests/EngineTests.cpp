@@ -1112,7 +1112,8 @@ void testSystemModules()
         struct N { const char* type; const char* in; const char* out; };
         for (auto t : { N { "x_pvco_a", "", "saw" }, N { "x_pvco_b", "", "pulse" }, N { "x_pvcf_a", "in1", "lp" },
                         N { "x_pvcf_b", "in1", "bp" }, N { "x_kickperf", "in", "out" }, N { "x_distmatrix", "inl", "outr" },
-                        N { "x_multifx", "inl", "outl" }, N { "x_dspspace", "inl", "outl" } })
+                        N { "x_multifx", "inl", "outl" }, N { "x_donut_a", "", "main" }, N { "x_donut_b", "", "main" }, N { "x_morphtable", "", "internal" },
+                        N { "x_blades", "in1", "main" }, N { "x_funcpair", "sig1", "unity1" }, N { "x_tides", "", "out1" }, N { "x_dspspace", "inl", "outl" } })
         {
             Rig r;
             const int m = r.patch.addModule (t.type);
