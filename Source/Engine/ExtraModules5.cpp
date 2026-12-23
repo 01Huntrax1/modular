@@ -233,27 +233,36 @@ public:
         s.in ("drivecv", 403, 167); s.knob ("driveamt", 403, 208, 24); s.text (403, 235, "DRIVE CV");
         s.out ("out", 403, 308); s.text (403, 332, "OUTPUT");
     }
-    void reset() override { f.reset(); dc.reset(); }
+    void reset() override { f.reset(); dc.reset(); sag = 0.0f; }
     void process (int n) override
     {
         const int mode = sel (5);
+        const float fall = std::exp (-1.0f / (0.06f * (float) sampleRate));
         for (int i = 0; i < n; ++i)
         {
             const float starve = clampv (p (6) + cv (4, i) * p (9), 0.0f, 1.0f);
             const float drive = clampv (p (7) + cv (5, i) * p (10), 0.0f, 1.0f);
-            const float o = p (2) * 10.0f - 5.0f + cv (2, i) + cv (0, i) * p (0) * 5.0f;
+            const float res = clampv (p (3) + cv (1, i) * p (1), 0.0f, 1.0f);
+            const float x = cv (3, i) * (0.4f + p (4) * 2.6f) + rng.white() * 1.0e-4f;
+
+            // ausgehungert: laute Passagen ziehen die Versorgung und damit die Grenzfrequenz nach unten
+            sag = std::max (std::min (1.0f, std::abs (x)), sag * fall);
+            const float o = p (2) * 10.0f - 5.0f + cv (2, i) + cv (0, i) * p (0) * 5.0f - starve * sag * 1.5f;
+
+            const float damp = 2.0f * std::pow (1.0f - res, 1.2f) - 0.12f * res + starve * 0.06f;
             float lp, bp, hp;
-            f.process (std::tanh (cv (3, i) * (1.0f + p (4) * 6.0f)), octToHz (o),
-                       0.6f + clampv (p (3) + cv (1, i) * p (1), 0.0f, 1.0f) * 20.0f * (1.0f - starve * 0.6f), sampleRate, lp, bp, hp);
+            f.process (x, octToHz (o), damp, 1.5f * (1.0f - starve * 0.75f), 1.6f * (1.0f - starve * 0.6f), sampleRate, lp, bp, hp);
             float y = mode == 0 ? lp : mode == 1 ? bp : mode == 2 ? hp : mode == 3 ? lp + hp : lp - hp;
-            // weniger "Versorgungsspannung": kleinerer Aussteuerbereich und unsymmetrische Verzerrung
+            // Endstufe: kleinerer Aussteuerbereich und unsymmetrische Verzerrung
             const float rail = 1.0f - starve * 0.85f;
             y = rail * std::tanh ((y * (1.0f + drive * 6.0f) + starve * 0.25f) / rail);
             out (0)[i] = dc.process (y) * p (8) * 1.3f;
         }
     }
-    Svf f;
+    PolivoksCore f;
     DcBlock dc;
+    Rng rng;
+    float sag = 0.0f;
 };
 
 // ================================================================ Zweifach-Huellkurve

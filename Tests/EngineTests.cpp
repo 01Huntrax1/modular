@@ -1178,6 +1178,48 @@ void testSystemModules()
     }
 }
 
+void testStarve()
+{
+    std::printf ("Starve Filter\n");
+    // Selbstoszillation folgt 1V/Oktave (ohne Eingang)
+    float hz[2] {};
+    for (int k = 0; k < 2; ++k)
+    {
+        Rig r;
+        const int m = r.patch.addModule ("x_starve");
+        r.patch.setParam (m, "cutoff", 0.8f + 0.1f * (float) k);   // 1 Oktave Unterschied
+        r.patch.setParam (m, "res", 1.0f);
+        addCleanOutput (r.patch, m, "out");
+        r.render (48000);
+        int crossings = 0;
+        for (int i = 24001; i < 48000; ++i) if (r.L[(size_t) i - 1] < 0.0f && r.L[(size_t) i] >= 0.0f) ++crossings;
+        hz[k] = (float) crossings * 2.0f;
+        std::printf ("  Oszillation %.0f Hz, rms %.3f\n", hz[k], rms (r.L, 24000, 48000));
+        CHECK (rms (r.L, 24000, 48000) > 0.05f);
+    }
+    CHECK (hz[0] > 0.0f && std::abs (hz[1] / hz[0] - 2.0f) < 0.1f);
+    // Extremwerte bleiben stabil, in jeder Betriebsart
+    for (int mode = 0; mode < 5; ++mode)
+        for (float cut : { 0.0f, 0.5f, 1.0f })
+            for (float starve : { 0.0f, 1.0f })
+            {
+                Rig r;
+                const int v = r.patch.addModule ("vco");
+                const int m = r.patch.addModule ("x_starve");
+                r.patch.connect (v, "saw", m, "in");
+                addCleanOutput (r.patch, m, "out");
+                r.patch.setParam (m, "resp", (float) mode);
+                r.patch.setParam (m, "cutoff", cut);
+                r.patch.setParam (m, "starve", starve);
+                r.patch.setParam (m, "res", 1.0f);
+                r.patch.setParam (m, "fdrive", 1.0f);
+                r.patch.setParam (m, "adrive", 1.0f);
+                r.render (9600);
+                CHECK (allFinite (r.L));
+                CHECK (peak (r.L) < 4.0f);
+            }
+}
+
 void testPaket5()
 {
     std::printf ("Paket 5\n");
@@ -1459,6 +1501,7 @@ int main()
     testHistory();
     testSound();
     testWaveShapes();
+    testStarve();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

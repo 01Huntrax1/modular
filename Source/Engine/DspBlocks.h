@@ -155,6 +155,35 @@ struct Svf
     }
 };
 
+// Filter im Polivoks-Stil: zwei Verstaerker-Integratoren, deren Eingang saettigt (begrenzte
+// Anstiegsgeschwindigkeit). Laute Signale klingen dadurch rau und dumpfer, bei viel Resonanz schwingt
+// das Filter selbst. Trapezintegration mit geschaetzter Saettigung, 2-fach ueberabgetastet.
+struct PolivoksCore
+{
+    float s1 = 0.0f, s2 = 0.0f, v1 = 0.0f, e = 0.0f;
+
+    void reset() { s1 = s2 = v1 = e = 0.0f; }
+
+    // damp < 0: Selbstoszillation. slew: Aussteuergrenze der Integratoren, rail: Versorgungsspannung.
+    void process (float x, float fc, float damp, float slew, float rail, double sr, float& lp, float& bp, float& hp)
+    {
+        fc = clampv (fc, 5.0f, 0.45f * (float) sr);
+        const float g = std::tan (kPi * fc / (2.0f * (float) sr));
+        const auto gain = [slew] (float u) { u = std::abs (u / slew); return u < 1.0e-3f ? 1.0f : std::tanh (u) / u; };
+        for (int os = 0; os < 2; ++os)
+        {
+            const float a = g * gain (e), b = g * gain (v1);
+            const float k = damp + 1.5f * (v1 / rail) * (v1 / rail);   // begrenzt die Schwingung
+            v1 = (s1 + a * (x - s2)) / std::max (0.1f, 1.0f + a * k + a * b);
+            const float v2 = s2 + b * v1;
+            e = x - k * v1 - v2;
+            s1 = clampv (2.0f * v1 - s1, -2.0f * rail, 2.0f * rail);
+            s2 = clampv (2.0f * v2 - s2, -2.0f * rail, 2.0f * rail);
+            lp = v2; bp = v1; hp = e;
+        }
+    }
+};
+
 struct Biquad
 {
     float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
