@@ -841,6 +841,21 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
     }
 }
 
+void ModuleComponent::mouseMove (const MouseEvent& e)
+{
+    const auto hit = hitTestPort (e.position);
+    if (hit.found)
+        canvas.setHoveredPort (module.id, hit.index, hit.isInput);
+    else
+        canvas.clearHoveredPort();
+}
+
+void ModuleComponent::mouseExit (const MouseEvent&)
+{
+    if (mode != Mode::DragCable)
+        canvas.clearHoveredPort();
+}
+
 void ModuleComponent::mouseDrag (const MouseEvent& e)
 {
     if (mode == Mode::DragCable)

@@ -27,6 +27,10 @@ public:
     void endCableDrag (juce::Point<float> canvasPos);
     void modulesMoved();
 
+    // Buchsen-Anzeige: Name und Verbindungen der Buchse unter dem Mauszeiger
+    void setHoveredPort (int moduleId, int port, bool isInput);
+    void clearHoveredPort();
+
     /** Naechster freier Rasterplatz (Reihe + HP-Spalte) fuer ein Modul; beruecksichtigt alle anderen Module. */
     juce::Point<int> findFreeSpot (ModuleComponent* moving, juce::Point<int> desired) const;
 
@@ -49,6 +53,7 @@ private:
     static juce::Path makeCablePath (juce::Point<float> a, juce::Point<float> b);
     static juce::Colour cableColour (int cableId);
     void updateSize();
+    void drawPortInfo (juce::Graphics&);
     juce::Point<int> findSpot (ModuleComponent* moving, juce::Point<int> desired,
                                const juce::Array<ModuleComponent*>& obstacles) const;
     int rowWidth() const { return juce::jmax (minW, 1500); }
@@ -64,6 +69,13 @@ private:
         bool fromInput = false;
         juce::Point<float> pos;
     } drag;
+
+    struct PortHover
+    {
+        bool active = false;
+        int moduleId = 0, port = 0;
+        bool isInput = false;
+    } hover;
 
     int hoveredCable = -1, selectedCable = -1;
     bool panning = false;

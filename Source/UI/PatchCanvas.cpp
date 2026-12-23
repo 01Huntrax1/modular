@@ -15,6 +15,7 @@ PatchCanvas::PatchCanvas (ModularProcessor& p) : processor (p)
 
 void PatchCanvas::rebuild (bool compactRows)
 {
+    hover.active = false;
     components.clear();
     hoveredCable = selectedCable = -1;
     drag.active = false;
@@ -193,6 +194,7 @@ void PatchCanvas::addModuleAt (const String& typeId, Point<int> where)
 
 void PatchCanvas::removeModule (int moduleId)
 {
+    clearHoveredPort();
     processor.getPatch().removeModule (moduleId);
     rebuild();
 }
@@ -230,6 +232,17 @@ void PatchCanvas::continueCableDrag (Point<float> pos)
 {
     if (! drag.active) return;
     drag.pos = pos;
+
+    hover.active = false;
+    for (auto* c : components)
+    {
+        const auto hit = c->hitTestPort (pos - c->getPosition().toFloat());
+        if (hit.found)
+        {
+            hover = { true, c->getModule().id, hit.index, hit.isInput };
+            break;
+        }
+    }
     repaint();
 }
 
@@ -328,7 +341,9 @@ void PatchCanvas::paintOverChildren (Graphics& g)
     {
         const auto a = portPosition (c.srcModule, false, c.srcPort);
         const auto b = portPosition (c.dstModule, true, c.dstPort);
-        const bool hot = c.id == hoveredCable || c.id == selectedCable;
+        const bool atPort = hover.active && (hover.isInput ? c.dstModule == hover.moduleId && c.dstPort == hover.port
+                                                           : c.srcModule == hover.moduleId && c.srcPort == hover.port);
+        const bool hot = c.id == hoveredCable || c.id == selectedCable || atPort;
         drawCable (makeCablePath (a, b), cableColour (c.id), hot);
         ui::drawPlug (g, a, cableColour (c.id));
         ui::drawPlug (g, b, cableColour (c.id));
@@ -343,6 +358,101 @@ void PatchCanvas::paintOverChildren (Graphics& g)
         ui::drawPlug (g, anchor, col);
         ui::drawPlug (g, drag.pos, col);
     }
+
+    drawPortInfo (g);
+}
+
+// ---------------------------------------------------------------------------
+// Buchsen-Anzeige
+// ---------------------------------------------------------------------------
+void PatchCanvas::setHoveredPort (int moduleId, int port, bool isInput)
+{
+    if (hover.active && hover.moduleId == moduleId && hover.port == port && hover.isInput == isInput)
+        return;
+    hover = { true, moduleId, port, isInput };
+    repaint();
+}
+
+void PatchCanvas::clearHoveredPort()
+{
+    if (hover.active) { hover.active = false; repaint(); }
+}
+
+void PatchCanvas::drawPortInfo (Graphics& g)
+{
+    if (! hover.active)
+        return;
+
+    auto* comp = findComponent (hover.moduleId);
+    if (comp == nullptr)
+        return;
+
+    auto& module = comp->getModule();
+    const auto& ports = hover.isInput ? module.inputs() : module.outputs();
+    if (hover.port < 0 || hover.port >= (int) ports.size())
+        return;
+
+    // Gegenstellen aller Kabel an dieser Buchse
+    StringArray links;
+    for (auto& c : processor.getPatch().getCables())
+    {
+        const bool here = hover.isInput ? c.dstModule == hover.moduleId && c.dstPort == hover.port
+                                        : c.srcModule == hover.moduleId && c.srcPort == hover.port;
+        if (! here)
+            continue;
+        if (auto* other = findComponent (hover.isInput ? c.srcModule : c.dstModule))
+        {
+            auto& m = other->getModule();
+            const auto& otherPorts = hover.isInput ? m.outputs() : m.inputs();
+            const int index = hover.isInput ? c.srcPort : c.dstPort;
+            if (index >= 0 && index < (int) otherPorts.size())
+                links.add ((hover.isInput ? "von " : "nach ") + m.displayName + ": " + otherPorts[(size_t) index].name);
+        }
+    }
+    if (links.isEmpty())
+        links.add ("nicht verbunden");
+    else if (links.size() > 5)
+    {
+        const int more = links.size() - 4;
+        links.removeRange (4, more);
+        links.add ("+ " + String (more) + " weitere");
+    }
+
+    const String title = ports[(size_t) hover.port].name;
+    const String sub = String (hover.isInput ? "Eingang" : "Ausgang") + " - " + module.displayName;
+    const Font titleFont (FontOptions (14.0f, Font::bold));
+    const Font small (FontOptions (11.5f));
+
+    float w = jmax (GlyphArrangement::getStringWidth (titleFont, title), GlyphArrangement::getStringWidth (small, sub));
+    for (auto& l : links)
+        w = jmax (w, GlyphArrangement::getStringWidth (small, l));
+    w = jmin (w + 20.0f, 340.0f);
+    const float h = 40.0f + 15.0f * (float) links.size() + 6.0f;
+
+    const auto port = portPosition (hover.moduleId, hover.isInput, hover.port);
+    Rectangle<float> box (port.x - w * 0.5f, port.y - h - 18.0f, w, h);
+    if (box.getY() < 2.0f)
+        box.setY (port.y + 18.0f);
+    box.setX (jlimit (2.0f, jmax (2.0f, (float) getWidth() - w - 2.0f), box.getX()));
+
+    const auto accent = hover.isInput ? Colour (0xff5ec8ff) : Colour (0xffffa340);
+    g.setColour (accent);
+    g.drawEllipse (port.x - 13.0f, port.y - 13.0f, 26.0f, 26.0f, 2.0f);
+    g.setColour (Colour (0xf2141418));
+    g.fillRoundedRectangle (box, 5.0f);
+    g.setColour (accent);
+    g.drawRoundedRectangle (box, 5.0f, 1.2f);
+
+    auto text = box.reduced (10.0f, 4.0f);
+    g.setColour (Colours::white);
+    g.setFont (titleFont);
+    g.drawText (title, text.removeFromTop (19.0f), Justification::centredLeft);
+    g.setFont (small);
+    g.setColour (accent);
+    g.drawText (sub, text.removeFromTop (16.0f), Justification::centredLeft);
+    g.setColour (Colour (0xffc8c8d0));
+    for (auto& l : links)
+        g.drawText (l, text.removeFromTop (15.0f), Justification::centredLeft);
 }
 
 // ---------------------------------------------------------------------------

@@ -26,6 +26,8 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
 
     // Eurorack-Raster: feste Hoehe (3U), Breite in HP (1 HP = 15 px), Reihen mit je 2 Schienen
     static constexpr int moduleHeight = 380;
