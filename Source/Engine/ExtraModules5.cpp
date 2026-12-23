@@ -44,7 +44,7 @@ struct Shot
 {
     Abs a;
     float x0;
-    Shot (PanelLayout& p, int hp, int theme, float left) : a (p, hp, theme), x0 (left) {}
+    Shot (PanelLayout& p, int hp, int theme, float left) : a (p, hp, theme), x0 (left) { p.dials = 2; }
 
     int X (float x) const { return (int) std::lround ((x - x0) * 2.111f); }
     static int Y (float y) { return (int) std::lround (y * 2.111f); }
@@ -59,6 +59,14 @@ struct Shot
     void text (float x, float y, const char* t, int size = 6) { a.text (X (x), Y (y), t, size); }
     void hline (float xa, float xb, float y) { a.hline (X (xa), X (xb), Y (y)); }
     void vline (float x, float ya, float yb) { a.vline (X (x), Y (ya), Y (yb)); }
+    void frame (float xa, float ya, float xb, float yb) { a.frame (X (xa), Y (ya), X (xb), Y (yb)); }
+    void poly (std::initializer_list<float> v)
+    {
+        std::vector<float> out;
+        bool isX = true;
+        for (float c : v) { out.push_back ((float) (isX ? X (c) : Y (c)) * 0.5f); isX = ! isX; }
+        a.p.strokes.push_back (std::move (out));
+    }
 };
 
 struct DcBlock
@@ -82,7 +90,7 @@ public:
 
         Shot s (panel, 12, 3, 95.0f);
         s.text (180, 18, "MINI OSCILLATOR", 9);
-        s.text (142, 42, "RANGE"); s.rot ("range", 142, 87, 44); s.text (142, 122, "LO 32 16 8 4 2", 5);
+        s.text (142, 42, "RANGE"); s.rot ("range", 142, 87, 44);
         s.text (226, 42, "WAVEFORM"); s.rot ("wave", 226, 87, 44);
         s.text (222, 122, "FREQUENCY"); s.knob ("freq", 225, 162, 46, kSilver, kDark);
         s.text (142, 144, "PITCH CV"); s.in ("pitch", 142, 165);
@@ -225,13 +233,23 @@ public:
         s.knob ("cutoff", 118, 87, 38); s.text (118, 128, "CUTOFF");
         s.knob ("res", 118, 177, 38); s.text (118, 221, "RESONANCE");
         s.knob ("fdrive", 118, 275, 38); s.text (118, 320, "FILTER DRIVE");
-        s.rot ("resp", 226, 128, 56); s.text (226, 72, "LP  BP  HP  NOTCH  PEAK"); s.text (226, 177, "RESPONSE");
+        s.rot ("resp", 226, 128, 56); s.text (226, 177, "RESPONSE");
         s.knob ("starve", 326, 87, 38); s.text (326, 128, "STARVE");
         s.knob ("adrive", 326, 177, 38); s.text (326, 221, "AMP DRIVE");
         s.knob ("level", 326, 275, 38); s.text (326, 320, "OUTPUT LEVEL");
         s.in ("starvecv", 403, 55); s.knob ("starveamt", 403, 97, 24); s.text (403, 126, "STARVE CV");
         s.in ("drivecv", 403, 167); s.knob ("driveamt", 403, 208, 24); s.text (403, 235, "DRIVE CV");
         s.out ("out", 403, 308); s.text (403, 332, "OUTPUT");
+
+        // Kaesten um die CV-Gruppen und ein Schaubild der Filterkurven
+        s.frame (26, 40, 68, 134); s.frame (26, 153, 68, 243); s.frame (382, 40, 424, 134); s.frame (382, 153, 424, 243);
+        s.poly ({ 196, 236, 196, 308, 270, 308 });
+        s.poly ({ 193, 242, 196, 236, 199, 242 }); s.poly ({ 264, 305, 270, 308, 264, 311 });
+        s.poly ({ 196, 264, 208, 264, 214, 261, 219, 256, 223, 264, 229, 284, 236, 306 });   // Tiefpass
+        s.poly ({ 214, 306, 222, 290, 228, 262, 232, 250, 236, 262, 242, 290, 250, 306 });   // Bandpass
+        s.poly ({ 228, 306, 235, 284, 241, 264, 245, 256, 250, 261, 256, 264, 268, 264 });   // Hochpass
+        s.text (208, 252, "LPF", 5); s.text (232, 240, "BPF", 5); s.text (258, 252, "HPF", 5);
+        s.text (233, 320, "FREQUENCY", 5);
     }
     void reset() override { f.reset(); dc.reset(); sag = 0.0f; }
     void process (int n) override
@@ -332,7 +350,7 @@ public:
         s.text (94, 42, "MIDI INPUT");
         s.knob ("scale", 155, 70, 30, kSilver, kDark); s.text (155, 36, "SCALE");
         s.knob ("rangek", 214, 70, 30, kSilver, kDark); s.text (214, 36, "RANGE");
-        s.knob ("shape", 275, 70, 30); s.text (275, 42, "GLIDE SHAPE"); s.text (275, 98, "LIN        LOG");
+        s.knob ("shape", 275, 70, 30); s.text (275, 42, "GLIDE SHAPE"); s.text (275, 100, "LIN          LOG", 5);
         s.hline (56, 304, 107); s.text (214, 118, "GLIDE TIMES");
         s.slide ("glide", 77, 112, 156); s.text (94, 138, "GLIDE"); s.text (94, 170, "OFF      ON");
         s.knob ("g1", 155, 155, 30, kSilver, kDark); s.knob ("g2", 214, 155, 30, kSilver, kDark); s.knob ("g3", 273, 155, 30, kSilver, kDark);
@@ -340,7 +358,7 @@ public:
         s.text (214, 192, "GLIDE CV INPUTS"); s.in ("gcv1", 155, 212); s.in ("gcv2", 214, 212); s.in ("gcv3", 273, 212);
         s.hline (56, 304, 228); s.text (214, 238, "CONTROL VOLTAGE OUTPUTS");
         s.slide ("trig", 77, 112, 244); s.text (94, 259, "LEGATO  RETRIG");
-        s.text (94, 275, "NOTE PRIORITY"); s.rot ("prio", 94, 325, 42); s.text (94, 290, "HIGH LOW LAST TRIO", 5);
+        s.text (94, 275, "NOTE PRIORITY"); s.rot ("prio", 94, 325, 42);
         s.text (155, 252, "CV1"); s.out ("cv1", 155, 270); s.text (214, 252, "CV2"); s.out ("cv2", 214, 270); s.text (273, 252, "CV3"); s.out ("cv3", 273, 270);
         const char* o[5] = { "gate", "velo", "bend", "mod", "sust" };
         const char* l[5] = { "GATE", "VELO", "BEND", "MOD", "SUST" };
@@ -435,8 +453,8 @@ public:
         s.text (180, 18, "FREQUENCY SHIFTER", 8);
         s.text (147, 38, "AMOUNT OF SHIFT"); s.knob ("amount", 147, 130, 74, kSilver, kDark);
         s.text (147, 186, "LINEAR"); s.text (147, 196, "EXPONENTIAL");
-        s.text (266, 38, "SCALE"); s.rot ("scale", 266, 76, 34); s.text (266, 101, "ZERO EXP 5 50 500 5K", 5);
-        s.text (267, 130, "MIXTURE"); s.knob ("mixture", 267, 156, 30); s.text (267, 178, "A        B");
+        s.rot ("scale", 266, 76, 34); s.text (266, 104, "SCALE", 5);
+        s.text (267, 130, "MIXTURE"); s.knob ("mixture", 267, 156, 30);
         s.text (94, 225, "SQUELCH"); s.knob ("squelch", 94, 258, 30);
         s.text (177, 225, "REGENERATION"); s.knob ("regen", 177, 258, 30);
         s.text (87, 302, "SIGNAL INPUT"); s.in ("in", 87, 324);
@@ -499,11 +517,16 @@ public:
         s.knob ("thresh", 243, 140, 32); s.text (243, 172, "THRESHOLD");
         s.knob ("offset", 244, 217, 32); s.text (244, 249, "CV OFFSET");
         s.text (156, 52, "IN"); s.in ("in", 181, 66); s.text (244, 58, "ENVELOPE FOLLOWER");
-        s.text (181, 100, "AMP", 7); s.text (156, 128, "OUT"); s.out ("amp", 181, 141);
+        s.text (152, 100, "AMP", 7); s.text (156, 128, "OUT"); s.out ("amp", 181, 141);
         s.text (181, 176, "BANDPASS FILTER"); s.text (156, 206, "OUT"); s.out ("bpf", 181, 218);
         s.text (181, 266, "FREQ > VOLT");
         s.out ("cvout", 103, 314); s.out ("env", 155, 314); s.out ("gate", 208, 314); s.out ("trig", 254, 314);
         s.text (103, 337, "CV OUT"); s.text (155, 337, "ENV OUT"); s.text (208, 337, "GATE OUT"); s.text (254, 337, "TRIG OUT");
+        // Blockschaltbild
+        s.poly ({ 181, 75, 181, 89 }); s.poly ({ 169, 89, 193, 89, 181, 112, 169, 89 }); s.poly ({ 181, 112, 181, 132 });
+        s.poly ({ 181, 80, 230, 80, 230, 66 }); s.frame (208, 50, 280, 66);
+        s.frame (143, 168, 219, 184); s.poly ({ 181, 151, 181, 168 }); s.poly ({ 181, 184, 181, 209 });
+        s.frame (152, 258, 210, 274); s.poly ({ 181, 228, 181, 258 }); s.poly ({ 181, 274, 181, 291, 103, 291, 103, 304 });
     }
     void reset() override { hpf.reset(); lpf.reset(); zc = {}; count = 0; pitch = follow = 0.0f; gate = false; pulse = 0; }
     void process (int n) override
@@ -616,12 +639,12 @@ public:
         s.knob ("tune", 61, 301, 18); s.text (61, 320, "MASTER TUNE", 5);
         s.rot ("wave1", 127, 98, 38); s.text (127, 134, "WAVE FORM");
         s.knob ("pw", 127, 175, 34); s.text (127, 207, "PW");
-        s.rot ("scale1", 127, 255, 38); s.text (127, 290, "SCALE  32 16 8 4 2");
+        s.rot ("scale1", 127, 255, 38); s.text (127, 290, "SCALE");
         s.in ("pitch2", 204, 52); s.text (204, 72, "PITCH CV"); s.in ("sync2", 204, 101); s.text (204, 122, "HARD SYNC");
         s.in ("fcv2", 204, 232); s.knob ("fa2", 204, 261, 18); s.text (204, 278, "FREQ CV", 5);
         s.rot ("wave2", 270, 98, 38); s.text (270, 134, "WAVE FORM");
         s.knob ("pitchk", 270, 175, 34); s.text (270, 207, "PITCH");
-        s.rot ("scale2", 270, 255, 38); s.text (270, 290, "SCALE  32 16 8 4 2");
+        s.rot ("scale2", 270, 255, 38); s.text (270, 290, "SCALE");
         s.out ("vco1", 126, 310); s.out ("mix", 180, 310); s.out ("vco2", 240, 310);
         s.text (126, 334, "VCO 1 OUT"); s.text (180, 334, "MIX OUT"); s.text (240, 334, "VCO 2 OUT");
     }
@@ -683,7 +706,7 @@ public:
         s.text (338, 208, "RIGHT MOD"); s.knob ("ramt", 320, 234, 24); s.in ("rmod", 357, 234);
         s.hline (22, 386, 270);
         s.text (62, 283, "INPUT"); s.in ("inl", 47, 310); s.in ("inr", 76, 310); s.text (47, 332, "L/M"); s.text (76, 332, "R");
-        s.rot ("routing", 138, 308, 32); s.text (138, 336, "OUTPUT ROUTING"); s.text (138, 281, "A  B  AB");
+        s.rot ("routing", 138, 308, 32); s.text (138, 336, "OUTPUT ROUTING");
         s.knob ("gain", 245, 310, 34); s.text (245, 340, "GAIN dB");
         s.text (343, 283, "OUTPUT"); s.out ("outl", 329, 310); s.out ("outr", 358, 310); s.text (329, 332, "L"); s.text (358, 332, "R");
     }

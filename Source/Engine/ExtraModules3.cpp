@@ -137,6 +137,7 @@ private:
     void build()
     {
         Abs a (panel, 30, 2);
+        panel.dials = 1;
         a.text (458, 16, "PROGRAMMABLE COMPLEX WAVEFORM GENERATOR", 8);
         box (a, 2, 298, 32, 146); box (a, 302, 448, 32, 146); box (a, 452, 758, 32, 146); box (a, 762, 912, 32, 350);
         a.out ("modtri", 32, 72); a.out ("modcvout", 108, 70); a.out ("siga", 186, 72); a.out ("sigb", 258, 72);
@@ -263,6 +264,7 @@ private:
     void build()
     {
         Abs a (panel, 15, 2);
+        panel.dials = 1;
         a.text (232, 14, "COMPLEX WAVEFORM GENERATOR", 7);
         a.out ("cv", 40, 62); a.out ("modsine", 103, 62); a.out ("modsquare", 164, 62); a.out ("outa", 358, 62); a.out ("outb", 424, 62);
         a.button ("remote", 285, 60, 44, false, kDark); a.text (236, 72, "REM", 6);
@@ -512,6 +514,7 @@ private:
     void build()
     {
         Abs a (panel, 80, 2);
+        panel.dials = 1;
         const uint32_t cy = 0xffe8c52a, cg = 0xff2f8a45, co = 0xffd87a1e, cb = 0xff2448a8;
         // Kopfzeile
         a.text (158, 30, "SUITCASE SYNTH", 13);

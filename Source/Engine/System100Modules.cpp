@@ -106,6 +106,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         for (int c = 0; c < 2; ++c)
         {
             const juce::String n (c + 1);
@@ -211,6 +212,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         for (int f = 0; f < 2; ++f)
         {
             const juce::String n (f + 1);
@@ -294,6 +296,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         for (int c = 0; c < 2; ++c)
         {
             const juce::String n (c + 1);
@@ -404,6 +407,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         for (int e = 0; e < 2; ++e)
         {
             const juce::String sfx = e == 0 ? "" : "2";
@@ -554,6 +558,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         a.text (51, 50, "X"); a.text (88, 50, "SIG IN", 6); a.text (125, 50, "Y");
         a.in ("x", 51, 86); a.in ("y", 125, 86);
         a.text (89, 168, "RING MOD", 7);
@@ -683,6 +688,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         auto section = [&a] (int y, const char* cv, const char* onId, const char* inId, const char* outId,
                              const char* k1, const char* k2, const char* k3, const char* title, const char* l2)
         {
@@ -812,6 +818,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         a.pill (118, 30, "SEQUENCER");
         const int rowY[8] = { 86, 166, 248, 329, 408, 490, 571, 651 };
         for (int k = 0; k < 8; ++k)
@@ -910,6 +917,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         const int xs[4] = { 44, 120, 197, 273 };
         for (int m = 0; m < 2; ++m)
         {
@@ -1020,6 +1028,7 @@ private:
     void buildPanel()
     {
         Abs a (panel, 24, 1);
+        panel.dials = 3;
         a.pill (208, 30, "PARAMETRIC EQ"); a.pill (533, 30, "OUTPUT MIXER");
         const int ex[4] = { 72, 161, 252, 343 };
         static const char* fl[4] = { "100", "400", "1.6K", "6K" };
@@ -1078,6 +1087,7 @@ public:
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("freq" + juce::String (k), "Freq " + juce::String (k), 40.0f, 14000.0f, fr[k - 1], "Hz", 800.0f));
         addParam (ParamInfo::choice ("byp", "EQ / Bypass", { "EQ", "Bypass" }, 0));
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         a.pill (240, 38, "PARAMETRIC EQUALIZER");
         const int ex[4] = { 81, 187, 290, 395 };
         for (int k = 0; k < 4; ++k)

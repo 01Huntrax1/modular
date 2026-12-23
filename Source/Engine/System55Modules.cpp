@@ -54,6 +54,8 @@ public:
         addParam (ParamInfo::knob ("auxlvl", "Aux", 0.0f, 1.0f, 0.8f));
 
         Abs a (panel, 14, 3);
+
+        panel.dials = 2;
         a.text (210, 48, "VOLTAGE CONTROLLED OSCILLATOR", 9);
         a.text (40, 86, "SCALE", 7); a.lever ("scale", 52, 105, 150, true);
         a.text (82, 108, "12 ST", 6); a.text (82, 148, "6 OCT", 6);
@@ -136,6 +138,7 @@ public:
         addParam (ParamInfo::choice ("range", "Range", { "5K", "20K", "80K" }, 1));
         addParam (ParamInfo::knob ("regen", "Regen", 0.0f, 1.0f, 0.2f));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "VOLTAGE CONTROLLED", 8); a.text (120, 68, "LOW PASS FILTER", 8);
         a.text (120, 92, "FIXED CONTROL VOLTAGE", 6); a.knob ("fixed", 112, 160, 74, kCap);
         a.text (112, 240, "FREQUENCY RANGE", 6); a.rotary ("range", 112, 326, 90, kCap);
@@ -175,6 +178,7 @@ public:
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 3.0f));
         addParam (ParamInfo::choice ("range", "Range", { "Low", "High" }, 0));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "VOLTAGE CONTROLLED", 8); a.text (120, 68, "HIGH PASS FILTER", 8);
         a.text (120, 92, "FIXED CONTROL VOLTAGE", 6); a.knob ("fixed", 112, 160, 74, kCap);
         a.text (112, 240, "FREQUENCY RANGE", 6); a.rotary ("range", 112, 326, 90, kCap);
@@ -212,6 +216,7 @@ public:
         addParam (ParamInfo::choice ("mode", "Response", { "Lin", "Exp" }, 1));
         addParam (ParamInfo::knob ("fixed", "Fixed", 0.0f, 10.0f, 0.0f));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "VOLTAGE CONTROLLED", 8); a.text (120, 68, "AMPLIFIER", 8);
         a.text (112, 126, "CONTROL MODE", 6); a.slide ("mode", 76, 150, 163);
         a.text (44, 163, "LIN", 7); a.text (186, 163, "EXP", 7);
@@ -255,6 +260,7 @@ public:
         addParam (ParamInfo::knob ("esus", "E Sus", 0.0f, 1.0f, 0.6f));
         addParam (ParamInfo::knob ("t3", "T3", 0.005f, 10.0f, 0.3f, "s", 0.8f));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "ENVELOPE GENERATOR", 8);
         a.text (112, 94, "T1", 8); a.knob ("t1", 112, 162, 72, kCap);
         a.text (112, 234, "T2", 8); a.knob ("t2", 112, 302, 72, kCap);
@@ -286,6 +292,7 @@ public:
         addParam (ParamInfo::knob ("time2", "Delay 2", 0.001f, 5.0f, 0.1f, "s", 0.5f));
         addParam (ParamInfo::choice ("coupling", "Coupling", { "Off", "Par", "Ser" }, 0));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "DUAL TRIGGER DELAY", 8);
         a.text (112, 90, "DELAY TIME", 6); a.knob ("time1", 112, 160, 74, kCap);
         a.text (60, 235, "S-TRIG IN", 6); a.in ("trig1", 60, 270); a.text (165, 235, "S-TRIG OUT", 6); a.out ("out1", 165, 270);
@@ -328,6 +335,7 @@ public:
     {
         addOutput ("white", "White"); addOutput ("pink", "Pink");
         Abs a (panel, 4, 3);
+        panel.dials = 2;
         a.text (60, 48, "NOISE", 8);
         a.text (60, 180, "WHITE", 7); a.out ("white", 60, 220);
         a.text (60, 300, "PINK", 7); a.out ("pink", 60, 340);
@@ -361,6 +369,7 @@ public:
             addParam (ParamInfo::choice ("sw" + juce::String (k), "Switch " + juce::String (k), { "+", "Off", "-" }, 0));
         addParam (ParamInfo::knob ("atten", "Atten", -10.0f, 10.0f, 0.0f));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "CONTROL VOLTAGES", 8);
         a.lever ("sw1", 64, 142, 190); a.text (90, 165, "1", 8); a.text (136, 165, "2", 8); a.lever ("sw2", 165, 142, 190);
         a.lever ("sw3", 64, 281, 329); a.text (90, 305, "3", 8); a.text (136, 305, "4", 8); a.lever ("sw4", 165, 281, 329);
@@ -406,6 +415,7 @@ public:
         for (int b = 0; b < kBands; ++b)
             addParam (ParamInfo::knob ("b" + juce::String (b + 1), names[b], 0.0f, 1.0f, 0.5f));
         Abs a (panel, 28, 3);
+        panel.dials = 2;
         a.text (420, 48, "FIXED FILTER BANK", 11);
         static const int grid[3][4] = { { 0, 3, 6, 9 }, { 1, 4, 7, 10 }, { 2, 5, 8, 11 } };
         static const char* fl[3][4] = { { "125", "350", "1000", "2800" }, { "175", "500", "1400", "4000" }, { "250", "700", "2000", "5600" } };
@@ -460,6 +470,7 @@ public:
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("g" + juce::String (k), "Gain " + juce::String (k), 0.0f, 1.5f, k == 1 ? 1.0f : 0.0f));
         addParam (ParamInfo::knob ("master", "Master", 0.0f, 1.5f, 1.0f));
         Abs a (panel, 14, 3);
+        panel.dials = 2;
         a.text (210, 48, "MIXER", 11);
         const int ky[4] = { 160, 322, 482, 640 };
         for (int k = 0; k < 4; ++k)

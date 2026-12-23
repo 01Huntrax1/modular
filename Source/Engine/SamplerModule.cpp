@@ -340,6 +340,7 @@ private:
     void build()
     {
         Abs a (panel, 38, 2);
+        panel.dials = 1;
         auto X = [] (float x) { return (int) std::lround ((x - 14.0f) * 2.111f); };
         auto Y = [] (float y) { return (int) std::lround (y * 2.111f); };
         auto t = [&] (float x, float y, const char* s, int size = 6) { a.text (X (x), Y (y), s, size); };

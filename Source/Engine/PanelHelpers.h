@@ -121,6 +121,13 @@ struct Abs
 
     void text (int X, int Y, const juce::String& t, int size = 8) { p.texts.push_back ({ X / 2, Y / 2, t, size, false }); }
     void pill (int X, int Y, const juce::String& t) { p.texts.push_back ({ X / 2, Y / 2, t, 8, true }); }
+    void poly (std::initializer_list<int> pts)
+    {
+        std::vector<float> v;
+        for (int c : pts) v.push_back ((float) c * 0.5f);
+        p.strokes.push_back (std::move (v));
+    }
+    void frame (int X0, int Y0, int X1, int Y1) { poly ({ X0, Y0, X1, Y0, X1, Y1, X0, Y1, X0, Y0 }); }
     void hline (int X0, int X1, int Y) { p.lines.push_back ({ X0 / 2, Y / 2, (X1 - X0) / 2, 1, {} }); }
     void vline (int X, int Y0, int Y1) { p.lines.push_back ({ X / 2, Y0 / 2, 1, (Y1 - Y0) / 2, {} }); }
 };

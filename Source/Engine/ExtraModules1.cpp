@@ -52,6 +52,8 @@ public:
         addParam (ParamInfo::knob ("pwamt", "PW CV Amount", -1.0f, 1.0f, 0.0f));
 
         Abs a (panel, 12, 2);
+
+        panel.dials = 1;
         a.text (180, 46, b ? "POLIVOX - VCO II" : "POLIVOX VCO", 14);
         const int d = b ? -10 : 0;
         a.knob ("coarse", b ? 80 : 85, 154 + d / 2, 108, kBlack, kOrange); a.text (90, 232, "COARSE TUNE", 7);
@@ -107,6 +109,8 @@ public:
         addParam (k01 ("mix2", "Mix 2", 0.0f));
 
         Abs a (panel, 10, 2);
+
+        panel.dials = 1;
         a.text (150, 46, b ? "POLIVOX - VCF II" : "POLIVOX VCF", 13);
         a.knob ("cutoff", 82, 151, 110, kBlack, kOrange); a.text (90, 232, "CUTOFF", 7);
         a.knob ("cvamt", b ? 232 : 238, b ? 181 : 176, 62, kBlack, kOrange);
@@ -246,6 +250,8 @@ public:
         addParam (offOn ("panic", "Panic")); addParam (ParamInfo::choice ("retrig", "Retrigger", { "Off", "On" }, 0));
 
         Abs a (panel, 10, 2);
+
+        panel.dials = 1;
         a.text (150, 24, "MIDI-CV A", 11); a.text (150, 56, "USB / MIDI to CV / Gate / Sync", 7);
         box (a, 42, 260, 92, 190); a.text (150, 141, "MIDI", 18);
         const int bx[4] = { 37, 112, 187, 262 };
@@ -291,6 +297,8 @@ public:
         addParam (offOn ("learn", "Learn CC")); addParam (offOn ("panic", "Panic"));
 
         Abs a (panel, 6, 2);
+
+        panel.dials = 1;
         a.text (90, 36, "MIDI-CV B", 9); a.text (60, 120, "MIDI / USB", 7);
         a.button ("learn", 135, 133, 34, true, kRed); a.text (135, 164, "LEARN CC", 6);
         a.button ("panic", 135, 196, 34, true, kBlue); a.text (135, 228, "PANIC", 6);
@@ -331,6 +339,8 @@ public:
         addParam (ParamInfo::choice ("mode", "Trig Mode", { "V-Trig", "Both", "S-Trig" }, 1));
 
         Abs a (panel, 6, 3);
+
+        panel.dials = 1;
         a.text (90, 48, "MIDI-CV", 10);
         a.text (90, 140, "USB", 7); box (a, 60, 120, 158, 210);
         a.text (90, 265, "MIDI IN", 7); a.text (90, 320, "from host", 7);
@@ -405,6 +415,8 @@ public:
         addParam (offOn ("hitbtn", "Hit"));
 
         Abs a (panel, 18, 3);
+
+        panel.dials = 1;
         a.text (450, 80, "KICK", 22); a.text (450, 120, "VOICE", 10);
         const int xs[3] = { 54, 183, 312 }, ys[3] = { 104, 236, 366 };
         const char* ids[9] = { "length", "sustain", "attack", "pitch", "curve", "trsdecay", "color", "fx", "trstone" };
@@ -470,6 +482,8 @@ public:
         addParam (ParamInfo::knob ("atfx", "FX CV", -1.0f, 1.0f, 0.5f)); addParam (ParamInfo::knob ("atcolor", "Color CV", -1.0f, 1.0f, 0.5f));
 
         Abs a (panel, 10, 3);
+
+        panel.dials = 1;
         a.text (150, 40, "KICK GROOVE", 10);
         a.knob ("tap2", 45, 106, 70, kWhite); a.knob ("tap3", 147, 106, 70, kWhite); a.knob ("tap4", 252, 106, 70, kWhite);
         a.text (78, 146, "2", 7); a.text (180, 146, "3", 7); a.text (262, 156, "4  TAPS", 7);
@@ -521,6 +535,8 @@ public:
         addParam (ParamInfo::choice ("on", "Channel", { "On", "Off" }, 0)); addParam (k01 ("vol", "Volume", 0.8f));
 
         Abs a (panel, 8, 3);
+
+        panel.dials = 1;
         a.text (120, 40, "PERFORMER", 10);
         a.knob ("duckamt", 70, 156, 95, kWhite); a.text (70, 222, "DUCK", 7);
         a.knob ("fx", 70, 306, 95, kWhite); a.text (70, 372, "FX", 7);
@@ -571,6 +587,8 @@ public:
         for (const char* id : { "atgain", "atmod", "atbias", "atxover" }) addParam (ParamInfo::knob (id, "CV Amount", -1.0f, 1.0f, 0.5f));
 
         Abs a (panel, 14, 3);
+
+        panel.dials = 1;
         a.text (210, 44, "DISTORTION MATRIX", 10);
         const char* ids[6] = { "gain", "xover", "mod", "bias", "lpfin", "lpfout" };
         const char* names[6] = { "GAIN", "XOVER", "MOD", "BIAS", "LPF IN", "LPF OUT" };
@@ -738,6 +756,7 @@ public:
         addParam (ParamInfo::choice ("program", "Program", { "Hall", "Plate", "Room", "Delay", "Ping Pong", "Chorus", "Flanger", "Phaser" }, 0));
         addParam (ParamInfo::choice ("level", "Input Level", { "High", "Low" }, 0));
         Abs a (panel, 14, 3);
+        panel.dials = 1;
         a.text (210, 48, "STEREO MULTI FX", 11);
         box (a, 70, 350, 106, 206);
         a.text (210, 130, "1 HALL  2 PLATE  3 ROOM  4 DELAY", 7); a.text (210, 156, "5 PING PONG  6 CHORUS", 7);
@@ -787,6 +806,7 @@ public:
         addParam (k01 ("level", "In Level", 0.7f)); addParam (k01 ("mix", "Dry / Wet", 0.4f));
         addParam (ParamInfo::knob ("crushcvlvl", "Crush CV", -1.0f, 1.0f, 0.5f));
         Abs a (panel, 16, 3);
+        panel.dials = 1;
         const char* ids[8] = { "crush", "patch", "p1", "p2", "p3", "level", "mix", "crushcvlvl" };
         const char* names[8] = { "CRUSH", "PATCH", "PARAM 1", "PARAM 2", "PARAM 3", "IN LEVEL", "DRY / WET", "CRUSH CV LVL" };
         const int x[8] = { 75, 400, 75, 238, 400, 75, 238, 400 }, y[8] = { 136, 136, 276, 276, 276, 421, 426, 421 };

@@ -58,6 +58,7 @@ private:
     void layoutControls();
     void layoutCustom();
     void paintCustom (juce::Graphics&);
+    void paintDials (juce::Graphics&);
     int moduleWidth() const { return panelW; }
     int contentHeight (int width) const;
     int gridCols() const;

@@ -141,4 +141,10 @@ if(MODULAR_BUILD_PLUGIN)
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
+
+    if(MODULAR_BUILD_TESTS)
+        add_executable(ModularRender Tests/Render.cpp)
+        target_link_libraries(ModularRender PRIVATE ModularSynth ModularEngine juce::juce_audio_utils)
+        target_include_directories(ModularRender PRIVATE Source)
+    endif()
 endif()

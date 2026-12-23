@@ -68,6 +68,8 @@ public:
         addParam (bip ("att3", "Attenuverter 3")); addParam (bip ("att4", "Attenuverter 4", 1.0f));
 
         Abs a (panel, 20, 2);
+
+        panel.dials = 1;
         a.text (300, 34, "FUNCTIONS", 16);
         a.text (46, 46, "SIGNAL 1", 6); a.text (106, 46, "TRIG", 6); a.text (191, 46, "2", 8);
         a.text (401, 46, "3", 8); a.text (473, 46, "TRIG", 6); a.text (548, 46, "SIGNAL 4", 6);
@@ -178,6 +180,8 @@ public:
         addParam (two ("mshape", "Mod Shape", "Tri", "Saw"));
 
         Abs a (panel, 17, 2);
+
+        panel.dials = 1;
         a.text (250, 24, "FM DONUT", 16); a.text (255, 50, "DUAL DIGITAL OSCILLATOR", 7);
         box (a, 14, 300, 66, 280); box (a, 308, 500, 80, 280);
         a.knob ("coarse", 81, 116, 118, kOrange); a.knob ("fine", 209, 106, 44, kBlack);
@@ -279,6 +283,8 @@ public:
         addParam (k01 ("pd", "Phase Distortion", 0.0f)); addParam (k01 ("unison", "Unison", 0.0f));
 
         Abs a (panel, 17, 2);
+
+        panel.dials = 1;
         a.text (220, 20, "FM DONUT III", 14); a.text (220, 44, "PHASE DISTORTION / FM", 7);
         a.knob ("coarse", 57, 101, 100, kOrange); a.knob ("fine", 240, 136, 64, kOrange);
         a.lever ("rangesel", 165, 78, 120); a.text (165, 136, "LOW", 6);
@@ -377,6 +383,8 @@ public:
         addParam (bip ("xamt", "X CV", 0.5f)); addParam (bip ("yamt", "Y CV", 0.5f)); addParam (bip ("zamt", "Z CV", 0.5f));
 
         Abs a (panel, 17, 2);
+
+        panel.dials = 1;
         a.text (180, 20, "PISTON TABLE", 14); a.text (200, 44, "MORPHING WAVETABLE OSCILLATOR", 6);
         box (a, 10, 296, 62, 286); box (a, 10, 296, 296, 446); box (a, 10, 240, 456, 690);
         a.knob ("coarse", 69, 101, 112, kOrange); a.knob ("fine", 194, 101, 44, kBlack);
@@ -475,6 +483,8 @@ public:
         for (const char* id : { "aslope", "afreq", "avoct", "asmooth", "ashape" }) addParam (bip (id, "CV Amount", 0.5f));
 
         Abs a (panel, 14, 2);
+
+        panel.dials = 1;
         a.text (170, 36, "TIDAL MODULATOR", 12);
         a.rotary ("range", 41, 100, 40, kBlack); a.rotary ("outmode", 373, 100, 40, kBlack); a.rotary ("ramp", 206, 231, 40, kBlack);
         a.text (94, 100, "RANGE", 6); a.text (318, 100, "OUTPUT", 6); a.text (206, 190, "RAMP", 6);
@@ -565,6 +575,8 @@ public:
         for (const char* id : { "matt1", "fatt1", "ratt1", "rtatt", "ratt2", "fatt2", "matt2" }) addParam (bip (id, "CV Amount", 0.5f));
 
         Abs a (panel, 18, 2);
+
+        panel.dials = 1;
         a.text (270, 34, "DUAL MULTIMODE FILTER", 11);
         a.knob ("drv1", 50, 121, 82, kWhite); a.knob ("reso1", 190, 111, 82, kWhite);
         a.knob ("reso2", 335, 111, 82, kWhite); a.knob ("drv2", 475, 121, 82, kWhite);

@@ -217,6 +217,7 @@ private:
     void build()
     {
         Abs a (panel, 80, 3);
+        panel.dials = 2;
         auto kg = [&a] (const char* id, int x, int y, int d, const char* l) { knob (a, id, x, y, d, l, kDark, kGold); };
         a.text (110, 20, "VCO 1", 9); a.text (318, 20, "VCO 2", 9); a.text (492, 20, "VCO MIXER", 8); a.text (668, 20, "HIGHPASS", 8);
         a.text (850, 20, "LOWPASS", 8); a.text (1375, 20, "ENVELOPE GEN. 2", 7);

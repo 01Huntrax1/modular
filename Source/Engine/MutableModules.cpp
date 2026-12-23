@@ -192,6 +192,7 @@ private:
     void buildPanel()
     {
         panels::Abs a (panel, 12, 2);
+        panel.dials = 1;
         a.text (180, 40, "MACRO OSC", 16);
         a.text (178, 96, "MODEL", 6); a.rotary ("model", 178, 135, 48, 0xff17171b);
         a.text (178, 190, "LPG COL", 6); a.knob ("lpgcolour", 178, 228, 44, 0xff17171b, 0xfff2f1ec);
@@ -364,6 +365,7 @@ private:
     void buildPanel()
     {
         panels::Abs a (panel, 16, 2);
+        panel.dials = 1;
         a.text (170, 30, "DIGITAL OSC", 16); a.text (385, 34, "49 MODELS", 7);
         panel.items.push_back ({ PanelLayout::Item::Kind::Param, "shape", 16, 68, 144 });
         a.text (240, 236, "MODEL SELECT", 7);
@@ -512,6 +514,7 @@ private:
     void buildPanel()
     {
         panels::Abs a (panel, 14, 2);
+        panel.dials = 1;
         a.text (208, 30, "RESONATOR", 16);
         a.rotary ("poly", 40, 96, 44, 0xff17171b); a.text (108, 96, "POLY", 7);
         a.rotary ("model", 374, 96, 44, 0xff17171b); a.text (298, 96, "MODE", 7);
@@ -675,6 +678,7 @@ private:
     void buildPanel()
     {
         panels::Abs a (panel, 18, 2);
+        panel.dials = 1;
         a.text (270, 30, "TEXTURE SYNTH", 16);
         a.button ("freeze", 50, 116, 50, false, 0xffb52250); a.text (50, 156, "FREEZE", 7);
         a.text (138, 78, "MODE", 6); a.rotary ("playback", 138, 116, 44, 0xff17171b);
@@ -958,6 +962,7 @@ private:
     void buildPanel()
     {
         panels::Abs a (panel, 10, 2);
+        panel.dials = 1;
         a.text (150, 30, "META MOD", 16);
         a.knob ("algorithm", 149, 192, 160, 0xfff2f1ec, 0xff17171b); a.text (149, 323, "ALGORITHM", 7);
         a.rotary ("carrier", 46, 379, 40, 0xff17171b); a.pill (112, 380, "INT. OSC");

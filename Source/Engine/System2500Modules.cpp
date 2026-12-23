@@ -44,6 +44,7 @@ public:
         addParam (ParamInfo::knob ("fm2", "FM 2", 0.0f, 1.0f, 0.0f));
         addParam (ParamInfo::knob ("pwm", "PWM", 0.0f, 1.0f, 0.0f));
         Abs a (panel, 16, 2);
+        panel.dials = 1;
         a.text (240, 34, "OSCILLATOR", 9); a.text (240, 56, "MODULE 1004", 9);
         a.knob ("coarse", 127, 142, 112, kSilver); a.knob ("fine", 352, 142, 84, kSilver);
         a.text (127, 243, "COARSE", 7); a.text (240, 243, "FREQUENCY", 7); a.text (352, 243, "FINE", 7);
@@ -118,6 +119,7 @@ public:
         addParam (ParamInfo::choice ("mode2", "Trigger Mode R", { "Single", "Multiple" }, 1));
         addParam (ParamInfo::choice ("manual2", "Manual Gate R", { "Off", "On" }, 0));
         Abs a (panel, 16, 2);
+        panel.dials = 1;
         a.text (240, 34, "DUAL ENVELOPE GENERATOR", 9); a.text (240, 56, "MODULE 1003", 9);
         const char* ids[4] = { "a", "id", "s", "fd" };
         const char* names[4] = { "ATTACK TIME", "INITIAL DECAY", "SUSTAIN LEVEL", "FINAL DECAY" };
@@ -182,6 +184,7 @@ public:
         addParam (ParamInfo::choice ("unmodbtn", "Unmod", { "Off", "On" }, 1));
         addParam (ParamInfo::choice ("modbtn", "Mod", { "Off", "On" }, 0));
         Abs a (panel, 16, 2);
+        panel.dials = 1;
         a.text (240, 34, "MODAMP", 9); a.text (240, 56, "MODULE 1005", 9);
         a.knob ("ampgain", 236, 138, 112, kSilver); a.text (236, 208, "AMPLIFIER GAIN", 7);
         a.knob ("unmodgain", 87, 222, 66, kSilver); a.text (87, 278, "UNMOD", 7); a.text (87, 293, "GAIN", 7);
@@ -247,6 +250,7 @@ public:
         addParam (ParamInfo::knob ("c2a", "C2>VCA", 0.0f, 1.0f, 0.0f));
         addParam (ParamInfo::choice ("mode", "VCA Response", { "Exp", "Lin" }, 0));
         Abs a (panel, 16, 2);
+        panel.dials = 1;
         a.text (240, 34, "FILTAMP", 9); a.text (240, 56, "MODULE 1006", 9);
         a.knob ("filter", 87, 138, 104, kSilver); a.knob ("res", 237, 138, 74, kSilver); a.knob ("amp", 387, 138, 104, kSilver);
         a.text (87, 208, "FILTER", 7); a.text (237, 193, "FILTER", 7); a.text (237, 208, "RESONANCE", 7); a.text (387, 208, "AMPLIFIER GAIN", 7);
@@ -311,6 +315,7 @@ public:
         addParam (ParamInfo::choice ("stepbtn", "Step", { "Off", "On" }, 0));
         addParam (ParamInfo::choice ("resetbtn", "Reset", { "Off", "On" }, 0));
         Abs a (panel, 32, 2);
+        panel.dials = 1;
         a.text (480, 18, "CLOCKED SEQUENTIAL CONTROL", 9); a.text (480, 40, "MODULE 1027", 9);
         a.knob ("rate", 88, 140, 104, kSilver); a.text (88, 226, "RATE", 7);
         a.text (38, 248, "LOW", 6); a.slide ("range", 64, 112, 248); a.text (140, 248, "HIGH", 6);

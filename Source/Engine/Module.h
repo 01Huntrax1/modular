@@ -113,6 +113,9 @@ struct PanelLayout
     bool values = true;             // Wertanzeige unter den Reglern (false: nur beim Ziehen)
     std::vector<Item> items;
     std::vector<Section> sections;
+    std::vector<std::vector<float>> strokes;   // Linienzuege fuer Schaubilder (x, y, x, y, ...)
+    // Skalen der Drehregler ohne eigene Angabe: 0 Punkte, 1 keine, 2 Zahlen rundum, 3 nur Anfang und Ende
+    int dials = 0;
     int plateX = 0, plateY = 0, plateW = 0, plateH = 0;   // heller Ausgangsblock (plateW = 0: keiner)
     std::vector<Section> plates;    // weitere helle Ausgangsbloecke (title unbenutzt)
     juce::String title, subtitle;

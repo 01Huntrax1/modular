@@ -42,6 +42,7 @@ public:
         addParam (ParamInfo::choice ("mode", "Range", { "Semitone", "Octave" }, 0));
         addParam (ParamInfo::knob ("width", "Width", 0.1f, 0.9f, 0.5f));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "OSCILLATOR DRIVER", 8); a.text (120, 68, "FREQUENCY", 7);
         a.knob ("freq", 118, 158, 100, kCap);
         a.text (44, 288, "SEMI", 6); a.slide ("mode", 82, 156, 288); a.text (195, 288, "OCTAVE", 6);
@@ -77,6 +78,7 @@ public:
         addParam (ParamInfo::choice ("range", "Range", { "LO", "32'", "16'", "8'", "4'", "2'" }, 3));
         addParam (ParamInfo::choice ("synctype", "Sync", { "Weak", "Off", "Strong" }, 1));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "OSCILLATOR", 9); a.text (120, 68, "FREQUENCY", 7);
         a.knob ("freq", 118, 159, 100, kCap);
         a.text (120, 238, "RANGE", 7); a.rotary ("range", 120, 326, 96, kCap);
@@ -138,6 +140,7 @@ public:
         addParam (ParamInfo::knob ("lpf", "Low Pass", 0.0f, 10.0f, 7.0f));
         addParam (ParamInfo::knob ("hpf", "High Pass", 0.0f, 10.0f, 2.0f));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "FILTERS", 9);
         a.text (120, 84, "LOW PASS", 7); a.knob ("lpf", 120, 161, 84, kCap);
         a.text (66, 232, "IN", 7); a.in ("lpin", 66, 270); a.text (172, 232, "OUT", 7); a.out ("lp", 172, 270);
@@ -181,6 +184,7 @@ public:
         for (int k = 1; k <= 3; ++k) addOutput ("out" + juce::String (k), "Out " + juce::String (k));
         for (int k = 1; k <= 3; ++k) addParam (ParamInfo::knob ("att" + juce::String (k), "Atten", 0.0f, 10.0f, 7.0f));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "ATTENUATORS", 9);
         const int ky[3] = { 158, 364, 569 }, jy3[3] = { 269, 471, 673 };
         for (int k = 0; k < 3; ++k)
@@ -218,6 +222,7 @@ public:
         for (int k = 1; k <= 3; ++k) addOutput ("mb" + juce::String (k), "Multiple 2");
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("att" + juce::String (k), "Atten", 0.0f, 10.0f, 7.0f));
         Abs a (panel, 21, 3);
+        panel.dials = 2;
         a.text (315, 48, "ATTENUATORS", 10); a.text (315, 118, "INPUTS", 7);
         const int x4[4] = { 88, 238, 388, 538 };
         for (int k = 0; k < 4; ++k)
@@ -273,6 +278,7 @@ public:
         for (int k = 1; k <= 4; ++k) addParam (ParamInfo::choice ("sw" + juce::String (k), "Switch", { "+", "Off", "-" }, 0));
         addParam (ParamInfo::knob ("atten", "Attenuator", 0.0f, 10.0f, 5.0f));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "OSCILLATOR", 8); a.text (120, 68, "CONTROLLER", 8);
         a.lever ("sw1", 68, 142, 190); a.text (96, 166, "1", 8); a.text (140, 166, "2", 8); a.lever ("sw2", 169, 142, 190);
         a.lever ("sw3", 68, 280, 328); a.text (96, 304, "3", 8); a.text (140, 304, "4", 8); a.lever ("sw4", 169, 280, 328);
@@ -316,6 +322,7 @@ public:
         addOutput ("out", "Out"); addOutput ("out2", "Out");
         for (int k = 1; k <= 3; ++k) addParam (offOn ("sel" + juce::String (k), "Select " + juce::String (k)));
         Abs a (panel, 8, 3);
+        panel.dials = 2;
         a.text (120, 48, "SEQUENTIAL SWITCH", 8); a.text (120, 112, "TRIGGER OUTPUTS", 6);
         const int xs[3] = { 42, 119, 196 };
         for (int k = 0; k < 3; ++k)
@@ -373,6 +380,7 @@ public:
         addParam (ParamInfo::knob ("time1", "Time 1", 0.04f, 4.0f, 0.25f, "s", 0.4f));
         addParam (ParamInfo::knob ("time2", "Time 2", 0.04f, 4.0f, 0.25f, "s", 0.4f));
         Abs a (panel, 21, 3);
+        panel.dials = 2;
         a.text (315, 48, "INTERFACE", 10); a.text (314, 90, "SENSITIVITY", 6); a.knob ("sens", 314, 158, 78, kCap);
         a.text (128, 128, "AUDIO IN", 6); a.in ("audio", 128, 166);
         a.text (498, 128, "V-TRIG OUT", 6); a.out ("vt1", 459, 166); a.out ("vt2", 537, 166); a.hline (482, 514, 166);
@@ -457,6 +465,8 @@ public:
         for (int k = 1; k <= 9; ++k) addParam (offOn ("set" + juce::String (k), "Set " + juce::String (k)));
 
         Abs a (panel, 56, 3);
+
+        panel.dials = 2;
         a.text (838, 48, "SEQUENTIAL CONTROLLER", 11);
         a.text (90, 62, "OSCILLATOR", 6);
         a.hline (10, 170, 78); a.hline (10, 170, 538); a.vline (170, 78, 538); a.vline (10, 78, 538);

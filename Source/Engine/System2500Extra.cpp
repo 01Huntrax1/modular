@@ -49,6 +49,7 @@ public:
             addParam (offOn ("manual" + x, "Manual Gate"));
         }
         Abs a (panel, 16, 2);
+        panel.dials = 1;
         a.text (240, 24, "DUAL ENVELOPE GENERATOR", 9); a.text (240, 46, "MODULE 1033", 9);
         const char* ids[5] = { "dly", "a", "id", "s", "fd" };
         const char* names[5] = { "GATE DELAY", "ATTACK TIME", "INITIAL DECAY", "SUSTAIN LEVEL", "FINAL DECAY" };
@@ -119,6 +120,8 @@ public:
         addParam (ParamInfo::choice ("cross", "Clock A to B", { "On", "Off" }, 1));
 
         Abs a (panel, 16, 2);
+
+        panel.dials = 1;
         a.text (240, 16, "SAMPLE & HOLD /", 9); a.text (240, 36, "RANDOM VOLTAGE", 9); a.text (240, 56, "MODULE 1036", 9);
         for (int k = 0; k < 2; ++k)
         {
@@ -195,6 +198,8 @@ public:
         addParam (ParamInfo::knob ("qmod", "Q CV", 0.0f, 1.0f, 0.0f));
 
         Abs a (panel, 16, 2);
+
+        panel.dials = 1;
         a.text (240, 20, "MULTIMODE FILTER / RESONATOR", 8); a.text (240, 42, "MODULE 1047", 9);
         a.knob ("coarse", 239, 139, 104, kSilver); a.text (239, 210, "COARSE", 7); a.text (239, 238, "FREQUENCY", 7);
         a.knob ("fine", 88, 238, 68, kSilver); a.text (88, 292, "FINE", 7);
@@ -257,6 +262,8 @@ public:
         addParam (ParamInfo::choice ("count", "Counter", { "Off", "2", "3", "4", "5", "6", "7", "8" }, 7));
 
         Abs a (panel, 24, 2);
+
+        panel.dials = 1;
         a.text (260, 24, "MIX-SEQUENCER", 10); a.text (260, 48, "MODULE 1050", 9);
         const int ry[8] = { 99, 165, 233, 301, 369, 437, 504, 571 };
         for (int k = 0; k < 8; ++k)

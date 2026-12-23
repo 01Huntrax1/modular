@@ -150,5 +150,5 @@ here, panels are original drawings and the modules carry generic names (see `THI
 - Kleine LEDs an den Ausgängen zeigen das Signal (grün positiv, rot negativ)
 
 ## Entwicklung
-`ModularAudit [Modul-ID ...]` prüft alle Module auf wirkungslose Regler, ungültige Werte, hohe Pegel und Rechenzeit.
+`ModularRender <ordner>` zeichnet jede Frontplatte als PNG; `ModularAudit [Modul-ID ...]` prüft alle Module auf wirkungslose Regler, ungültige Werte, hohe Pegel und Rechenzeit.
 Treffer sind Hinweise, keine sicheren Fehler (z. B. wenn ein Regler nur mit bestimmter Verkabelung wirkt).

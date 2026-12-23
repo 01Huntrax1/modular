@@ -161,7 +161,8 @@ public:
             g.fillEllipse (c.x - cr, c.y - cr, cr * 2.0f, cr * 2.0f);
         }
 
-        // Wertbogen am Rand; bei Reglern mit Mittelstellung von der Mitte aus
+        // Wertbogen am Rand (nicht bei nachgebauten Frontplatten, dort steht die aufgedruckte Skala)
+        if (! (bool) slider.getProperties().getWithDefault ("plain", false))
         {
             const float ar = radius + 1.8f;
             const bool bipolar = slider.getMinimum() < 0.0 && std::abs (slider.getMinimum() + slider.getMaximum()) < 1.0e-6;

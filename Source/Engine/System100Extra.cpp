@@ -53,6 +53,8 @@ public:
         lvl ("vcamod1", "Mod 1", 10.0f); lvl ("vcamod2", "Mod 2", 0.0f);
 
         Abs a (panel, 16, 1);
+
+        panel.dials = 3;
         a.pill (119, 28, "VCO"); a.pill (239, 28, "VCF"); a.pill (358, 28, "VCA");
         a.vline (161, 30, 715); a.vline (317, 30, 715);
         a.text (44, 48, "PW MOD", 6); a.text (119, 48, "VCO OUT", 6);
@@ -126,6 +128,8 @@ public:
         addParam (ParamInfo::knob ("phlvl", "Phones Level", 0.0f, 10.0f, 7.0f));
 
         Abs a (panel, 16, 1);
+
+        panel.dials = 3;
         a.pill (240, 24, "OUTPUT MIXER");
         const int xs[4] = { 46, 174, 302, 429 };
         for (int k = 0; k < 4; ++k)
@@ -200,6 +204,8 @@ public:
         addParam (ParamInfo::knob ("vneg", "-10V", 0.0f, 10.0f, 5.0f));
 
         Abs a (panel, 16, 1);
+
+        panel.dials = 3;
         const int xs[4] = { 43, 117, 193, 268 };
         for (int m = 0; m < 2; ++m)
         {
@@ -267,6 +273,7 @@ public:
             addParam (ParamInfo::knob ("mpxt" + s, "MPX", 0.0f, 3.0f, 0.6f, "s", 0.4f));
         }
         Abs a (panel, 16, 1);
+        panel.dials = 3;
         for (int k = 0; k < 2; ++k)
         {
             const int x0 = k * 210;
@@ -320,6 +327,8 @@ public:
             for (const char* c : { "b", "c", "d" }) addOutput (c + juce::String (k), "Multiple " + juce::String (k));
 
         Abs a (panel, 16, 1);
+
+        panel.dials = 3;
         const int gx[4] = { 58, 297, 58, 297 }, gy[4] = { 82, 82, 217, 217 };
         for (int k = 0; k < 4; ++k)
         {

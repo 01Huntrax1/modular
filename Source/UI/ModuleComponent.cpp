@@ -1,4 +1,5 @@
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "DialScales.h"
 #include "ModuleComponent.h"
 #include "PatchCanvas.h"
 #include "Look.h"
@@ -666,6 +667,7 @@ void ModuleComponent::layoutCustom()
                     c.slider->setPopupDisplayEnabled (true, true, nullptr);
                     c.slider->getProperties().set ("cap", (int64) it.cap);
                     c.slider->getProperties().set ("pointer", (int64) it.pointer);
+                    c.slider->getProperties().set ("plain", true);
                     c.slider->setBounds (it.x, it.y, it.w, it.h);
                     c.slider->setVisible (true);
                 }
@@ -850,6 +852,121 @@ ModuleComponent::PortHit ModuleComponent::hitTestPort (Point<float> p) const
     return {};
 }
 
+namespace
+{
+/** Kleine Wellenzeichen fuer Skalen. */
+void drawWaveSign (Graphics& g, const String& name, float x, float y)
+{
+    Path p;
+    auto line = [&p, x, y] (std::initializer_list<float> v)
+    {
+        auto it = v.begin();
+        for (bool first = true; it != v.end(); first = false)
+        {
+            const float px = x + *it++, py = y + *it++;
+            if (first) p.startNewSubPath (px, py); else p.lineTo (px, py);
+        }
+    };
+    if (name == "tri")        line ({ -4, 2, 0, -3, 4, 2 });
+    else if (name == "shark") line ({ -4, 2, 1, -3, 1, 0, 4, 2 });
+    else if (name == "saw")   line ({ -4, 2, 3, -3, 3, 2 });
+    else if (name == "sq")    line ({ -4, 2, -4, -3, 0, -3, 0, 2, 4, 2 });
+    else if (name == "wide")  line ({ -4, 2, -4, -3, -1, -3, -1, 2, 4, 2 });
+    else if (name == "narrow") line ({ -4, 2, -4, -3, -2.5f, -3, -2.5f, 2, 4, 2 });
+    else if (name == "noise") line ({ -4, 0, -3, -3, -1, 2, 0, -2, 1, 3, 3, -3, 4, 0 });
+    else                      line ({ -4, 0, -3, -2, -2, -3, -1, -2, 0, 0, 1, 2, 2, 3, 3, 2, 4, 0 });
+    g.strokePath (p, PathStrokeType (0.9f));
+}
+}
+
+void ModuleComponent::paintDials (Graphics& g)
+{
+    const Colour ink (custom->ink);
+    const float pi = MathConstants<float>::pi;
+    for (const auto& it : custom->items)
+    {
+        if (it.kind != mod::PanelLayout::Item::Kind::Param || (it.style != 8 && it.style != 5)) continue;
+        const int index = module.findParam (it.id);
+        if (index < 0) continue;
+        const float cx = (float) it.x + (float) it.w * 0.5f, cy = (float) it.y + (float) it.h * 0.5f;
+        const float half = (float) jmin (it.w, it.h) * 0.5f;
+        String spec = ui::dialScale (module.typeId, it.id);
+
+        juce::Slider* slider = nullptr;
+        for (const auto& c : controls)
+            if (c.paramIndex == index) slider = c.slider.get();
+
+        if (spec.isEmpty() && it.style == 8 && custom->dials >= 2 && slider != nullptr)
+        {
+            const auto& info = module.paramInfo (index);
+            const bool bipolar = info.min < 0.0f;
+            const double mid = slider->proportionOfLengthToValue (0.5);
+            const bool linear = std::abs (mid - 0.5 * (info.min + info.max)) < 0.01 * (info.max - info.min);
+            const bool plainRange = linear && (bipolar ? info.min == -info.max
+                                                       : info.min == 0.0f && (info.max == 1.0f || info.max == 10.0f));
+            if (custom->dials == 3)  spec = bipolar ? "-||+" : "0||||||||||10";
+            else if (! plainRange)   spec = it.w >= 30 ? "=5" : "=3";
+            else if (bipolar)        spec = it.w >= 36 ? "-5|-4|-3|-2|-1|0|1|2|3|4|5" : "-||0||+";
+            else if (it.w >= 36)     spec = "0|1|2|3|4|5|6|7|8|9|10";
+            else if (it.w >= 24)     spec = "0||2||4||6||8||10";
+            else                     spec = "0|||||10";
+        }
+
+        if (spec.isEmpty())
+        {
+            if (it.style == 8 && custom->dials == 0)
+            {
+                g.setColour (ink.withAlpha (0.6f));
+                for (int k = 0; k <= 10; ++k)
+                {
+                    const float a = pi * (-0.8f + 1.6f * (float) k / 10.0f);
+                    g.fillEllipse (cx + std::sin (a) * (half + 0.5f) - 0.7f, cy - std::cos (a) * (half + 0.5f) - 0.7f, 1.4f, 1.4f);
+                }
+            }
+            continue;
+        }
+
+        auto parts = StringArray::fromTokens (spec, "|", "");
+        if (spec.startsWithChar ('=') && slider != nullptr)
+        {
+            const int count = jmax (2, spec.substring (1).getIntValue());
+            parts.clear();
+            for (int k = 0; k < count; ++k)
+            {
+                const double v = slider->proportionOfLengthToValue ((double) k / (double) (count - 1));
+                const double a = std::abs (v);
+                if (it.id == "width")  parts.add (String (roundToInt (v * 100.0)));
+                else if (a >= 1000.0)  parts.add (String (roundToInt (v / 1000.0)) + "k");
+                else if (a >= 10.0 || a == 0.0) parts.add (String (roundToInt (v)));
+                else if (a >= 1.0)     parts.add (String (v, 1).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."));
+                else if (a >= 0.095)   parts.add (String (v, 1).replace ("0.", "."));
+                else                   parts.add (String (v, 3).trimCharactersAtEnd ("0").replace ("0.", "."));
+            }
+        }
+        const int n = parts.size();
+        if (n < 2) continue;
+        // Drehschalter: dieselben Winkel wie die Rastungen
+        const float step = it.style == 5 ? jmin (pi * 1.5f / (float) (n - 1), pi * 0.25f) : pi * 1.6f / (float) (n - 1);
+        const float first = -step * (float) (n - 1) * 0.5f;
+        const float tick = it.style == 5 ? half - 1.0f : half;
+        g.setFont (FontOptions (6.0f, Font::bold));
+        for (int k = 0; k < n; ++k)
+        {
+            const float a = first + step * (float) k;
+            const float sn = std::sin (a), cs = std::cos (a);
+            g.setColour (ink.withAlpha (0.75f));
+            g.drawLine (cx + sn * (tick - 1.5f), cy - cs * (tick - 1.5f), cx + sn * (tick + 1.0f), cy - cs * (tick + 1.0f), 0.8f);
+            const auto& text = parts[k];
+            if (text.isEmpty()) continue;
+            const float r = tick + 4.5f + (float) jmax (0, text.length() - 2) * 1.6f * std::abs (sn);
+            const float tx = cx + sn * r, ty = cy - cs * r;
+            g.setColour (ink);
+            if (text.startsWithChar ('^')) drawWaveSign (g, text.substring (1), tx, ty);
+            else g.drawText (text, Rectangle<float> (tx - 16.0f, ty - 4.0f, 32.0f, 8.0f), Justification::centred, false);
+        }
+    }
+}
+
 void ModuleComponent::paintCustom (Graphics& g)
 {
     const int w = getWidth(), h = getHeight();
@@ -915,19 +1032,14 @@ void ModuleComponent::paintCustom (Graphics& g)
     // Trennlinien, Skalen und freie Beschriftung
     g.setColour (cream.withAlpha (0.75f));
     for (const auto& l : custom->lines) g.fillRect (l.x, l.y, l.w, l.h);
-    for (const auto& it : custom->items)
+    for (const auto& line : custom->strokes)
     {
-        if (it.kind != mod::PanelLayout::Item::Kind::Param || (it.style != 8 && it.style != 5)) continue;
-        const float cx = (float) it.x + (float) it.w * 0.5f, cy = (float) it.y + (float) it.h * 0.5f;
-        const float r = (float) jmin (it.w, it.h) * 0.5f + 0.5f;
-        if (it.style != 8) continue;
-        g.setColour (cream.withAlpha (0.6f));
-        for (int k = 0; k <= 10; ++k)
-        {
-            const float a = MathConstants<float>::pi * (-0.8f + 1.6f * (float) k / 10.0f);
-            g.fillEllipse (cx + std::sin (a) * r - 0.7f, cy - std::cos (a) * r - 0.7f, 1.4f, 1.4f);
-        }
+        Path path;
+        for (size_t k = 0; k + 1 < line.size(); k += 2)
+            if (k == 0) path.startNewSubPath (line[0], line[1]); else path.lineTo (line[k], line[k + 1]);
+        g.strokePath (path, PathStrokeType (1.0f));
     }
+    paintDials (g);
     for (const auto& t : custom->texts)
     {
         g.setFont (FontOptions ((float) t.size, Font::bold));
