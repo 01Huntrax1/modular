@@ -271,6 +271,9 @@ juce::var Patch::toVar() const
         for (int i = 0; i < m->numParams(); ++i)
             po->setProperty (m->paramInfo (i).id, m->getParam (i));
         o->setProperty ("params", juce::var (po));
+        const auto extra = m->getExtraState();
+        if (extra.isNotEmpty())
+            o->setProperty ("state", extra);
         mods.add (juce::var (o));
     }
     root->setProperty ("modules", mods);
@@ -309,6 +312,13 @@ bool Patch::fromVar (const juce::var& v)
                                      (float) (double) mv.getProperty ("y", 0.0),
                                      (int) mv.getProperty ("id", -1));
         if (newId < 0) continue;
+
+        if (auto* m = getModule (newId))
+        {
+            const auto extra = mv.getProperty ("state", {}).toString();
+            if (extra.isNotEmpty())
+                m->setExtraState (extra);
+        }
 
         if (auto* m = getModule (newId))
             if (auto* po = mv.getProperty ("params", {}).getDynamicObject())

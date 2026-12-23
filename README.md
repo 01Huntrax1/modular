@@ -98,6 +98,11 @@ Kick Groove, Kick Performer, Distortion Matrix, Stereo Multi FX, DSP Space, Dual
 FM Donut III, Piston Table, Tidal Modulator, Dual Multimode Filter, Complex Waveform 259, Complex Waveform 261,
 Suitcase Synth, Dual Filter Mono, Studio 15, Azure Duo (the last four are 79-80 HP wide).
 
+*Further studio modules*: Mini Oscillator / VCA / Mixer / Filter, Starve Filter, EG-20 dual envelope, Keyboard Interface,
+Frequency Shifter, Signal Processor 20, VCF-20 dual filter, VCO-20 dual oscillator, 12 Stage Phaser, Dual Oscillator 1023,
+Triple Peak Filter and a Sampler (record, load/save/export audio files; the sample is stored inside the patch,
+max. 2^20 frames, about 21 s at 48 kHz, 16 bit).
+
 **Semi-Modular** (60 HP / 3U panels of 900 x 380 px with the same control sizes as the rest of the rack; own code and
 panels, names deliberately altered because the originals are trademarks): *Mama-32* (mono synth with 16-step
 sequencer, patch bay), *DFM Drummer* (percussion synth, 8-step pitch/velocity sequencer, VCO FM and sync),

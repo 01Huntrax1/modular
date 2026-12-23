@@ -172,6 +172,20 @@ public:
     void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float pos, float minPos, float maxPos,
                            juce::Slider::SliderStyle style, juce::Slider& s) override
     {
+        if (style == juce::Slider::LinearHorizontal)
+        {
+            const float cy = (float) y + (float) height * 0.5f;
+            g.setColour (juce::Colour (0xff050506));
+            g.fillRoundedRectangle ((float) x + 3.0f, cy - 3.0f, (float) width - 6.0f, 6.0f, 3.0f);
+            const juce::Rectangle<float> knob (pos - 6.0f, cy - 9.0f, 12.0f, 18.0f);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xffdedee2), knob.getX(), knob.getY(),
+                                                     juce::Colour (0xff77777f), knob.getX(), knob.getBottom(), false));
+            g.fillRoundedRectangle (knob, 2.5f);
+            g.setColour (juce::Colours::black.withAlpha (0.7f));
+            g.drawRoundedRectangle (knob, 2.5f, 1.0f);
+            g.fillRect (pos - 0.5f, cy - 7.0f, 1.0f, 14.0f);
+            return;
+        }
         if (style != juce::Slider::LinearVertical)
         {
             juce::LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, pos, minPos, maxPos, style, s);

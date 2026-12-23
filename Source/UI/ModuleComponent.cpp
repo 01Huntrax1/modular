@@ -1,3 +1,4 @@
+#include <juce_audio_utils/juce_audio_utils.h>
 #include "ModuleComponent.h"
 #include "PatchCanvas.h"
 #include "Look.h"
@@ -8,6 +9,134 @@ using namespace juce;
 // ---------------------------------------------------------------------------
 // Oszilloskop-Anzeige
 // ---------------------------------------------------------------------------
+/** Wellenform-Anzeige des Samplers mit Start-, End- und Loop-Markierung sowie den Datei-Tasten. */
+class ModuleComponent::SamplerView : public Component, private Timer
+{
+public:
+    SamplerView (mod::SamplerModule& m, PatchCanvas& c) : sampler (m), canvas (c), moduleId (m.id)
+    {
+        setInterceptsMouseClicks (false, true);
+        for (auto* b : { &load, &save, &exportButton })
+            addAndMakeVisible (*b);
+        load.onClick = [this] { openFile(); };
+        save.onClick = [this] { saveFile (false); };
+        exportButton.onClick = [this] { saveFile (true); };
+        startTimerHz (30);
+    }
+
+    void resized() override
+    {
+        // Positionen in Panel-Koordinaten (die Komponente deckt das ganze Modul ab)
+        load.setBounds (141, 82, 37, 20);
+        save.setBounds (179, 82, 37, 20);
+        exportButton.setBounds (218, 82, 42, 20);
+    }
+
+    void paint (Graphics& g) override
+    {
+        const Rectangle<float> b (347.0f, 76.0f, 203.0f, 101.0f);
+        g.setColour (Colour (0xff23261f));
+        g.fillRoundedRectangle (b.expanded (3.0f), 4.0f);
+        g.setColour (Colour (0xff8d9483));
+        g.fillRect (b);
+
+        std::array<float, 101> peaks {};
+        float start = 0, end = 1, loop = 0, play = -1;
+        bool recording = false;
+        sampler.getView (peaks.data(), (int) peaks.size(), start, end, loop, play, recording);
+
+        g.setColour (Colour (0xff1c2416));
+        for (int i = 0; i < (int) peaks.size(); ++i)
+        {
+            const float h = jlimit (0.5f, b.getHeight() * 0.48f, peaks[(size_t) i] * b.getHeight() * 0.48f);
+            g.fillRect (b.getX() + 2.0f * (float) i, b.getCentreY() - h, 1.6f, 2.0f * h);
+        }
+
+        auto marker = [&] (float x, Colour c)
+        {
+            if (x < 0.0f || x > 1.0f) return;
+            g.setColour (c);
+            g.fillRect (b.getX() + x * (b.getWidth() - 1.5f), b.getY(), 1.5f, b.getHeight());
+        };
+        marker (start, Colour (0xff1d6b2a));
+        marker (end, Colour (0xffa02828));
+        marker (loop, Colour (0xff2448a8));
+        marker (play, Colours::white);
+
+        if (recording)
+        {
+            g.setColour (Colour (0xffd8303c));
+            g.fillEllipse (b.getRight() - 14.0f, b.getY() + 5.0f, 9.0f, 9.0f);
+        }
+    }
+
+private:
+    void timerCallback() override { repaint (340, 70, 218, 114); }
+
+    static mod::SamplerModule* find (PatchCanvas* c, int id)
+    {
+        return c == nullptr ? nullptr : dynamic_cast<mod::SamplerModule*> (c->getProcessor().getPatch().getModule (id));
+    }
+
+    void openFile()
+    {
+        chooser = std::make_unique<FileChooser> ("Sample laden", File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+        Component::SafePointer<PatchCanvas> safe (&canvas);
+        chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
+                              [safe, id = moduleId] (const FileChooser& fc)
+        {
+            auto* m = find (safe.getComponent(), id);
+            if (m == nullptr || fc.getResult() == File()) return;
+
+            AudioFormatManager formats;
+            formats.registerBasicFormats();
+            std::unique_ptr<AudioFormatReader> reader (formats.createReaderFor (fc.getResult()));
+            if (reader == nullptr || reader->lengthInSamples <= 0)
+            {
+                NativeMessageBox::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Sample laden",
+                                                       "Die Datei konnte nicht gelesen werden.");
+                return;
+            }
+            const int n = (int) jmin (reader->lengthInSamples, (int64) mod::SamplerModule::kMaxFrames);
+            AudioBuffer<float> data (2, n);
+            reader->read (&data, 0, n, 0, true, true);
+            m->setSample (data, reader->sampleRate);
+        });
+    }
+
+    void saveFile (bool regionOnly)
+    {
+        chooser = std::make_unique<FileChooser> (regionOnly ? "Ausschnitt exportieren" : "Sample speichern",
+                                                 File(), "*.wav");
+        Component::SafePointer<PatchCanvas> safe (&canvas);
+        chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::warnAboutOverwriting,
+                              [safe, id = moduleId, regionOnly] (const FileChooser& fc)
+        {
+            auto* m = find (safe.getComponent(), id);
+            if (m == nullptr || fc.getResult() == File()) return;
+
+            AudioBuffer<float> data;
+            double rate = 48000.0;
+            if (! m->copySample (data, rate, regionOnly)) return;
+
+            const auto file = fc.getResult().withFileExtension ("wav");
+            file.deleteFile();
+            std::unique_ptr<OutputStream> stream (file.createOutputStream());
+            if (stream == nullptr) return;
+            WavAudioFormat wav;
+            if (auto writer = wav.createWriterFor (stream, AudioFormatWriterOptions().withSampleRate (rate)
+                                                               .withNumChannels (2).withBitsPerSample (24)))
+                writer->writeFromAudioSampleBuffer (data, 0, data.getNumSamples());
+        });
+    }
+
+    mod::SamplerModule& sampler;
+    PatchCanvas& canvas;
+    const int moduleId;
+    TextButton load { "Load" }, save { "Save" }, exportButton { "Export" };
+    std::unique_ptr<FileChooser> chooser;
+};
+
 class ModuleComponent::ScopeView : public Component, private Timer
 {
 public:
@@ -343,6 +472,11 @@ void ModuleComponent::buildControls()
         scopeView = std::make_unique<ScopeView> (*scope);
         addAndMakeVisible (*scopeView);
     }
+    if (auto* sampler = dynamic_cast<mod::SamplerModule*> (&module))
+    {
+        samplerView = std::make_unique<SamplerView> (*sampler, canvas);
+        addAndMakeVisible (*samplerView);
+    }
 }
 
 int ModuleComponent::gridCols() const { return jmax (1, (panelW - 16) / cellW); }
@@ -409,7 +543,15 @@ void ModuleComponent::layoutCustom()
             {
                 if (c.paramIndex != pi) continue;
                 const int w = it.w > 0 ? it.w : custom->cell;
-                if (c.slider && it.style == 8)
+                if (c.slider && it.style == 9)
+                {
+                    c.slider->setSliderStyle (Slider::LinearHorizontal);
+                    c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
+                    c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                    c.slider->setBounds (it.x, it.y, it.w, it.h);
+                    c.slider->setVisible (true);
+                }
+                else if (c.slider && it.style == 8)
                 {
                     c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
                     c.slider->setPopupDisplayEnabled (true, true, nullptr);
@@ -485,6 +627,12 @@ void ModuleComponent::layoutCustom()
         }
     }
     totalHeight = moduleHeight;
+
+    if (samplerView != nullptr)
+    {
+        samplerView->setBounds (0, 0, panelW, moduleHeight);
+        samplerView->toBack();   // Regler und Schalter bleiben bedienbar
+    }
 }
 
 void ModuleComponent::layoutControls()

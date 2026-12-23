@@ -97,6 +97,11 @@ struct Abs
     {
         add (K::Param, id, X / 2 - 14, Y0 / 2 - 6, 28, (Y1 - Y0) / 2 + 12, 1, cap);
     }
+    /** Waagerechter Fader von X0 bis X1. */
+    void hfader (const juce::String& id, int X0, int X1, int Y, uint32_t cap = 0)
+    {
+        add (K::Param, id, X0 / 2 - 6, Y / 2 - 11, (X1 - X0) / 2 + 12, 22, 9, cap);
+    }
     /** Senkrechter Hebel; bottomFirst: erste Stellung liegt unten. */
     void lever (const juce::String& id, int X, int Y0, int Y1, bool bottomFirst = false)
     {

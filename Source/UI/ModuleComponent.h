@@ -51,6 +51,7 @@ private:
     };
 
     class ScopeView;
+    class SamplerView;
 
     void buildControls();
     void layoutControls();
@@ -64,6 +65,7 @@ private:
     mod::Module& module;
     std::vector<ParamControl> controls;
     std::unique_ptr<ScopeView> scopeView;
+    std::unique_ptr<SamplerView> samplerView;
     const mod::PanelLayout* custom = nullptr;   // freies Layout (z. B. Synth-Module), sonst automatisches Raster
     std::vector<juce::Point<float>> customIn, customOut;
     juce::Point<int> dragOffset;

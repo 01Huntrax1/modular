@@ -29,11 +29,26 @@ void registerExtraModules1 (std::vector<ModuleType>&);
 void registerExtraModules2 (std::vector<ModuleType>&);
 void registerExtraModules3 (std::vector<ModuleType>&);
 void registerExtraModules4 (std::vector<ModuleType>&);
+void registerExtraModules5 (std::vector<ModuleType>&);
+void registerSampler (std::vector<ModuleType>&);
 void registerSemiModularModules (std::vector<ModuleType>&);
 void registerNeutronModule (std::vector<ModuleType>&);
 void registerMutableModules (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
+class SamplerModule : public Module
+{
+public:
+    using Module::Module;
+    static constexpr int kMaxFrames = 1 << 20;   // gut 21 s bei 48 kHz
+
+    virtual void setSample (const juce::AudioBuffer<float>& data, double rate) = 0;
+    /** Kopiert das Sample (regionOnly: nur Start bis Ende). False, wenn leer. */
+    virtual bool copySample (juce::AudioBuffer<float>& dest, double& rate, bool regionOnly) const = 0;
+    /** Fuer die Anzeige: Spitzenwerte und Markierungen (0..1). */
+    virtual void getView (float* peaks, int numPeaks, float& start, float& end, float& loop, float& playPos, bool& recording) const = 0;
+};
+
 class ScopeModule : public Module
 {
 public:

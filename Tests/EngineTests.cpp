@@ -1175,6 +1175,79 @@ void testSystemModules()
     }
 }
 
+void testPaket5()
+{
+    std::printf ("Paket 5\n");
+    struct N { const char* type; const char* in; const char* out; };
+    for (auto t : { N { "x_mini_vco", "", "out" }, N { "x_vco20", "", "mix" }, N { "x_vco1023", "", "outa" }, N { "x_mini_vcf", "in", "out" },
+                    N { "x_starve", "in", "out" }, N { "x_vcf20", "hpin", "mix" }, N { "x_peakfilter", "in1", "mix" }, N { "x_eg20", "gate1", "out1" },
+                    N { "x_mini_vca", "in", "out" }, N { "x_mini_mix", "in1", "out" }, N { "x_kbd958", "", "" }, N { "x_esp", "in", "bpf" },
+                    N { "x_fshift", "in", "mix1" }, N { "x_phaser12", "inl", "outr" } })
+    {
+        if (juce::String (t.out).isEmpty()) continue;
+        Rig r;
+        const int m = r.patch.addModule (t.type);
+        CHECK (m >= 0);
+        if (juce::String (t.type) == "x_mini_vca") r.patch.setParam (m, "volt", 5.0f);
+        if (juce::String (t.in).isNotEmpty())
+        {
+            const bool gate = juce::String (t.type) == "x_eg20";   // braucht ein langsames Gate
+            const int v = r.patch.addModule (gate ? "lfo" : "vco");
+            if (gate) { r.patch.setParam (v, "rate", 4.0f); r.patch.setParam (v, "unipolar", 1.0f); }
+            r.patch.connect (v, gate ? "square" : "saw", m, t.in);
+        }
+        addCleanOutput (r.patch, m, t.out);
+        r.render (24000);
+        const float rr = rms (r.L, 0, 24000);
+        std::printf ("  %s %s rms %.4f\n", t.type, t.out, rr);
+        CHECK (allFinite (r.L));
+        CHECK (rr > 0.005f && peak (r.L) < 4.0f);
+    }
+    {   // Sampler: aufnehmen, abspielen, mit dem Patch speichern
+        Rig r;
+        const int v = r.patch.addModule ("vco");
+        const int m = r.patch.addModule ("x_sampler");
+        r.patch.connect (v, "saw", m, "l");
+        addCleanOutput (r.patch, m, "outl");
+        r.patch.setParam (m, "record", 1.0f);
+        r.render (9600);
+        r.patch.setParam (m, "record", 0.0f);
+        r.render (960);
+        auto* s = dynamic_cast<SamplerModule*> (r.patch.getModule (m));
+        CHECK (s != nullptr);
+        juce::AudioBuffer<float> copy;
+        double rate = 0.0;
+        CHECK (s->copySample (copy, rate, false));
+        CHECK (copy.getNumSamples() > 8000 && copy.getMagnitude (0, copy.getNumSamples()) > 0.3f);
+
+        r.patch.setParam (m, "mode", 2.0f);   // Drone
+        r.patch.setParam (m, "loopon", 1.0f);
+        r.render (24000);
+        CHECK (allFinite (r.L));
+        CHECK (rms (r.L, 0, 24000) > 0.05f);
+
+        const auto saved = r.patch.toVar();
+        Rig r2;
+        CHECK (r2.patch.fromVar (saved));
+        bool found = false;
+        for (const auto& mod : r2.patch.getModules())
+            if (auto* s2 = dynamic_cast<SamplerModule*> (mod.get()))
+            {
+                juce::AudioBuffer<float> again;
+                found = s2->copySample (again, rate, false) && again.getNumSamples() == copy.getNumSamples();
+            }
+        CHECK (found);
+
+        r.patch.setParam (m, "start", 0.25f);
+        r.patch.setParam (m, "end", 0.75f);
+        r.patch.setParam (m, "crop", 1.0f);
+        r.render (960);
+        juce::AudioBuffer<float> cropped;
+        CHECK (s->copySample (cropped, rate, false));
+        CHECK (std::abs (cropped.getNumSamples() - copy.getNumSamples() / 2) < 4);
+    }
+}
+
 void testSemiModular()
 {
     std::printf ("Semi-modular synths\n");
@@ -1242,6 +1315,7 @@ int main()
     testMutableModules();
     testSystemModules();
     testSemiModular();
+    testPaket5();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -138,6 +138,9 @@ public:
     virtual void prepare (double sr) { sampleRate = sr; }
     virtual void process (int numSamples) = 0;
     virtual void reset() {}
+    /** Zusaetzlicher Zustand ausserhalb der Parameter (z. B. ein Sample); wird mit dem Patch gespeichert. */
+    virtual juce::String getExtraState() const { return {}; }
+    virtual void setExtraState (const juce::String&) {}
     /** Spalten des Regler-Rasters im Editor. */
     virtual int uiColumns() const { return 3; }
     /** Eigenes Frontplatten-Layout; nullptr = automatisches Raster. */
