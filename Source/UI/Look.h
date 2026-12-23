@@ -161,6 +161,20 @@ public:
             g.fillEllipse (c.x - cr, c.y - cr, cr * 2.0f, cr * 2.0f);
         }
 
+        // Wertbogen am Rand; bei Reglern mit Mittelstellung von der Mitte aus
+        {
+            const float ar = radius + 1.8f;
+            const bool bipolar = slider.getMinimum() < 0.0 && std::abs (slider.getMinimum() + slider.getMaximum()) < 1.0e-6;
+            const float from = bipolar ? (startAngle + endAngle) * 0.5f : startAngle;
+            juce::Path track, value;
+            track.addCentredArc (c.x, c.y, ar, ar, 0.0f, startAngle, endAngle, true);
+            value.addCentredArc (c.x, c.y, ar, ar, 0.0f, juce::jmin (from, angle), juce::jmax (from, angle), true);
+            g.setColour (juce::Colour (0xff6a6a72).withAlpha (0.45f));
+            g.strokePath (track, juce::PathStrokeType (1.6f));
+            g.setColour (juce::Colour (0xffffa53d));
+            g.strokePath (value, juce::PathStrokeType (1.6f));
+        }
+
         // Zeiger
         g.setColour (ptrArgb != 0 ? juce::Colour (ptrArgb)
                                   : (capArgb != 0 && juce::Colour (capArgb).getPerceivedBrightness() > 0.55f ? juce::Colour (0xff15151a)

@@ -143,6 +143,8 @@ class KnobSlider : public Slider
 public:
     using Slider::Slider;
 
+    String getTooltip() override { return getName() + ": " + getTextFromValue (getValue()); }
+
     void mouseDown (const MouseEvent& e) override
     {
         if (! e.mods.isPopupMenu()) { Slider::mouseDown (e); return; }
@@ -179,6 +181,56 @@ private:
     }
 
     bool menuClick = false;
+};
+
+/** Kleine Leuchten an den Ausgangsbuchsen: gruen bei positivem, rot bei negativem Signal. */
+class ModuleComponent::SignalLeds : public Component, private Timer
+{
+public:
+    SignalLeds (mod::Module& m, std::vector<Point<float>> positions) : module (m), pos (std::move (positions))
+    {
+        setInterceptsMouseClicks (false, false);
+        state.assign (pos.size(), 0);
+        startTimerHz (20);
+    }
+
+    void paint (Graphics& g) override
+    {
+        for (size_t i = 0; i < pos.size(); ++i)
+        {
+            const auto r = ledArea (i);
+            const int v = state[i];
+            const auto colour = v > 0 ? Colour (0xff48e060) : Colour (0xffff5040);
+            g.setColour (Colour (0xff141416));
+            g.fillEllipse (r);
+            if (v != 0)
+            {
+                g.setColour (colour.withAlpha (0.25f + 0.25f * (float) std::abs (v)));
+                g.fillEllipse (r.reduced (0.8f));
+            }
+        }
+    }
+
+private:
+    Rectangle<float> ledArea (size_t i) const { return { pos[i].x + 6.5f, pos[i].y - 11.5f, 5.0f, 5.0f }; }
+
+    void timerCallback() override
+    {
+        for (size_t i = 0; i < pos.size(); ++i)
+        {
+            // Anzeige liest ohne Sperre mit; ein veralteter Wert ist hier unkritisch
+            float peak = 0.0f;
+            for (float x : module.getOutputBuffer ((int) i))
+                if (std::abs (x) > std::abs (peak)) peak = x;
+            int level = std::abs (peak) < 0.02f ? 0 : jlimit (1, 3, (int) std::ceil (std::abs (peak) * 3.0f));
+            if (peak < 0.0f) level = -level;
+            if (level != state[i]) { state[i] = level; repaint (ledArea (i).getSmallestIntegerContainer()); }
+        }
+    }
+
+    mod::Module& module;
+    std::vector<Point<float>> pos;
+    std::vector<int> state;
 };
 
 class ModuleComponent::ScopeView : public Component, private Timer
@@ -241,13 +293,18 @@ ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
 namespace
 {
 /** Schalter fuer Auswahllisten: bis 4 Stellungen ein Schiebeschalter, darueber ein Drehschalter. */
-class SwitchControl : public juce::Component
+class SwitchControl : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     SwitchControl (juce::ComboBox& model, juce::Colour inkColour, bool lightPanel, int styleId = 0, uint32_t capColour = 0)
         : combo (model), ink (inkColour), light (lightPanel), style (styleId), cap (capColour)
     {
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+
+    juce::String getTooltip() override
+    {
+        return juce::SettableTooltipClient::getTooltip() + ": " + combo.getText();
     }
 
     void paint (juce::Graphics& g) override
@@ -407,6 +464,13 @@ private:
         g.fillEllipse (c.x - ir, c.y - ir, ir * 2.0f, ir * 2.0f);
         g.setColour (cap != 0 ? juce::Colour (0xff101014) : juce::Colour (0xfff4f4f8));
         g.drawLine (c.x, c.y, c.x + std::sin (a) * r, c.y - std::cos (a) * r, 2.0f);
+        // ein Punkt je Stellung
+        for (int i = 0; i < n && n <= 12; ++i)
+        {
+            const float pa = step * ((float) i - (float) (n - 1) * 0.5f);
+            g.setColour (i == sel ? juce::Colour (0xffffa53d) : juce::Colour (0xff9a9aa2));
+            g.fillEllipse (c.x + std::sin (pa) * r * 0.78f - 1.4f, c.y - std::cos (pa) * r * 0.78f - 1.4f, 2.8f, 2.8f);
+        }
     }
 
     void paintButton (juce::Graphics& g, int sel)
@@ -471,6 +535,7 @@ void ModuleComponent::buildControls()
                 s.setSkewFactorFromMidPoint (info.skewMid);
             s.setValue (module.getParam (i), dontSendNotification);
             s.setDoubleClickReturnValue (true, info.def);
+            s.setName (info.name);
             s.setTextBoxStyle (Slider::TextBoxBelow, false, cellW, 12);
             s.setColour (Slider::textBoxTextColourId, ui::colours::print);
             s.setColour (Slider::textBoxBackgroundColourId, Colours::transparentBlack);
@@ -647,6 +712,7 @@ void ModuleComponent::layoutCustom()
                     if (c.sw == nullptr)
                     {
                         c.sw = std::make_unique<SwitchControl> (*c.combo, cream, custom->light, it.style, it.cap);
+                        static_cast<SwitchControl*> (c.sw.get())->setTooltip (module.paramInfo (c.paramIndex).name);
                         addAndMakeVisible (*c.sw);
                     }
                     c.combo->setVisible (false);
@@ -658,6 +724,7 @@ void ModuleComponent::layoutCustom()
                     if (c.sw == nullptr)
                     {
                         c.sw = std::make_unique<SwitchControl> (*c.combo, cream, custom->light);
+                        static_cast<SwitchControl*> (c.sw.get())->setTooltip (module.paramInfo (c.paramIndex).name);
                         addAndMakeVisible (*c.sw);
                     }
                     c.combo->setVisible (false);
@@ -740,7 +807,21 @@ void ModuleComponent::layoutControls()
     totalHeight = moduleHeight;
 }
 
-void ModuleComponent::resized() { layoutControls(); }
+void ModuleComponent::resized()
+{
+    layoutControls();
+
+    if (leds == nullptr && ! module.outputs().empty())
+    {
+        std::vector<Point<float>> spots;
+        for (int i = 0; i < (int) module.outputs().size(); ++i)
+            spots.push_back (getPortCentre (false, i));
+        leds = std::make_unique<SignalLeds> (module, std::move (spots));
+        addAndMakeVisible (*leds);
+    }
+    if (leds != nullptr)
+        leds->setBounds (0, 0, panelW, moduleHeight);
+}
 
 Point<float> ModuleComponent::getPortCentre (bool isInput, int index) const
 {

@@ -71,6 +71,7 @@ private:
 
     ModularProcessor& processor;
     ui::ModularLookAndFeel lookAndFeel;
+    juce::TooltipWindow tooltips { this, 500 };
 
     juce::TextButton addButton { "+ Modul" }, loadButton { "Laden..." }, saveButton { "Speichern..." },
                      clearButton { "Leeren" }, zoomOutButton { "-" }, zoomResetButton { "100%" }, zoomInButton { "+" },

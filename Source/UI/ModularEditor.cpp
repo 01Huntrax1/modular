@@ -25,7 +25,7 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     redoButton.onClick = [this] { stepHistory (true); };
     setWantsKeyboardFocus (true);
 
-    hint.setText ("Doppelklick = Modul hinzufuegen | Strg+Mausrad = Zoom | Mittlere Maustaste = Verschieben | Entf = Kabel loeschen | Strg+Z = Zurueck",
+    hint.setText ("Doppelklick: Modul | Strg+Mausrad: Zoom | Entf: Kabel loeschen",
                   dontSendNotification);
     hint.setColour (Label::textColourId, ui::colours::textDim);
     hint.setJustificationType (Justification::centredRight);
