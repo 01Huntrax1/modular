@@ -3,6 +3,7 @@
     Anordnung nach den Vorbildern, Grafik und DSP sind eigene Implementierungen.
 */
 #include "ModuleFactory.h"
+#include "AnalogWaves.h"
 #include "Dsp.h"
 #include "DspBlocks.h"
 #include "PanelHelpers.h"
@@ -90,7 +91,7 @@ public:
             const float cv = base + in (5)[i] * p (PVcoM1) / 10.0f + in (6)[i] * p (PVcoM2) / 10.0f;
             float si, tr, sw, sq;
             v.tick (octToHz (cv), sampleRate, pwm ? 0.5f + in (0)[i] * (p (PPw) - 0.5f) : p (PPw), false, si, tr, sw, sq);
-            const float vco = wave == 0 ? tr : (wave == 1 ? sw : sq);
+            const float vco = wave == 0 ? tr : (wave == 1 ? waves::rolandSaw (sw) : sq);
             out (0)[i] = vco;
             const float x = (s1 ? in (1)[i] : vco) * p (PSig1) / 10.0f + in (2)[i] * p (PSig2) / 10.0f;
             const float mod = in (7)[i] * p (PVcfM1) * 0.5f + in (8)[i] * p (PVcfM2) * 0.5f;

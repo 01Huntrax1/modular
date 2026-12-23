@@ -3,6 +3,7 @@
     Eigene Implementierung.
 */
 #include "ModuleFactory.h"
+#include "AnalogWaves.h"
 #include "Dsp.h"
 #include "DspBlocks.h"
 #include "PanelHelpers.h"
@@ -81,7 +82,11 @@ public:
             float s, t, w, q;
             const float cv = in (0)[i] + in (1)[i] * p (Fm1) * 2.0f + in (2)[i] * p (Fm2) * 2.0f;
             v.tick (octToHz (base + cv), sampleRate, p (Pw) + in (3)[i] * p (Pwm) * 0.4f, false, s, t, w, q);
-            const float sqr = v.ph < 0.5 ? 1.0f : -1.0f;
+            const float ph = (float) v.ph, dt = (float) clampv (octToHz (base + cv) / sampleRate, 0.0, 0.45);
+            s = waves::arpSine (t, ph);
+            w = waves::arpSaw (w);
+            float half = ph + 0.5f; if (half >= 1.0f) half -= 1.0f;
+            const float sqr = (ph < 0.5f ? 1.0f : -1.0f) + polyBlep (ph, dt) - polyBlep (half, dt);
             float o = ws[0] * s + ws[1] * t + ws[2] * w + ws[3] * sqr + ws[4] * q;
             o = en ? o * 0.5f : 0.0f;
             out (0)[i] = o; out (1)[i] = o;

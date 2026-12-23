@@ -3,6 +3,7 @@
     Nur die Anordnung der Bedienelemente folgt Vorbildern; Grafik, Namen und DSP sind eigene Näherungen.
 */
 #include "ModuleFactory.h"
+#include "AnalogWaves.h"
 #include "PanelHelpers.h"
 #include "PlayBlocks.h"
 
@@ -778,6 +779,8 @@ public:
                 const float f = base * std::exp2 (pitch + cv (k * 3 + 1, i) * p (b + 5) * 3.0f + cv (k * 3 + 2, i) * p (b + 6) * 3.0f);
                 float sn, t, saw, q;
                 v[k].tick (f, sampleRate, w == 4 ? p (b + 3) : 0.5f, false, sn, t, saw, q);
+                sn = waves::arpSine (t, (float) v[k].ph);
+                saw = waves::arpSaw (saw);
                 out (k)[i] = w == 0 ? 0.0f : w == 1 ? sn : w == 2 ? t : w == 5 ? saw : q;
             }
         }

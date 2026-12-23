@@ -5,6 +5,7 @@
 */
 
 #include "ModuleFactory.h"
+#include "AnalogWaves.h"
 #include "Dsp.h"
 #include "DspBlocks.h"
 #include "PanelHelpers.h"
@@ -92,7 +93,7 @@ public:
                     sy = strong || v[c].ph > 0.5;
                 float s, t, w, q;
                 v[c].tick (octToHz (base + cv), sampleRate, pw, sy, s, t, w, q);
-                const float o = wv == 0 ? q : (wv == 1 ? t : w);
+                const float o = wv == 0 ? q : (wv == 1 ? t : waves::rolandSaw (w));
                 out (ob)[i] = o;
                 out (ob + 1)[i] = o;
                 out (ob + 2)[i] = v[c].wrapped ? 1.0f : 0.0f;

@@ -3,6 +3,7 @@
     Vorbilder (921, 904A, 904B, 902, 911, 911A, 903A, 992, 914, CP3A-M). Eigene Implementierung.
 */
 #include "ModuleFactory.h"
+#include "AnalogWaves.h"
 #include "Dsp.h"
 #include "DspBlocks.h"
 #include "PanelHelpers.h"
@@ -98,7 +99,11 @@ public:
             const float cv = in (0)[i] + in (3)[i] + in (4)[i] + in (5)[i];
             float s, t, w, q;
             v.tick (octToHz (rangeOct + fk + cv), sampleRate, p (Width) + in (1)[i] * 0.3f, false, s, t, w, q);
-            const float c = clampv_;
+            const float ph = (float) v.ph, dt = (float) clampv (octToHz (rangeOct + fk + cv) / sampleRate, 0.0, 0.45);
+            s = waves::moogSine (ph, dt);
+            t = waves::moogTriangle (t, ph, dt);
+            w = waves::moogSaw (w, ph, dt);
+            const float c = clampv_ * 1.2f;      // Grundstellung laesst die Wellen ungekappt
             out (0)[i] = clampv (s, -c, c);
             out (1)[i] = clampv (t, -c, c);
             out (2)[i] = clampv (w, -c, c);

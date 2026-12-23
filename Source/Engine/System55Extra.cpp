@@ -3,6 +3,7 @@
     Anordnung nach den Vorbildern, Grafik und DSP sind eigene Implementierungen.
 */
 #include "ModuleFactory.h"
+#include "AnalogWaves.h"
 #include "Dsp.h"
 #include "DspBlocks.h"
 #include "PanelHelpers.h"
@@ -111,6 +112,10 @@ public:
             const float cv = base + (in (1)[i] - lp) + in (2)[i] + in (3)[i];
             float si, tr, sw, sq;
             v.tick (octToHz (cv), sampleRate, hasWidth ? in (4)[i] : 0.5f, s, si, tr, sw, sq);
+            const float ph = (float) v.ph, dt = (float) clampv (octToHz (cv) / sampleRate, 0.0, 0.45);
+            si = waves::moogSine (ph, dt);
+            tr = waves::moogTriangle (tr, ph, dt);
+            sw = waves::moogSaw (sw, ph, dt);
             out (0)[i] = si; out (1)[i] = tr; out (2)[i] = sw; out (3)[i] = sq;
             out (4)[i] = in (3)[i]; out (5)[i] = in (4)[i];
         }

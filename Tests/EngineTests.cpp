@@ -1,5 +1,6 @@
 // Headless-Tests fuer Engine, Patch-Graph und Module.
 #include "Engine/History.h"
+#include "Engine/AnalogWaves.h"
 #include "Engine/Dsp.h"
 #include "Engine/ModuleFactory.h"
 #include "Engine/Patch.h"
@@ -1353,6 +1354,39 @@ void testSound()
     }
 }
 
+void testWaveShapes()
+{
+    std::printf ("Wellenformen der Systeme\n");
+    // Saegezaehne ueber eine Periode vergleichen
+    auto saw = [] (const char* type, const char* port, int wave)
+    {
+        Rig r;
+        const int m = r.patch.addModule (type);
+        if (wave >= 0) r.patch.setParam (m, "wave1", (float) wave);
+        addCleanOutput (r.patch, m, port);
+        r.render (48000);
+        int up = 0, down = 0;
+        for (size_t i = 1; i < r.L.size(); ++i)
+        {
+            if (r.L[i] > r.L[i - 1]) ++up; else ++down;
+        }
+        CHECK (allFinite (r.L) && peak (r.L) <= 1.2f && rms (r.L, 0, 48000) > 0.3f);
+        return up > down;
+    };
+    CHECK (saw ("s55_osc", "saw", -1));             // Moog steigt
+    CHECK (saw ("s55_oscslave", "saw", -1));
+    CHECK (! saw ("s100_dualvco", "outa1", 2));     // Roland faellt
+    CHECK (! saw ("s100_voice", "vco", -1));
+
+    // Moog-Dreieck hat die Zacke unten, ARP-Sinus weicht leicht vom Sinus ab
+    CHECK (waves::moogTriangle (-1.0f, 0.0f, 0.001f) > -0.85f);
+    CHECK (std::abs (waves::moogTriangle (0.0f, 0.25f, 0.001f)) < 1e-6f);
+    float diff = 0.0f;
+    for (float t = 0.0f; t < 1.0f; t += 0.01f)
+        diff = std::max (diff, std::abs (waves::arpSine (1.0f - 4.0f * std::abs (t - 0.5f), t) + std::cos (kTwoPi * t)));
+    CHECK (diff > 0.02f && diff < 0.1f);
+}
+
 void testSemiModular()
 {
     std::printf ("Semi-modular synths\n");
@@ -1424,6 +1458,7 @@ int main()
     testFixes();
     testHistory();
     testSound();
+    testWaveShapes();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
