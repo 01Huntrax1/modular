@@ -5,6 +5,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -173,7 +174,10 @@ protected:
     int addOutput (juce::String portId, juce::String name);
     int addParam (ParamInfo info);
 
-    float p (int i) const { return getParam (i); }
+    /** Regler gleiten in ca. 5 ms zum Zielwert (kein Knacken/Zippern); Schalter und Rasterregler springen. */
+    float p (int i) const { return params[(size_t) i]->smoothed; }
+    /** Fuer Aenderungen aus process() heraus: gilt sofort. */
+    void setParamNow (int i, float v) { setParam (i, v); params[(size_t) i]->smoothed = getParam (i); }
     const float* in (int i) const { return inPtr[(size_t) i]; }
     float* out (int i) { return outBuf[(size_t) i].data(); }
 
@@ -187,8 +191,24 @@ private:
     {
         ParamInfo info;
         std::atomic<float> value { 0.0f };
+        float smoothed = 0.0f;       // nur Audio-Thread
     };
 
+    /** Von Patch vor jedem process(); der erste Block uebernimmt die Werte direkt. */
+    void updateParams (int numSamples)
+    {
+        const float k = snapParams ? 1.0f : 1.0f - std::exp (-(float) numSamples / (0.005f * (float) sampleRate));
+        snapParams = false;
+        for (auto& s : params)
+        {
+            const float target = s->value.load (std::memory_order_relaxed);
+            const bool glide = s->info.type == ParamInfo::Type::Knob && s->info.step <= 0.0f;
+            const float d = target - s->smoothed;
+            s->smoothed = ! glide || std::abs (d) <= 1.0e-4f * (s->info.max - s->info.min) ? target : s->smoothed + d * k;
+        }
+    }
+
+    bool snapParams = true;
     std::vector<Port> inPorts, outPorts;
     std::vector<std::unique_ptr<ParamSlot>> params;
     std::vector<Buffer> outBuf;

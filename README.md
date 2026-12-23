@@ -142,3 +142,13 @@ the panel is an original design. Modules can now describe a free panel layout (`
 `Texture Synth` (Effects) and `Meta Modulator` (Modulation) run the original Mutable DSP code (MIT, vendored in
 `ThirdParty/mutable`) behind a sample-rate adapter (cores run at 32/48/96 kHz internally). All modules are monophonic
 here, panels are original drawings and the modules carry generic names (see `THIRD_PARTY.md`).
+
+## Bedienung
+- Strg+Z / Strg+Y (oder die Knöpfe "Zurück"/"Vor"): rückgängig und wiederholen
+- Doppelklick auf einen Regler: Standardwert; Rechtsklick: Wert eintippen
+- Rechtsklick auf ein Modul: löschen, duplizieren, Regler zurücksetzen
+- Kleine LEDs an den Ausgängen zeigen das Signal (grün positiv, rot negativ)
+
+## Entwicklung
+`ModularAudit [Modul-ID ...]` prüft alle Module auf wirkungslose Regler, ungültige Werte, hohe Pegel und Rechenzeit.
+Treffer sind Hinweise, keine sicheren Fehler (z. B. wenn ein Regler nur mit bestimmter Verkabelung wirkt).

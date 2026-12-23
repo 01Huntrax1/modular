@@ -14,6 +14,22 @@ constexpr float kC4Hz = 261.6255653f;
 template <typename T>
 inline T clampv (T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+/** Glaettet Knicke (z. B. Dreieck), analog zu polyBlep fuer Spruenge. */
+inline float polyBlamp (float t, float dt)
+{
+    if (t < dt)        { t = t / dt - 1.0f;          return -t * t * t / 3.0f; }
+    if (t > 1.0f - dt) { t = (t - 1.0f) / dt + 1.0f; return t * t * t / 3.0f; }
+    return 0.0f;
+}
+
+/** Bandbegrenztes Dreieck: -1 bei t = 0, +1 bei t = 0.5. */
+inline float blTriangle (float t, float dt)
+{
+    float t2 = t + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
+    const float tri = 1.0f - 4.0f * std::abs (t - 0.5f);
+    return dt > 0.0f ? tri + 4.0f * dt * (polyBlamp (t, dt) - polyBlamp (t2, dt)) : tri;
+}
+
 inline float polyBlep (float t, float dt)
 {
     if (t < dt)

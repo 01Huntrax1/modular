@@ -1,5 +1,6 @@
 // Headless-Tests fuer Engine, Patch-Graph und Module.
 #include "Engine/History.h"
+#include "Engine/Dsp.h"
 #include "Engine/ModuleFactory.h"
 #include "Engine/Patch.h"
 #include "Engine/Presets.h"
@@ -486,7 +487,7 @@ void testQuantizer()
     r.patch.setParam (o, "octave", 2.0f);
     r.patch.setParam (src, "off1", 0.25f);
     r.patch.connect (src, "out1", o, "pitch");
-    r.render (256);
+    r.render (4800);   // Regler gleiten zum Zielwert
     CHECK (std::abs (lastOut (r, o, "out") - 2.25f) < 1e-4f);
 }
 
@@ -1327,6 +1328,31 @@ void testHistory()
     CHECK (back != nullptr && back->copySample (got, rate, false) && got.getNumSamples() == 1000);
 }
 
+void testSound()
+{
+    std::printf ("Klang\n");
+    {   // Regler gleiten statt zu springen
+        Rig r;
+        const int m = r.patch.addModule ("x_mini_vca");
+        const int l = r.patch.addModule ("lfo");
+        r.patch.setParam (l, "rate", 0.02f);
+        r.patch.setParam (l, "unipolar", 1.0f);
+        r.patch.connect (l, "square", m, "in");   // praktisch Gleichspannung 1
+        addCleanOutput (r.patch, m, "out");
+        r.render (4800);
+        r.patch.setParam (m, "volt", 5.0f);
+        r.render (4800);
+        float step = 0.0f;
+        for (size_t i = 1; i < r.L.size(); ++i) step = std::max (step, std::abs (r.L[i] - r.L[i - 1]));
+        CHECK (step < 0.3f);
+        CHECK (std::abs (r.L.back() - 1.0f) < 0.02f);
+    }
+    {   // Bandbegrenztes Dreieck: gleiche Grundform, Spitzen leicht gerundet
+        for (float t = 0.0f; t < 1.0f; t += 0.01f)
+            CHECK (std::abs (blTriangle (t, 0.01f) - (1.0f - 4.0f * std::abs (t - 0.5f))) < 0.03f);
+    }
+}
+
 void testSemiModular()
 {
     std::printf ("Semi-modular synths\n");
@@ -1397,6 +1423,7 @@ int main()
     testPaket5();
     testFixes();
     testHistory();
+    testSound();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -35,7 +35,7 @@ struct Vco
         saw = 2.0f * t - 1.0f - polyBlep (t, d);
         float t2 = t - pw; if (t2 < 0.0f) t2 += 1.0f;
         pulse = (t < pw ? 1.0f : -1.0f) + polyBlep (t, d) - polyBlep (t2, d);
-        tri = 1.0f - 4.0f * std::abs (t - 0.5f);
+        tri = blTriangle (t, d);
         sine = std::sin (kTwoPi * t);
     }
 };
@@ -97,26 +97,36 @@ struct Adsr
 struct Ladder
 {
     float s[4] = { 0, 0, 0, 0 };
+    float last = 0.0f;
 
-    void reset() { s[0] = s[1] = s[2] = s[3] = 0.0f; }
+    void reset() { s[0] = s[1] = s[2] = s[3] = last = 0.0f; }
 
-    /** @return 24-dB-Tiefpass; lp12 liefert den Abgriff nach 2 Polen. */
+    /** Rechnet intern mit doppelter Rate (weniger Verstimmung und Aliasing).
+        @return 24-dB-Tiefpass; lp12 liefert den Abgriff nach 2 Polen. */
     float process (float x, float fc, float res, float drive, double sr, float* lp12 = nullptr)
     {
         fc = clampv (fc, 10.0f, 0.4f * (float) sr);
-        const float g = 1.0f - std::exp (-kTwoPi * fc / (float) sr);
+        const float g = 1.0f - std::exp (-kTwoPi * fc / (2.0f * (float) sr));
         const float k = 4.0f * res;
+        const float in[2] = { 0.5f * (last + x), x };
+        last = x;
 
-        const float u = std::tanh (x * drive - k * s[3]);
-        const float t0 = std::tanh (s[0]), t1 = std::tanh (s[1]), t2 = std::tanh (s[2]), t3 = std::tanh (s[3]);
-        s[0] += g * (u - t0);
-        s[1] += g * (t0 - t1);
-        s[2] += g * (t1 - t2);
-        s[3] += g * (t2 - t3);
+        float y = 0.0f, y2 = 0.0f;
+        for (float v : in)
+        {
+            const float u = std::tanh (v * drive - k * s[3]);
+            const float t0 = std::tanh (s[0]), t1 = std::tanh (s[1]), t2 = std::tanh (s[2]), t3 = std::tanh (s[3]);
+            s[0] += g * (u - t0);
+            s[1] += g * (t0 - t1);
+            s[2] += g * (t1 - t2);
+            s[3] += g * (t2 - t3);
+            y += 0.5f * s[3];
+            y2 += 0.5f * s[1];
+        }
 
         const float makeup = 1.0f + 0.5f * res;
-        if (lp12 != nullptr) *lp12 = s[1] * makeup;
-        return s[3] * makeup;
+        if (lp12 != nullptr) *lp12 = y2 * makeup;
+        return y * makeup;
     }
 };
 

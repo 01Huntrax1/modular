@@ -305,7 +305,7 @@ public:
 private:
     float osc (float t, float dt, float wave, float pw)
     {
-        const float tri = 1.0f - 4.0f * std::abs (t - 0.5f);
+        const float tri = blTriangle (t, dt);
         float saw = 2.0f * t - 1.0f;
         saw -= polyBlep (t, dt);
 

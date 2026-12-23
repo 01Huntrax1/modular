@@ -16,6 +16,7 @@ void Patch::prepare (double sr)
     {
         m->prepare (sr);
         m->reset();
+        m->snapParams = true;
     }
 }
 
@@ -66,6 +67,7 @@ bool Patch::process (const ProcessContext& host, int numSamples)
                 }
             }
 
+            m->updateParams (n);
             m->process (n);
 
             // Ausgaenge wie an den Versorgungsschienen begrenzen und ungueltige Werte verwerfen

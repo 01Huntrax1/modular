@@ -83,8 +83,8 @@ public:
         int a = 0, b = frames;
         if (regionOnly)
         {
-            a = (int) (p (Start) * (float) (frames - 1));
-            b = std::max (a + 1, (int) (p (End) * (float) frames));
+            a = (int) (getParam (Start) * (float) (frames - 1));
+            b = std::max (a + 1, (int) (getParam (End) * (float) frames));
         }
         dest.setSize (2, b - a);
         for (int c = 0; c < 2; ++c)
@@ -96,10 +96,10 @@ public:
     void getView (float* peaks, int num, float& start, float& end, float& loop, float& playPos, bool& isRecording) const override
     {
         const juce::SpinLock::ScopedLockType sl (lock);
-        const int view = (int) std::lround (p (View));
+        const int view = (int) std::lround (getParam (View));
         // Zoom: Ausschnitt um den Startpunkt
-        const float span = 1.0f - p (Zoom) * 0.95f;
-        const float left = clampv (p (Start) - span * 0.5f, 0.0f, 1.0f - span);
+        const float span = 1.0f - getParam (Zoom) * 0.95f;
+        const float left = clampv (getParam (Start) - span * 0.5f, 0.0f, 1.0f - span);
         for (int i = 0; i < num; ++i)
         {
             float peak = 0.0f;
@@ -115,7 +115,7 @@ public:
             peaks[i] = peak;
         }
         auto map = [left, span] (float x) { return (x - left) / span; };
-        start = map (p (Start)); end = map (p (End)); loop = map (p (ForceLp) > 0.5f ? p (Start) : p (Loop));
+        start = map (getParam (Start)); end = map (getParam (End)); loop = map (getParam (ForceLp) > 0.5f ? getParam (Start) : getParam (Loop));
         playPos = playing && frames > 0 ? map ((float) (pos / (double) frames)) : -1.0f;
         isRecording = recording || armed;
     }
@@ -311,15 +311,15 @@ private:
     void crop()
     {
         if (frames <= 1) return;
-        const int a = (int) (p (Start) * (float) (frames - 1));
-        const int b = std::max (a + 1, (int) (p (End) * (float) frames));
+        const int a = (int) (getParam (Start) * (float) (frames - 1));
+        const int b = std::max (a + 1, (int) (getParam (End) * (float) frames));
         for (int c = 0; c < 2; ++c)
         {
             auto* d = data.getWritePointer (c);
             std::memmove (d, d + a, (size_t) (b - a) * sizeof (float));
         }
         frames = b - a;
-        setParam (Start, 0.0f); setParam (End, 1.0f); setParam (Loop, 0.0f);
+        setParamNow (Start, 0.0f); setParamNow (End, 1.0f); setParamNow (Loop, 0.0f);
         playing = false;
         cacheValid = false; ++version;
     }

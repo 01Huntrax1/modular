@@ -27,6 +27,7 @@ int Module::addParam (ParamInfo info)
 {
     auto slot = std::make_unique<ParamSlot>();
     slot->value.store (info.def);
+    slot->smoothed = info.def;
     slot->info = std::move (info);
     params.push_back (std::move (slot));
     return (int) params.size() - 1;

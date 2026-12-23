@@ -289,7 +289,7 @@ public:
             const float pw = clampv (pwBase + pwm[i] * pwmAmt, 0.05f, 0.95f);
 
             oSine[i] = std::sin (kTwoPi * phase);
-            oTri[i] = 1.0f - 4.0f * std::abs (phase - 0.5f);
+            oTri[i] = blTriangle (phase, dt);
             oSaw[i] = 2.0f * phase - 1.0f - polyBlep (phase, dt);
 
             float pulse = phase < pw ? 1.0f : -1.0f;
