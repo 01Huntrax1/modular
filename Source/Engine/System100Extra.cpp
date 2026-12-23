@@ -79,7 +79,7 @@ public:
         a.text (82, 712, "1 MOD IN 2", 6); a.text (239, 712, "1 MOD IN 2", 6); a.text (395, 712, "1 MOD IN 2", 6);
         a.text (240, 742, "110", 11);
     }
-    void reset() override { v.reset(); f.reset(); }
+    void reset() override { v.reset(); f.reset();  coupling.reset(); }
     void process (int n) override
     {
         const float base = (float) ((int) p (PRange) - 2) + p (PPitch);
@@ -91,7 +91,8 @@ public:
             const float cv = base + in (5)[i] * p (PVcoM1) / 10.0f + in (6)[i] * p (PVcoM2) / 10.0f;
             float si, tr, sw, sq;
             v.tick (octToHz (cv), sampleRate, pwm ? 0.5f + in (0)[i] * (p (PPw) - 0.5f) : p (PPw), false, si, tr, sw, sq);
-            const float vco = wave == 0 ? tr : (wave == 1 ? waves::rolandSaw (sw) : sq);
+            const float raw = wave == 0 ? tr * waves::kRolandTri : (wave == 1 ? sw * waves::kRolandSaw : sq * waves::kRolandPulse);
+            const float vco = coupling.process (raw, wave == 0 ? waves::kRolandTriHz : (wave == 1 ? waves::kRolandSawHz : waves::kRolandPulseHz), octToHz (cv), sampleRate);
             out (0)[i] = vco;
             const float x = (s1 ? in (1)[i] : vco) * p (PSig1) / 10.0f + in (2)[i] * p (PSig2) / 10.0f;
             const float mod = in (7)[i] * p (PVcfM1) * 0.5f + in (8)[i] * p (PVcfM2) * 0.5f;
@@ -106,6 +107,7 @@ public:
     }
 private:
     Vco v; Ladder f;
+    waves::RolandCoupling coupling;
 };
 
 // ---------------------------------------------------------------- 131 Output Mixer (16 HP)

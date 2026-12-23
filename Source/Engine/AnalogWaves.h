@@ -55,6 +55,25 @@ inline float arpSine (float tri, float t)
     return 0.82f * -std::cos (kTwoPi * t) + 0.18f * tri;
 }
 
-// ---------------- Roland (System-100M): fallender Saegezahn, saubere Dreiecke und Rechtecke
-inline float rolandSaw (float saw) { return -saw; }
+// ---------------- Roland (System 100): nach einer Aufnahme (Saegezahn, Rechteck, Dreieck bei 65 Hz)
+// Die Aufnahme laesst sich als gerade Grundformen hinter einem Hochpass erklaeren (angepasst je Wellenform).
+constexpr float kRolandSaw = 0.8f, kRolandPulse = 0.74f, kRolandTri = 0.88f;       // Pegelverhaeltnis der Aufnahme
+constexpr float kRolandSawHz = 43.0f, kRolandPulseHz = 38.0f, kRolandTriHz = 48.0f;  // Grenzfrequenzen
+
+/** Kondensatorkopplung am Ausgang. Unterhalb von 65 Hz wandert die Grenze mit,
+    damit die Form wie in der Aufnahme bleibt und tiefe Toene nicht verschwinden. */
+struct RolandCoupling
+{
+    float x1 = 0.0f, y1 = 0.0f;
+
+    void reset() { x1 = y1 = 0.0f; }
+    float process (float x, float corner, float freq, double sampleRate)
+    {
+        const float fc = std::min (corner, corner / 65.4f * std::max (0.0f, freq));
+        const float a = std::exp (-kTwoPi * fc / (float) sampleRate);
+        y1 = a * (y1 + x - x1);
+        x1 = x;
+        return y1;
+    }
+};
 } // namespace mod::waves

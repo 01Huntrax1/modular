@@ -1370,13 +1370,13 @@ void testWaveShapes()
         {
             if (r.L[i] > r.L[i - 1]) ++up; else ++down;
         }
-        CHECK (allFinite (r.L) && peak (r.L) <= 1.2f && rms (r.L, 0, 48000) > 0.3f);
+        CHECK (allFinite (r.L) && peak (r.L) <= 1.4f && rms (r.L, 0, 48000) > 0.3f);
         return up > down;
     };
     CHECK (saw ("s55_osc", "saw", -1));             // Moog steigt
     CHECK (saw ("s55_oscslave", "saw", -1));
-    CHECK (! saw ("s100_dualvco", "outa1", 2));     // Roland faellt
-    CHECK (! saw ("s100_voice", "vco", -1));
+    CHECK (saw ("s100_dualvco", "outa1", 2));       // Roland steigt wie in der Aufnahme
+    CHECK (saw ("s100_voice", "vco", -1));
 
     // Moog-Dreieck hat die Zacke unten, ARP-Sinus weicht leicht vom Sinus ab
     CHECK (waves::moogTriangle (-1.0f, 0.0f, 0.001f) > -0.85f);

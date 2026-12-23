@@ -72,7 +72,7 @@ public:
     }
 
     const PanelLayout* customPanel() const override { return &panel; }
-    void reset() override { v[0].reset(); v[1].reset(); ed[0] = ed[1] = {}; }
+    void reset() override { v[0].reset(); v[1].reset(); ed[0] = ed[1] = {}; coupling[0].reset(); coupling[1].reset(); }
 
     void process (int n) override
     {
@@ -93,7 +93,8 @@ public:
                     sy = strong || v[c].ph > 0.5;
                 float s, t, w, q;
                 v[c].tick (octToHz (base + cv), sampleRate, pw, sy, s, t, w, q);
-                const float o = wv == 0 ? q : (wv == 1 ? t : waves::rolandSaw (w));
+                const float raw = wv == 0 ? q * waves::kRolandPulse : (wv == 1 ? t * waves::kRolandTri : w * waves::kRolandSaw);
+                const float o = coupling[c].process (raw, wv == 0 ? waves::kRolandPulseHz : (wv == 1 ? waves::kRolandTriHz : waves::kRolandSawHz), octToHz (base + cv), sampleRate);
                 out (ob)[i] = o;
                 out (ob + 1)[i] = o;
                 out (ob + 2)[i] = v[c].wrapped ? 1.0f : 0.0f;
@@ -135,6 +136,7 @@ private:
 
     PanelLayout panel;
     Vco v[2];
+    waves::RolandCoupling coupling[2];
     EdgeDetector ed[2];
 };
 
