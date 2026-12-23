@@ -16,6 +16,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerExtraModules1 (list);
         registerExtraModules2 (list);
         registerExtraModules3 (list);
+        registerExtraModules4 (list);
         registerSemiModularModules (list);
         registerNeutronModule (list);
         registerMutableModules (list);

@@ -59,6 +59,7 @@ add_library(ModularEngine STATIC
     Source/Engine/ExtraModules1.cpp
     Source/Engine/ExtraModules2.cpp
     Source/Engine/ExtraModules3.cpp
+    Source/Engine/ExtraModules4.cpp
     Source/Engine/System55Extra.cpp
     Source/Engine/System2500Modules.cpp
     Source/Engine/System2500Extra.cpp

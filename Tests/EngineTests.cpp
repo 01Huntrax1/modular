@@ -1055,7 +1055,7 @@ void testSystemModules()
                         N { "s100_outmixer", "in1", "left" }, N { "s100_mixproc", "m11", "non1" }, N { "s100_dualporta", "cv1", "out1" },
                         N { "s100_gates", "a1", "d1" }, N { "s2500_resonator", "in", "lp" }, N { "s2500_mixseq", "", "outa" },
                         N { "s2500_sh", "", "outb" }, N { "s55_oscslave", "", "saw" },
-                        N { "x_cwg", "", "finala" }, N { "x_dwg", "", "outa" }, N { "x_suitcase", "pulse", "master" } })
+                        N { "x_cwg", "", "finala" }, N { "x_dwg", "", "outa" }, N { "x_suitcase", "pulse", "master" }, N { "x_dualfilter", "trig", "signal" }, N { "x_studio15", "envtrig", "audio" }, N { "x_azure", "ad2", "v1" } })
         {
             Rig r;
             const int m = r.patch.addModule (t.type);
