@@ -91,6 +91,9 @@ if(MODULAR_BUILD_TESTS)
     add_executable(ModularTests Tests/EngineTests.cpp)
     target_link_libraries(ModularTests PRIVATE ModularEngine juce::juce_recommended_config_flags)
     add_test(NAME EngineTests COMMAND ModularTests)
+
+    add_executable(ModularAudit Tests/Audit.cpp)
+    target_link_libraries(ModularAudit PRIVATE ModularEngine juce::juce_recommended_config_flags)
 endif()
 
 # ---------------------------------------------------------------------------

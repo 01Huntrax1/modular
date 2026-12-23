@@ -67,6 +67,14 @@ bool Patch::process (const ProcessContext& host, int numSamples)
             }
 
             m->process (n);
+
+            // Ausgaenge wie an den Versorgungsschienen begrenzen und ungueltige Werte verwerfen
+            for (auto& buf : m->outBuf)
+                for (int s = 0; s < n; ++s)
+                {
+                    const float v = buf[(size_t) s];
+                    buf[(size_t) s] = std::isfinite (v) ? juce::jlimit (-12.0f, 12.0f, v) : 0.0f;
+                }
         }
 
         // Schutz vor NaN/Inf, die sonst Lautsprecher und Hoerer gefaehrden

@@ -363,15 +363,41 @@ public:
                     if (wasIdle) latched.reset();      // neuer Akkord ersetzt den gehaltenen
                     latched.handle (e);
                     velocity = (float) e.d2 / 127.0f;
+                    // Rec: gespielte Noten nacheinander aufnehmen
+                    if (sel (ArpMode) == 2)
+                    {
+                        if (! wasRecording) { seqLen.store (0); wasRecording = true; }
+                        const int len = seqLen.load();
+                        if (len < (int) seq.size()) { seq[(size_t) len] = e.d1; seqLen.store (len + 1); }
+                    }
                 }
             }
+            if (sel (ArpMode) != 2) wasRecording = false;
+
+            // Tap: Abstand zweier Tastendruecke bestimmt das Tempo, bis der Rate-Regler bewegt wird
+            if (sinceTap < 1 << 30) ++sinceTap;
+            if (tapEdge.rising ((float) sel (Tap)))
+            {
+                const double seconds = sinceTap / sampleRate;
+                if (seconds > 0.2 && seconds < 2.0) { tapBpm = (float) (60.0 / seconds); rateAtTap = p (ArpRate); }
+                sinceTap = 0;
+            }
+            if (tapBpm > 0.0f && std::abs (p (ArpRate) - rateAtTap) > 0.01f) tapBpm = 0.0f;
+
             if (! hold && ! midi.gate) latched.reset();
 
             const bool arp = play || cv (IArpOn, i) > 0.5f;
             const auto& notes = hold ? latched.stack : midi.stack;
-            const bool fire = clk.tick (isConnected (IArpClk), cv (IArpClk, i), p (ArpRate), 4.0f, 0.0f, arp && ! notes.empty(), sampleRate);
-            if (fire) stepArp (notes);
-            const bool arpActive = arp && ! notes.empty();
+            const bool useSeq = sel (ArpMode) == 1 && seqLen.load() > 0;
+            // eine Sequenz laeuft auch ohne gehaltene Taste, eine Taste transponiert sie
+            const bool running = arp && (useSeq || (sel (ArpMode) != 2 && ! notes.empty()));
+            const bool fire = clk.tick (isConnected (IArpClk), cv (IArpClk, i), tapBpm > 0.0f ? tapBpm : p (ArpRate), 4.0f, 0.0f, running, sampleRate);
+            if (fire)
+            {
+                if (useSeq) stepSeq (notes.empty() ? 0 : notes.back() - seq[0]);
+                else stepArp (notes);
+            }
+            const bool arpActive = running;
             const int note = arpActive ? arpNote : midi.note;
             const bool gate = arpActive ? clk.gateOn (0.55f) : (midi.gate || (hold && ! latched.stack.empty()));
             const float target = ((float) note - 60.0f) / 12.0f + midi.bend / 6.0f;
@@ -446,6 +472,22 @@ public:
     }
 
 private:
+    void stepSeq (int transpose)
+    {
+        const int count = seqLen.load();
+        const int dir = sel (ArpDir);
+        if (dir == 2) arpIdx = (int) ((rng.white() * 0.5f + 0.5f) * (float) count);
+        else if (dir == 1 && count > 1)
+        {
+            if (arpIdx >= count - 1) up = false;
+            if (arpIdx <= 0) up = true;
+            arpIdx += up ? 1 : -1;
+        }
+        else ++arpIdx;
+        arpIdx = ((arpIdx % count) + count) % count;
+        arpNote = seq[(size_t) arpIdx] + transpose;
+    }
+
     void stepArp (const std::vector<int>& held)
     {
         const int count = (int) held.size();
@@ -497,7 +539,7 @@ private:
         ks ("arprate", 148, 145, 78, "RATE");
         rot (a, "arpmode", 148, 290, 46, "MODE"); rot (a, "arpdir", 148, 388, 46, "DIRECTION"); rot (a, "arpoct", 148, 488, 46, "OCT / SEQ");
         ks ("glide", 148, 630, 78, "GLIDE");
-        btn (a, "play", 335, 650, "PLAY"); btn (a, "hold", 420, 650, "HOLD"); btn (a, "tap", 503, 650, "TAP");
+        btn (a, "play", 335, 650, "PLAY"); btn (a, "hold", 420, 650, "HOLD"); a.button ("tap", 503, 650, 40, true, kSilver); a.text (503, 682, "TAP", 6);
         ks ("lforate", 418, 145, 104, "RATE");
         ks ("pitchamt", 330, 310, 76, "PITCH AMT"); ks ("pwamt", 508, 310, 76, "PULSE WIDTH AMT");
         ks ("cutamt", 330, 470, 76, "CUTOFF AMT"); rot (a, "lfowave", 508, 470, 82, "WAVEFORM");
@@ -553,6 +595,27 @@ private:
     float glideZ = 0.0f, sh = 0.0f, sub = 1.0f, velocity = 0.0f;
     int arpIdx = -1, arpNote = 60;
     bool up = true, lfoWrapped = false;
+    std::array<int, 32> seq {};
+    std::atomic<int> seqLen { 0 };
+    bool wasRecording = false;
+    EdgeDetector tapEdge;
+    int sinceTap = 1 << 30;
+    float tapBpm = 0.0f, rateAtTap = 0.0f;
+
+public:
+    juce::String getExtraState() const override
+    {
+        juce::StringArray s;
+        for (int k = 0; k < seqLen.load(); ++k) s.add (juce::String (seq[(size_t) k]));
+        return s.joinIntoString (",");
+    }
+    void setExtraState (const juce::String& state) override
+    {
+        const auto s = juce::StringArray::fromTokens (state, ",", "");
+        const int len = std::min (s.size(), (int) seq.size());
+        for (int k = 0; k < len; ++k) seq[(size_t) k] = juce::jlimit (0, 127, s[k].getIntValue());
+        seqLen.store (len);
+    }
 };
 
 // ================================================================ Paraphoner Doppelsynth

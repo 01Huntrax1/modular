@@ -1248,6 +1248,44 @@ void testPaket5()
     }
 }
 
+void testFixes()
+{
+    std::printf ("Korrekturen\n");
+    {   // Loop startet ohne Trigger
+        Rig r;
+        const int m = r.patch.addModule ("wc_function");
+        r.patch.setParam (m, "loop1", 1.0f);
+        r.patch.setParam (m, "fall1", 0.05f);
+        addCleanOutput (r.patch, m, "out1");
+        r.render (24000);
+        CHECK (peak (r.L) > 0.9f);
+    }
+    {   // Studio 15: Noten aufnehmen und als Sequenz abspielen, Zustand bleibt im Patch
+        Rig r;
+        const int m = r.patch.addModule ("x_studio15");
+        addCleanOutput (r.patch, m, "audio");
+        r.patch.setParam (m, "arpmode", 2.0f);
+        for (int note : { 48, 55, 60 })
+        {
+            const auto on = noteOn (note), off = noteOff (note);
+            r.render (2400, &on);
+            r.render (2400, &off);
+        }
+        CHECK (r.patch.getModule (m)->getExtraState() == "48,55,60");
+        r.patch.setParam (m, "arpmode", 1.0f);
+        r.patch.setParam (m, "play", 1.0f);
+        const size_t from = r.L.size();
+        r.render (48000);
+        CHECK (rms (r.L, from, r.L.size()) > 0.01f);
+        Rig r2;
+        CHECK (r2.patch.fromVar (r.patch.toVar()));
+        bool found = false;
+        for (const auto& mo : r2.patch.getModules())
+            found |= mo->getExtraState() == "48,55,60";
+        CHECK (found);
+    }
+}
+
 void testSemiModular()
 {
     std::printf ("Semi-modular synths\n");
@@ -1316,6 +1354,7 @@ int main()
     testSystemModules();
     testSemiModular();
     testPaket5();
+    testFixes();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

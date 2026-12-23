@@ -229,7 +229,8 @@ public:
                 k.eocPrev = prevEoc;
 
                 bool eoc = false;
-                if (trig) { k.stage = 1; k.x = 0.0f; k.from = k.v; }
+                // Loop laeuft auch ohne Trigger von selbst an
+                if (trig || (loop && k.stage == 0)) { k.stage = 1; k.x = 0.0f; k.from = k.v; }
 
                 if (k.stage == 1)
                 {
