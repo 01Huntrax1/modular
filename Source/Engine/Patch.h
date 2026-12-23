@@ -46,6 +46,10 @@ public:
     // --- Speichern/Laden ---
     juce::var toVar() const;
     bool fromVar (const juce::var& v);
+    /** Gleicht den Patch an v an, ohne unveraenderte Module neu anzulegen. */
+    void applyVar (const juce::var& v);
+    /** Kurzbeschreibung aller speicherbaren Werte; nur vom Message-Thread aufrufen. */
+    juce::String fingerprint() const;
     juce::String toJson() const;
     bool fromJson (const juce::String& json);
 

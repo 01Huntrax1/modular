@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Engine/History.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Engine/Patch.h"
@@ -35,6 +36,7 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    mod::History& getHistory() { return history; }
     mod::Patch& getPatch() { return patch; }
     juce::AudioProcessorValueTreeState& getParameters() { return apvts; }
 
@@ -47,6 +49,7 @@ public:
     bool takeCompactRequest() { return compactNext.exchange (false); }
 
 private:
+    mod::History history;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     mod::Patch patch;

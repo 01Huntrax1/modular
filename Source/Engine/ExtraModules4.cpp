@@ -603,6 +603,12 @@ private:
     float tapBpm = 0.0f, rateAtTap = 0.0f;
 
 public:
+    int getStateVersion() const override
+    {
+        int h = seqLen.load();
+        for (int k = 0; k < seqLen.load(); ++k) h = h * 31 + seq[(size_t) k];
+        return h;
+    }
     juce::String getExtraState() const override
     {
         juce::StringArray s;

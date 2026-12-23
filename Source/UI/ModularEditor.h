@@ -47,7 +47,8 @@ private:
 };
 
 class ModularEditor : public juce::AudioProcessorEditor,
-                      private juce::ChangeListener
+                      private juce::ChangeListener,
+                      private juce::Timer
 {
 public:
     explicit ModularEditor (ModularProcessor&);
@@ -55,8 +56,11 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
+    void timerCallback() override;
+    void stepHistory (bool redo);
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void refreshPresetBox();
     void savePatch();
@@ -69,7 +73,8 @@ private:
     ui::ModularLookAndFeel lookAndFeel;
 
     juce::TextButton addButton { "+ Modul" }, loadButton { "Laden..." }, saveButton { "Speichern..." },
-                     clearButton { "Leeren" }, zoomOutButton { "-" }, zoomResetButton { "100%" }, zoomInButton { "+" };
+                     clearButton { "Leeren" }, zoomOutButton { "-" }, zoomResetButton { "100%" }, zoomInButton { "+" },
+                     undoButton, redoButton { "Vor" };
     juce::ComboBox presetBox;
     juce::Label hint;
 

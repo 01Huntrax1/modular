@@ -73,7 +73,7 @@ public:
         frames = n;
         dataRate = rate > 0.0 ? rate : 48000.0;
         playing = false;
-        cacheValid = false;
+        cacheValid = false; ++version;
     }
 
     bool copySample (juce::AudioBuffer<float>& dest, double& rate, bool regionOnly) const override
@@ -140,6 +140,12 @@ public:
 
     void setExtraState (const juce::String& state) override
     {
+        if (state.isEmpty())
+        {
+            const juce::SpinLock::ScopedLockType sl (lock);
+            frames = 0; playing = false; cache = {}; cacheValid = false; ++version;
+            return;
+        }
         const double rate = state.upToFirstOccurrenceOf (";", false, false).getDoubleValue();
         juce::MemoryBlock mb;
         if (! mb.fromBase64Encoding (state.fromFirstOccurrenceOf (";", false, false))) return;
@@ -151,6 +157,8 @@ public:
                 b.setSample (c, s, (float) d[s * 2 + c] / 32767.0f);
         if (n > 0) setSample (b, rate);
     }
+
+    int getStateVersion() const override { return version.load(); }
 
     // ------------------------------------------------------------ Audio
     void process (int n) override
@@ -286,7 +294,7 @@ private:
                     frames = recFrames;
                     dataRate = sampleRate;
                     playing = false;
-                    cacheValid = false;
+                    cacheValid = false; ++version;
                 }
             }
         }
@@ -297,7 +305,7 @@ private:
         if (frames <= 0) return;
         const float peak = std::max (data.getMagnitude (0, 0, frames), data.getMagnitude (1, 0, frames));
         if (peak > 1.0e-4f) data.applyGain (0, frames, 0.98f / peak);
-        cacheValid = false;
+        cacheValid = false; ++version;
     }
 
     void crop()
@@ -313,7 +321,7 @@ private:
         frames = b - a;
         setParam (Start, 0.0f); setParam (End, 1.0f); setParam (Loop, 0.0f);
         playing = false;
-        cacheValid = false;
+        cacheValid = false; ++version;
     }
 
     /** Erster deutlicher Pegelsprung ab dem Startpunkt (hoechstens 4096 Samples weiter). */
@@ -395,6 +403,7 @@ private:
     bool playing = false, recording = false, armed = false;
     mutable juce::String cache;
     mutable bool cacheValid = false;
+    std::atomic<int> version { 0 };
     MonoMidi midi;
     EdgeDetector gateEdge, recEdge, normEdge, cropEdge;
 };

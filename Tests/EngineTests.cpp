@@ -1,4 +1,5 @@
 // Headless-Tests fuer Engine, Patch-Graph und Module.
+#include "Engine/History.h"
 #include "Engine/ModuleFactory.h"
 #include "Engine/Patch.h"
 #include "Engine/Presets.h"
@@ -1286,6 +1287,46 @@ void testFixes()
     }
 }
 
+void testHistory()
+{
+    std::printf ("Rueckgaengig\n");
+    Rig r;
+    History h;
+    const int a = r.patch.addModule ("vco");
+    h.commit (r.patch);
+    const int b = r.patch.addModule ("output");
+    h.commit (r.patch);
+    r.patch.connect (a, "saw", b, "l");
+    h.commit (r.patch);
+    r.patch.setParam (a, "octave", 2.0f);
+    h.commit (r.patch);
+    auto* vco = r.patch.getModule (a);
+    const int oct = vco->findParam ("octave");
+
+    CHECK (h.undo (r.patch));
+    CHECK (vco->getParam (oct) == 0.0f && r.patch.getCables().size() == 1);
+    CHECK (h.undo (r.patch));
+    CHECK (r.patch.getCables().empty());
+    CHECK (h.undo (r.patch));
+    CHECK (r.patch.getModule (b) == nullptr && r.patch.getModule (a) == vco);
+    CHECK (! h.undo (r.patch));
+    CHECK (h.redo (r.patch) && h.redo (r.patch) && h.redo (r.patch));
+    CHECK (r.patch.getModule (b) != nullptr && r.patch.getCables().size() == 1 && vco->getParam (oct) == 2.0f);
+    CHECK (! h.redo (r.patch));
+
+    // geloeschtes Sampler-Modul kommt mitsamt Sample zurueck
+    const int s = r.patch.addModule ("x_sampler");
+    juce::AudioBuffer<float> buf (2, 1000);
+    for (int i = 0; i < 1000; ++i) { buf.setSample (0, i, 0.5f); buf.setSample (1, i, 0.5f); }
+    dynamic_cast<SamplerModule*> (r.patch.getModule (s))->setSample (buf, 48000.0);
+    h.commit (r.patch);
+    r.patch.removeModule (s);
+    CHECK (h.undo (r.patch));
+    auto* back = dynamic_cast<SamplerModule*> (r.patch.getModule (s));
+    juce::AudioBuffer<float> got; double rate = 0.0;
+    CHECK (back != nullptr && back->copySample (got, rate, false) && got.getNumSamples() == 1000);
+}
+
 void testSemiModular()
 {
     std::printf ("Semi-modular synths\n");
@@ -1355,6 +1396,7 @@ int main()
     testSemiModular();
     testPaket5();
     testFixes();
+    testHistory();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

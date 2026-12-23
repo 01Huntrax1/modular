@@ -137,6 +137,50 @@ private:
     std::unique_ptr<FileChooser> chooser;
 };
 
+/** Drehregler/Fader mit Rechtsklick-Menue: Wert eintippen oder zuruecksetzen. */
+class KnobSlider : public Slider
+{
+public:
+    using Slider::Slider;
+
+    void mouseDown (const MouseEvent& e) override
+    {
+        if (! e.mods.isPopupMenu()) { Slider::mouseDown (e); return; }
+        menuClick = true;
+        PopupMenu m;
+        m.addItem (1, "Wert eingeben...");
+        m.addItem (2, "Standardwert");
+        SafePointer<KnobSlider> safe (this);
+        m.showMenuAsync (PopupMenu::Options(), [safe] (int result)
+        {
+            if (safe == nullptr) return;
+            if (result == 1) safe->askValue();
+            else if (result == 2) safe->setValue (safe->getDoubleClickReturnValue(), sendNotificationSync);
+        });
+    }
+    void mouseDrag (const MouseEvent& e) override { if (! menuClick) Slider::mouseDrag (e); }
+    void mouseUp (const MouseEvent& e) override { if (menuClick) menuClick = false; else Slider::mouseUp (e); }
+
+private:
+    void askValue()
+    {
+        auto* w = new AlertWindow ("Wert eingeben",
+                                   String (getMinimum(), 3) + " bis " + String (getMaximum(), 3), MessageBoxIconType::NoIcon);
+        w->addTextEditor ("v", String (getValue(), 3));
+        w->addButton ("OK", 1, KeyPress (KeyPress::returnKey));
+        w->addButton ("Abbrechen", 0, KeyPress (KeyPress::escapeKey));
+        SafePointer<KnobSlider> safe (this);
+        w->enterModalState (true, ModalCallbackFunction::create ([safe, w] (int result)
+        {
+            const auto text = w->getTextEditorContents ("v").trim().replaceCharacter (',', '.');
+            if (result == 1 && safe != nullptr && text.containsAnyOf ("0123456789"))
+                safe->setValue (text.getDoubleValue(), sendNotificationSync);
+        }), true);
+    }
+
+    bool menuClick = false;
+};
+
 class ModuleComponent::ScopeView : public Component, private Timer
 {
 public:
@@ -420,7 +464,7 @@ void ModuleComponent::buildControls()
 
         if (info.type == mod::ParamInfo::Type::Knob)
         {
-            pc.slider = std::make_unique<Slider> (Slider::RotaryHorizontalVerticalDrag, Slider::TextBoxBelow);
+            pc.slider = std::make_unique<KnobSlider> (Slider::RotaryHorizontalVerticalDrag, Slider::TextBoxBelow);
             auto& s = *pc.slider;
             s.setRange (info.min, info.max, info.step);
             if (info.skewMid > info.min && info.skewMid < info.max)
@@ -957,6 +1001,8 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
             {
                 auto& patch = safeCanvas->getProcessor().getPatch();
                 const int nid = patch.addModule (mp->typeId, mp->x + 30.0f, mp->y + 30.0f);
+                if (auto* nm = patch.getModule (nid))
+                    nm->setExtraState (mp->getExtraState());
                 if (auto* nm = patch.getModule (nid))
                     for (int i = 0; i < mp->numParams(); ++i)
                         nm->setParam (i, mp->getParam (i));

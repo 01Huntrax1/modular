@@ -16,8 +16,16 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     addAndMakeVisible (zoomOutButton);
     addAndMakeVisible (zoomResetButton);
     addAndMakeVisible (zoomInButton);
+    addAndMakeVisible (undoButton);
+    addAndMakeVisible (redoButton);
+    undoButton.setButtonText (String::fromUTF8 ("Zur\xc3\xbc" "ck"));
+    undoButton.setTooltip ("Rueckgaengig (Strg+Z)");
+    redoButton.setTooltip ("Wiederholen (Strg+Y)");
+    undoButton.onClick = [this] { stepHistory (false); };
+    redoButton.onClick = [this] { stepHistory (true); };
+    setWantsKeyboardFocus (true);
 
-    hint.setText ("Doppelklick = Modul hinzufuegen | Strg+Mausrad = Zoom | Mittlere Maustaste = Verschieben | Entf = Kabel loeschen",
+    hint.setText ("Doppelklick = Modul hinzufuegen | Strg+Mausrad = Zoom | Mittlere Maustaste = Verschieben | Entf = Kabel loeschen | Strg+Z = Zurueck",
                   dontSendNotification);
     hint.setColour (Label::textColourId, ui::colours::textDim);
     hint.setJustificationType (Justification::centredRight);
@@ -65,6 +73,33 @@ ModularEditor::ModularEditor (ModularProcessor& p)
 
     canvas.rebuild (processor.takeCompactRequest());
     processor.addChangeListener (this);
+    processor.getHistory().commit (processor.getPatch());
+    startTimer (300);
+}
+
+void ModularEditor::timerCallback()
+{
+    // Aenderungen erst festhalten, wenn die Maus losgelassen ist: ein Zug = ein Schritt
+    if (! ModifierKeys::getCurrentModifiersRealtime().isAnyMouseButtonDown())
+        processor.getHistory().commit (processor.getPatch());
+}
+
+void ModularEditor::stepHistory (bool redo)
+{
+    auto& history = processor.getHistory();
+    const bool changed = redo ? history.redo (processor.getPatch()) : history.undo (processor.getPatch());
+    if (changed)
+        canvas.rebuild();
+}
+
+bool ModularEditor::keyPressed (const KeyPress& key)
+{
+    const auto mods = key.getModifiers();
+    if (! mods.isCommandDown()) return false;
+    const int code = key.getKeyCode();
+    if (code == 'Z' || code == 'z') { stepHistory (mods.isShiftDown()); return true; }
+    if (code == 'Y' || code == 'y') { stepHistory (true); return true; }
+    return false;
 }
 
 ModularEditor::~ModularEditor()
@@ -116,6 +151,11 @@ void ModularEditor::resized()
     bar.removeFromRight (4);
     zoomOutButton.setBounds (bar.removeFromRight (30));
     bar.removeFromRight (10);
+    bar.removeFromLeft (12);
+    undoButton.setBounds (bar.removeFromLeft (70));
+    bar.removeFromLeft (4);
+    redoButton.setBounds (bar.removeFromLeft (50));
+    bar.removeFromLeft (8);
     hint.setBounds (bar);
 
     viewport.setBounds (r);

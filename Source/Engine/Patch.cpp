@@ -345,6 +345,72 @@ bool Patch::fromVar (const juce::var& v)
     return true;
 }
 
+void Patch::applyVar (const juce::var& v)
+{
+    if (! v.isObject() || ! v.getProperty ("modules", {}).isArray())
+        return;
+
+    const juce::ScopedLock sl (lock);
+    const auto& list = *v["modules"].getArray();
+
+    // Module entfernen, die es im Ziel nicht (oder mit anderem Typ) gibt
+    std::vector<int> gone;
+    for (auto& m : modules)
+    {
+        bool keep = false;
+        for (auto& mv : list)
+            keep |= (int) mv.getProperty ("id", -1) == m->id && mv.getProperty ("type", {}).toString() == m->typeId;
+        if (! keep) gone.push_back (m->id);
+    }
+    for (int id : gone) removeModule (id);
+
+    for (auto& mv : list)
+    {
+        const int id = mv.getProperty ("id", -1);
+        auto* m = getModule (id);
+        if (m == nullptr)
+            m = getModule (addModule (mv.getProperty ("type", {}).toString(), 0.0f, 0.0f, id));
+        if (m == nullptr) continue;
+
+        m->x = (float) (double) mv.getProperty ("x", 0.0);
+        m->y = (float) (double) mv.getProperty ("y", 0.0);
+        const auto extra = mv.getProperty ("state", {}).toString();
+        if (extra != m->getExtraState())
+            m->setExtraState (extra);
+        if (auto* po = mv.getProperty ("params", {}).getDynamicObject())
+            for (auto& prop : po->getProperties())
+            {
+                const int idx = m->findParam (prop.name.toString());
+                if (idx >= 0) m->setParam (idx, (float) (double) prop.value);
+            }
+    }
+
+    while (! cables.empty())
+        disconnect (cables.back().id);
+    if (auto* cs = v.getProperty ("cables", {}).getArray())
+        for (auto& cv : *cs)
+            connect ((int) cv.getProperty ("src", -1), cv.getProperty ("srcPort", {}).toString(),
+                     (int) cv.getProperty ("dst", -1), cv.getProperty ("dstPort", {}).toString());
+}
+
+juce::String Patch::fingerprint() const
+{
+    juce::StringArray parts;
+    for (auto& m : modules)
+    {
+        juce::String s;
+        s << "m" << m->id << m->typeId << "," << m->x << "," << m->y << "," << m->getStateVersion();
+        for (int i = 0; i < m->numParams(); ++i)
+            s << "," << m->getParam (i);
+        parts.add (s);
+    }
+    for (auto& c : cables)
+        parts.add ("c" + juce::String (c.srcModule) + ":" + juce::String (c.srcPort) + ">"
+                   + juce::String (c.dstModule) + ":" + juce::String (c.dstPort));
+    parts.sort (false);
+    return parts.joinIntoString ("|");
+}
+
 juce::String Patch::toJson() const
 {
     return juce::JSON::toString (toVar(), false);
