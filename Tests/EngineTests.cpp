@@ -1178,6 +1178,25 @@ void testSystemModules()
     }
 }
 
+void testPolyMidi()
+{
+    std::printf ("Poly MIDI\n");
+    Rig r;
+    const int m = r.patch.addModule ("polymidi");
+    addCleanOutput (r.patch, m, "cv1");
+    auto* mod = r.patch.getModule (m);
+    CHECK (mod->displayText() == "1M");
+    // Schrittfolge: zwei Schritte und eine Pause laden, Anzeige und Zustand bleiben erhalten
+    mod->setExtraState ("60,72,-1");
+    CHECK (mod->getExtraState() == "60,72,-1");
+    r.patch.setParam (m, "tempo", 120.0f);
+    r.render (512);
+    r.patch.setParam (m, "play", 1.0f);
+    r.render (48000);
+    CHECK (peak (r.L) > 0.9f);      // zweiter Schritt liegt eine Oktave hoeher
+    CHECK (allFinite (r.L));
+}
+
 void testStarve()
 {
     std::printf ("Starve Filter\n");
@@ -1504,6 +1523,7 @@ int main()
     testSound();
     testWaveShapes();
     testStarve();
+    testPolyMidi();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

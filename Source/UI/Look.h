@@ -176,6 +176,15 @@ public:
             g.strokePath (value, juce::PathStrokeType (1.6f));
         }
 
+        // Markierung durch den schwarzen Ring (Kappe mit Kerbe)
+        if (ptrArgb == 0xfffefefeu)
+        {
+            g.setColour (capArgb != 0 ? juce::Colour (capArgb) : juce::Colour (0xfff4f4f8));
+            g.drawLine (c.x + d.x * radius * 0.5f, c.y + d.y * radius * 0.5f,
+                        c.x + d.x * radius * 0.99f, c.y + d.y * radius * 0.99f, radius * 0.2f);
+            return;
+        }
+
         // Zeiger
         g.setColour (ptrArgb != 0 ? juce::Colour (ptrArgb)
                                   : (capArgb != 0 && juce::Colour (capArgb).getPerceivedBrightness() > 0.55f ? juce::Colour (0xff15151a)

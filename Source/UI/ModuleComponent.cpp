@@ -184,6 +184,62 @@ private:
     bool menuClick = false;
 };
 
+/** Bewegliche Teile der Frontplatte: Zeichenanzeige und geschaltete LEDs. */
+class ModuleComponent::PanelDisplay : public Component, private Timer
+{
+public:
+    PanelDisplay (mod::Module& m, const mod::PanelLayout& l) : module (m), layout (l)
+    {
+        setInterceptsMouseClicks (false, false);
+        startTimerHz (15);
+    }
+
+    void paint (Graphics& g) override
+    {
+        for (const auto& d : layout.dots)
+        {
+            const int i = d.param.isEmpty() ? -1 : module.findParam (d.param);
+            if (i >= 0 && roundToInt (module.getParam (i)) == d.value)
+            {
+                g.setColour (Colour (d.colour).withAlpha (0.3f));
+                g.fillEllipse (d.x - d.r * 1.6f, d.y - d.r * 1.6f, d.r * 3.2f, d.r * 3.2f);
+                g.setColour (Colour (d.colour));
+                g.fillEllipse (d.x - d.r, d.y - d.r, d.r * 2.0f, d.r * 2.0f);
+            }
+        }
+        for (const auto& s : layout.displays)
+        {
+            const Rectangle<float> r ((float) s.x, (float) s.y, (float) s.w, (float) s.h);
+            g.setColour (Colour (0xff3c403c));
+            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (Colours::black.withAlpha (0.5f));
+            g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
+            g.setColour (Colour (0xffb8ff9a));
+            g.setFont (FontOptions (Font::getDefaultMonospacedFontName(), r.getHeight() * 0.62f, Font::bold));
+            g.drawFittedText (module.displayText(), r.reduced (4.0f, 2.0f).toNearestInt(), Justification::centred, 1, 0.5f);
+        }
+    }
+
+private:
+    String signature() const
+    {
+        String s = module.displayText();
+        for (const auto& d : layout.dots)
+            if (const int i = d.param.isEmpty() ? -1 : module.findParam (d.param); i >= 0)
+                s << roundToInt (module.getParam (i)) << ",";
+        return s;
+    }
+
+    void timerCallback() override
+    {
+        if (const auto now = signature(); now != last) { last = now; repaint(); }
+    }
+
+    mod::Module& module;
+    const mod::PanelLayout& layout;
+    String last;
+};
+
 /** Kleine Leuchten an den Ausgangsbuchsen: gruen bei positivem, rot bei negativem Signal. */
 class ModuleComponent::SignalLeds : public Component, private Timer
 {
@@ -317,6 +373,7 @@ public:
         if (style == 4) { paintLever (g, n, sel, false); return; }
         if (style == 5) { paintSelector (g, n, sel); return; }
         if (style == 6 || style == 7) { paintButton (g, sel); return; }
+        if (style == 10) { paintButton (g, 0); return; }
         if (n > 4) { paintRotary (g, n, sel); return; }
 
         const float slotW = slotWidth (n), x0 = leftEdge (n);
@@ -355,7 +412,11 @@ public:
         const int n = combo.getNumItems();
         dragStart = combo.getSelectedItemIndex();
         dragged = false;
-        if (style == 6) select (dragStart > 0 ? 0 : 1);
+        if (style == 10)   // Weiterschalt-Taste (Rechtsklick: zurueck)
+        {
+            if (n > 0) select ((dragStart + (e.mods.isPopupMenu() ? n - 1 : 1)) % n);
+        }
+        else if (style == 6) select (dragStart > 0 ? 0 : 1);
         else if (style == 7) select (1);
         else if (style == 2 || style == 3 || style == 4) pickLever (e);
         else if (style == 0 && n <= 4) pick (e);
@@ -363,7 +424,7 @@ public:
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (style == 6 || style == 7) return;
+        if (style == 6 || style == 7 || style == 10) return;
         if (style == 2 || style == 3 || style == 4) { pickLever (e); return; }
         if (style == 0 && combo.getNumItems() <= 4) { pick (e); return; }
         const int steps = (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 12;
@@ -813,6 +874,14 @@ void ModuleComponent::resized()
 {
     layoutControls();
 
+    if (display == nullptr && custom != nullptr && (! custom->dots.empty() || ! custom->displays.empty()))
+    {
+        display = std::make_unique<PanelDisplay> (module, *custom);
+        addAndMakeVisible (*display);
+    }
+    if (display != nullptr)
+        display->setBounds (0, 0, panelW, moduleHeight);
+
     if (leds == nullptr && ! module.outputs().empty())
     {
         std::vector<Point<float>> spots;
@@ -1040,6 +1109,12 @@ void ModuleComponent::paintCustom (Graphics& g)
         g.strokePath (path, PathStrokeType (1.0f));
     }
     paintDials (g);
+    for (const auto& d : custom->dots)
+    {
+        const Rectangle<float> r (d.x - d.r, d.y - d.r, d.r * 2.0f, d.r * 2.0f);
+        g.setColour (d.param.isEmpty() ? Colour (d.colour) : Colour (d.colour).withMultipliedSaturation (0.35f).withAlpha (0.3f));
+        g.fillEllipse (r);
+    }
     for (const auto& t : custom->texts)
     {
         g.setFont (FontOptions ((float) t.size, Font::bold));
@@ -1047,12 +1122,12 @@ void ModuleComponent::paintCustom (Graphics& g)
         if (t.pill)
         {
             const float tw = GlyphArrangement::getStringWidth (g.getCurrentFont(), t.text) + 10.0f;
-            g.setColour (cream);
+            g.setColour (t.colour != 0 ? Colour (t.colour) : cream);
             g.fillRoundedRectangle ((float) t.x - tw * 0.5f, (float) t.y - 5.5f, tw, 11.0f, 5.0f);
-            g.setColour (Colour (custom->top));
+            g.setColour (t.colour != 0 ? Colours::white : Colour (custom->top));
         }
         else
-            g.setColour (cream);
+            g.setColour (t.colour != 0 ? Colour (t.colour) : cream);
         g.drawText (t.text, box, Justification::centred, false);
     }
 

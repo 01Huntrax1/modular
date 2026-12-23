@@ -12,6 +12,7 @@
 
 #include "ModuleFactory.h"
 #include "Dsp.h"
+#include "MidiUtil.h"
 #include "PanelHelpers.h"
 #include "RateAdapter.h"
 
@@ -191,23 +192,31 @@ private:
 
     void buildPanel()
     {
+        constexpr uint32_t white = 0xfff2f1ec, black = 0xff17171b, teal = 0xff12959c, red = 0xffb21e50, notch = 0xfffefefe;
         panels::Abs a (panel, 12, 2);
         panel.dials = 1;
-        a.text (180, 40, "MACRO OSC", 16);
-        a.text (178, 96, "MODEL", 6); a.rotary ("model", 178, 135, 48, 0xff17171b);
-        a.text (178, 190, "LPG COL", 6); a.knob ("lpgcolour", 178, 228, 44, 0xff17171b, 0xfff2f1ec);
-        a.text (178, 290, "LPG DEC", 6); a.knob ("lpgdecay", 178, 328, 44, 0xff17171b, 0xfff2f1ec);
-        a.knob ("freq", 68, 170, 108, 0xfff2f1ec, 0xff17171b); a.text (68, 248, "FREQUENCY", 7);
-        a.knob ("harmonics", 290, 170, 108, 0xfff2f1ec, 0xff17171b); a.text (284, 248, "HARMONICS", 7);
-        a.knob ("timbre", 68, 335, 84, 0xfff2f1ec, 0xff17171b); a.text (73, 398, "TIMBRE", 7);
-        a.knob ("morph", 292, 335, 84, 0xfff2f1ec, 0xff17171b); a.text (287, 398, "MORPH", 7);
+        a.text (180, 30, "MACRO OSC", 16);
+        // Wahlschalter fuer das Modell, die LED-Reihen zeigen es an
+        a.rotary ("model", 180, 98, 46, black); a.label (132, 98, "MODEL", 6, black);
+        for (int k = 0; k < 8; ++k)
+        {
+            const int y = 146 + k * 32;
+            a.dot (154, y, 16, teal, "model", k); a.dot (180, y, 14, 0x33807a70); a.dot (206, y, 16, red, "model", k + 8);
+        }
+        a.knob ("freq", 76, 170, 106, white, notch); a.text (76, 250, "FREQUENCY", 7);
+        a.knob ("harmonics", 286, 170, 106, white, notch); a.text (282, 250, "HARMONICS", 7);
+        a.knob ("timbre", 72, 332, 82, white, notch); a.text (74, 399, "TIMBRE", 7);
+        a.knob ("morph", 290, 332, 82, white, notch); a.text (287, 399, "MORPH", 7);
+        a.knob ("lpgcolour", 122, 420, 30, black, white); a.text (122, 450, "COL", 6);
+        a.knob ("lpgdecay", 238, 420, 30, black, white); a.text (238, 450, "DEC", 6);
         a.text (178, 432, "FM", 7);
-        a.knob ("timbrecv", 66, 477, 42, 0xff17171b, 0xfff2f1ec); a.knob ("freqcv", 178, 477, 42, 0xff17171b, 0xfff2f1ec); a.knob ("morphcv", 292, 477, 42, 0xff17171b, 0xfff2f1ec);
+        a.knob ("timbrecv", 66, 477, 42, black, white); a.knob ("freqcv", 178, 477, 42, black, white); a.knob ("morphcv", 292, 477, 42, black, white);
+        a.poly ({ 66, 498, 66, 520, 110, 560 }); a.poly ({ 178, 498, 178, 550 }); a.poly ({ 292, 498, 292, 520, 243, 560 });
         a.text (45, 532, "MODEL", 7); a.text (312, 532, "HARMO", 7);
         a.in ("model", 42, 573); a.in ("timbre", 110, 573); a.in ("fm", 176, 573); a.in ("morph", 243, 573); a.in ("harmonics", 312, 573);
+        a.plate (214, 604, 340, 692);
         a.text (44, 620, "TRIG", 7); a.text (110, 620, "LEVEL", 7); a.text (178, 620, "V/OCT", 7);
-        panel.plates.push_back ({ 108, 303, 68, 45, "" });
-        a.text (245, 620, "OUT", 7); a.text (312, 620, "AUX", 7);
+        a.label (245, 620, "OUT", 7, white); a.label (310, 620, "AUX", 7, white);
         a.in ("trig", 42, 659); a.in ("level", 110, 659); a.in ("pitch", 176, 659);
         a.out ("out", 245, 661); a.out ("aux", 310, 661);
     }
@@ -299,6 +308,17 @@ public:
         initOsc();
     }
 
+    /** Vierstelliges Kuerzel des Modells fuer die Anzeige. */
+    juce::String displayText() const override
+    {
+        static const char* code[] = { "CSAW", "MRPH", "S/SQ", "SINT", "BUZZ", "SQSB", "SWSB", "SQSY", "SWSY", "SAW3", "SQR3", "TRI3",
+                                      "SIN3", "RING", "SWRM", "COMB", "TOY_", "FLTL", "FLTP", "FLTB", "FLTH", "VOSM", "VOWL", "VFOF",
+                                      "HARM", "FM__", "FBFM", "WTFM", "PLUK", "BOWD", "BLOW", "FLUT", "BELL", "DRUM", "KICK", "CYMB",
+                                      "SNAR", "WTBL", "WMAP", "WLIN", "PARA", "NOIS", "TWPK", "CLKN", "CLOU", "PRTC", "QPSK", "????", "QPSK" };
+        const int n = (int) std::size (code);
+        return code[juce::jlimit (0, n - 1, (int) getParam (Shape))];
+    }
+
     const PanelLayout* customPanel() const override { return &panel; }
 
     void prepare (double sr) override
@@ -364,24 +384,27 @@ private:
 
     void buildPanel()
     {
+        constexpr uint32_t white = 0xfff2f1ec, black = 0xff17171b, teal = 0xff12959c, red = 0xffb21e50, notch = 0xfffefefe;
         panels::Abs a (panel, 16, 2);
         panel.dials = 1;
-        a.text (170, 30, "DIGITAL OSC", 16); a.text (385, 34, "49 MODELS", 7);
-        panel.items.push_back ({ PanelLayout::Item::Kind::Param, "shape", 16, 68, 144 });
-        a.text (240, 236, "MODEL SELECT", 7);
-        a.knob ("fine", 80, 325, 90, 0xfff2f1ec, 0xff17171b); a.text (80, 390, "FINE", 7);
-        a.knob ("coarse", 237, 325, 90, 0xfff2f1ec, 0xff17171b); a.text (237, 390, "COARSE", 7);
-        a.knob ("fm", 394, 325, 90, 0xfff2f1ec, 0xff17171b); a.text (394, 390, "FM", 7); a.text (394, 268, "-  +", 7);
-        a.knob ("timbre", 81, 482, 90, 0xff1596a0, 0xfff2f1ec); a.pill (81, 549, "TIMBRE");
-        a.knob ("timbremod", 237, 482, 90, 0xff1596a0, 0xfff2f1ec); a.pill (237, 549, "MODULATION"); a.text (237, 426, "-  +", 7);
-        a.knob ("colour", 394, 482, 90, 0xffb52250, 0xfff2f1ec); a.pill (394, 549, "COLOR");
+        a.text (240, 30, "DIGITAL OSC", 16);
+        a.display (30, 110, 320, 216);
+        a.rotary ("shape", 394, 162, 92, black); a.text (394, 226, "EDIT", 7);
+        a.hline (322, 348, 162);
+        a.knob ("fine", 80, 325, 86, white, notch); a.text (80, 390, "FINE", 7);
+        a.knob ("coarse", 237, 325, 86, white, notch); a.text (237, 390, "COARSE", 7);
+        a.knob ("fm", 394, 325, 86, white, notch); a.text (394, 390, "FM", 7); a.text (394, 270, "-     +", 9);
+        a.knob ("timbre", 81, 486, 92, teal, notch); a.pill (81, 549, "TIMBRE", teal);
+        a.knob ("timbremod", 237, 486, 92, teal, notch); a.pill (237, 549, "MODULATION", teal); a.text (237, 428, "-     +", 9);
+        a.knob ("colour", 394, 486, 92, red, notch); a.pill (394, 549, "COLOR", red);
         a.hline (14, 466, 582);
+        a.text (42, 614, "TRIG", 7); a.text (116, 614, "V/OCT", 7); a.text (190, 614, "FM", 7);
+        a.pill (264, 614, "TIMBRE", teal); a.pill (338, 614, "COLOR", red);
         const int x[5] = { 42, 116, 190, 264, 338 };
         const char* id[5] = { "trig", "pitch", "fm", "timbre", "colour" };
-        const char* n[5] = { "TRIG", "V/OCT", "FM", "TIMBRE", "COLOR" };
-        for (int k = 0; k < 5; ++k) { a.text (x[k], 614, n[k], 7); a.in (id[k], x[k], 658); }
-        panel.plates.push_back ({ 200, 298, 34, 48, "" });
-        a.text (432, 614, "OUT", 7); a.out ("out", 432, 658);
+        for (int k = 0; k < 5; ++k) a.in (id[k], x[k], 658);
+        a.plate (400, 596, 464, 692);
+        a.label (432, 614, "OUT", 7, white); a.out ("out", 432, 658);
     }
 
     PanelLayout panel;
@@ -513,23 +536,35 @@ private:
 
     void buildPanel()
     {
+        constexpr uint32_t white = 0xfff2f1ec, black = 0xff17171b, teal = 0xff12959c, red = 0xffb21e50, notch = 0xfffefefe;
         panels::Abs a (panel, 14, 2);
         panel.dials = 1;
-        a.text (208, 30, "RESONATOR", 16);
-        a.rotary ("poly", 40, 96, 44, 0xff17171b); a.text (108, 96, "POLY", 7);
-        a.rotary ("model", 374, 96, 44, 0xff17171b); a.text (298, 96, "MODE", 7);
-        a.knob ("freq", 112, 197, 108, 0xfff2f1ec, 0xff17171b); a.text (110, 273, "FREQUENCY", 7);
-        a.knob ("structure", 305, 197, 108, 0xfff2f1ec, 0xff17171b); a.text (305, 273, "STRUCTURE", 7);
-        a.knob ("brightness", 68, 358, 82, 0xfff2f1ec, 0xff17171b); a.text (68, 422, "BRIGHTNESS", 6);
-        a.knob ("damping", 208, 358, 82, 0xfff2f1ec, 0xff17171b); a.text (208, 422, "DAMPING", 6);
-        a.knob ("position", 347, 358, 82, 0xfff2f1ec, 0xff17171b); a.text (347, 422, "POSITION", 6);
+        a.text (210, 30, "RESONATOR", 16);
+        a.add (PanelLayout::Item::Kind::Param, "poly", 12, 39, 18, 18, 10, black);
+        a.add (PanelLayout::Item::Kind::Param, "model", 180, 39, 18, 18, 10, black);
+        const uint32_t led[3] = { teal, 0xffd08a20, red };
+        for (int k = 0; k < 3; ++k)
+        {
+            a.dot (106 + k * 24, 96, 16, led[k], "poly", k);
+            a.dot (260 + k * 24, 96, 16, led[k], "model", k);
+        }
+        a.text (44, 128, "POLY", 6); a.text (376, 128, "MODE", 6);
+        a.knob ("freq", 112, 197, 106, white, notch); a.text (110, 273, "FREQUENCY", 7);
+        a.knob ("structure", 305, 197, 106, white, notch); a.text (305, 273, "STRUCTURE", 7);
+        a.knob ("brightness", 68, 358, 80, white, notch); a.text (68, 422, "BRIGHTNESS", 6);
+        a.knob ("damping", 208, 358, 80, white, notch); a.text (208, 422, "DAMPING", 6);
+        a.knob ("position", 347, 358, 80, white, notch); a.text (347, 422, "POSITION", 6);
         const int x[5] = { 54, 130, 207, 283, 359 };
         const char* cv[5] = { "brightmod", "freqmod", "dampmod", "structmod", "posmod" };
         const char* j[5] = { "bright", "freq", "damp", "struct", "pos" };
-        for (int k = 0; k < 5; ++k) { a.text (x[k], 450, "-  +", 6); a.knob (cv[k], x[k], 480, 42, 0xff17171b, 0xfff2f1ec); a.in (j[k], x[k], 572); }
+        for (int k = 0; k < 5; ++k)
+        {
+            a.text (x[k], 450, "-   +", 7); a.knob (cv[k], x[k], 480, 40, black, white); a.in (j[k], x[k], 572);
+            a.vline (x[k], 501, 550);
+        }
+        a.plate (250, 604, 394, 692); a.hline (296, 346, 660);
         a.text (54, 620, "STRUM", 7); a.text (130, 620, "V/OCT", 7); a.text (207, 620, "IN", 7);
-        panel.plates.push_back ({ 126, 303, 72, 45, "" });
-        a.text (283, 620, "ODD", 7); a.text (359, 620, "EVEN", 7);
+        a.label (283, 620, "ODD", 7, white); a.label (359, 620, "EVEN", 7, white);
         a.in ("strum", 54, 660); a.in ("pitch", 130, 660); a.in ("audio", 207, 660);
         a.out ("odd", 283, 660); a.out ("even", 359, 660);
     }
@@ -961,20 +996,27 @@ private:
 
     void buildPanel()
     {
+        constexpr uint32_t white = 0xfff2f1ec, black = 0xff17171b, teal = 0xff12959c, red = 0xffb21e50, notch = 0xfffefefe;
         panels::Abs a (panel, 10, 2);
         panel.dials = 1;
         a.text (150, 30, "META MOD", 16);
-        a.knob ("algorithm", 149, 192, 160, 0xfff2f1ec, 0xff17171b); a.text (149, 323, "ALGORITHM", 7);
-        a.rotary ("carrier", 46, 379, 40, 0xff17171b); a.pill (112, 380, "INT. OSC");
-        a.knob ("timbre", 233, 384, 82, 0xfff2f1ec, 0xff17171b); a.text (228, 449, "TIMBRE", 7);
-        a.knob ("level1", 49, 447, 48, 0xff17171b, 0xffb52250); a.knob ("level2", 124, 447, 48, 0xff17171b, 0xff1596a0);
+        a.knob ("algorithm", 150, 194, 164, white, notch); a.text (150, 323, "ALGORITHM", 7);
+        const int ax[9] = { 92, 40, 40, 82, 150, 218, 258, 254, 206 };
+        const int ay[9] = { 298, 242, 170, 106, 84, 106, 168, 242, 298 };
+        for (int k = 0; k < 9; ++k) { a.dot (ax[k], ay[k], 20, 0xff3a3a40); a.dot (ax[k], ay[k], 7, 0xfff2f1ec); }
+        a.add (PanelLayout::Item::Kind::Param, "carrier", 13, 180, 20, 20, 10, black);
+        a.pill (112, 381, "INT. OSC", red);
+        const uint32_t led[4] = { 0xff808088, teal, 0xffd08a20, red };
+        for (int k = 0; k < 4; ++k) a.dot (22 + k * 18, 414, 11, led[k], "carrier", k);
+        a.knob ("timbre", 228, 386, 82, white, notch); a.text (228, 449, "TIMBRE", 7);
+        a.knob ("level1", 49, 450, 48, black, red); a.knob ("level2", 126, 450, 48, black, teal);
         a.hline (14, 286, 492);
-        a.text (43, 529, "LVL 1", 7); a.text (112, 529, "LVL 2", 7); a.text (184, 529, "ALGO", 7); a.text (254, 529, "TIMBRE", 6);
+        a.pill (43, 529, "LEVEL", red); a.pill (112, 529, "LEVEL", teal); a.text (184, 529, "ALGO", 7); a.text (254, 529, "TIMBRE", 6);
         a.in ("level1", 43, 571); a.in ("level2", 112, 571); a.in ("algorithm", 184, 571); a.in ("timbre", 256, 571);
-        a.text (43, 620, "CAR 1", 7); a.text (112, 620, "MOD 2", 7);
+        a.pill (43, 620, "1", red); a.pill (112, 620, "2", teal);
         a.in ("carrier", 43, 657); a.in ("modulator", 112, 657);
-        panel.plates.push_back ({ 77, 303, 68, 45, "" });
-        a.text (187, 620, "OUT", 7); a.text (256, 620, "AUX", 7);
+        a.plate (154, 604, 286, 692);
+        a.label (187, 620, "OUT", 7, white); a.label (256, 620, "AUX", 7, white);
         a.out ("out", 187, 659); a.out ("aux", 256, 659);
     }
 
@@ -982,6 +1024,290 @@ private:
     std::unique_ptr<warps::Modulator> mod;
     warps::ShortFrame inFrames[kFrames] = {}, outFrames[kFrames] = {};
     int frame = 0;
+};
+// ---------------------------------------------------------------------------
+// MIDI-Interface mit vier CV/Gate-Paaren, Schrittfolge und Arpeggiator
+// ---------------------------------------------------------------------------
+class PolyMidiModule : public Module
+{
+public:
+    enum P { Layout, Rec, Play, Tap, Tempo };
+    static constexpr int kMaxSteps = 64, kRest = -1, kTie = -2;
+
+    PolyMidiModule() : Module ("polymidi")
+    {
+        for (int k = 1; k <= 4; ++k) addOutput ("cv" + juce::String (k), "CV " + juce::String (k));
+        for (int k = 1; k <= 4; ++k) addOutput ("gate" + juce::String (k), "Gate " + juce::String (k));
+        addParam (ParamInfo::choice ("layout", "Layout", { "1M", "2P", "4P", "4M", "4T" }, 0));
+        addParam (ParamInfo::choice ("rec", "Record", { "Off", "On" }, 0));
+        addParam (ParamInfo::choice ("play", "Start/Stop (Tie)", { "Off", "On" }, 0));
+        addParam (ParamInfo::choice ("tap", "Tap (Rest)", { "Off", "On" }, 0));
+        addParam (ParamInfo::knob ("tempo", "Tempo", 40.0f, 240.0f, 120.0f, "bpm"));
+        buildPanel();
+    }
+
+    const PanelLayout* customPanel() const override { return &panel; }
+
+    juce::String displayText() const override
+    {
+        const int show = shown.load (std::memory_order_relaxed);
+        if ((int) getParam (Rec) > 0) return juce::String (length.load()).paddedLeft ('0', 2);
+        if (show > 0) return juce::String (show);
+        return paramInfo (Layout).choices[juce::jlimit (0, 4, (int) getParam (Layout))];
+    }
+
+    juce::String getExtraState() const override
+    {
+        juce::StringArray s;
+        for (int k = 0; k < length.load(); ++k) s.add (juce::String (steps[(size_t) k].load()));
+        return s.joinIntoString (",");
+    }
+    void setExtraState (const juce::String& state) override
+    {
+        const auto s = juce::StringArray::fromTokens (state, ",", "");
+        const int count = juce::jmin (s.size(), kMaxSteps);
+        for (int k = 0; k < count; ++k) steps[(size_t) k] = juce::jlimit (kTie, 127, s[k].getIntValue());
+        length = count;
+        ++version;
+    }
+    int getStateVersion() const override { return version.load(); }
+
+    void reset() override
+    {
+        voices = {}; held = {}; heldCount = 0; mod = bend = pressure = 0.0f; age = 0;
+        phase = 0.0; step = -1; running = false; seqGate = false; wasRec = wasPlay = wasTap = false;
+        sinceTap = -1; showSamples = 0; shown = 0; clockPulse = 0; ticks = 0;
+    }
+
+    void process (int n) override
+    {
+        const int layout = (int) p (Layout);
+        const bool rec = (int) p (Rec) > 0, play = (int) p (Play) > 0, tap = (int) p (Tap) > 0;
+        if (rec && ! wasRec) { length = 0; running = false; ++version; }
+        if (play && ! wasPlay)
+        {
+            if (rec) push (kTie);
+            else { running = ! running; restart(); }
+        }
+        if (tap && ! wasTap)
+        {
+            if (rec) push (kRest);
+            else tapTempo();
+        }
+        wasRec = rec; wasPlay = play; wasTap = tap;
+
+        std::array<MidiEv, 64> ev;
+        const int count = collectMidi (ctx, n, ev);
+        int next = 0;
+        const double bpm = ctx != nullptr && ctx->hostPlaying ? ctx->bpm : (double) p (Tempo);
+        const double perSample = bpm / 60.0 * 4.0 / sampleRate;   // Sechzehntel
+
+        for (int i = 0; i < n; ++i)
+        {
+            while (next < count && ev[(size_t) next].pos <= i) handle (ev[(size_t) next++], layout, rec);
+
+            if (running)
+            {
+                phase += perSample;
+                if (phase >= 1.0) { phase -= 1.0; advance(); }
+            }
+            if (sinceTap >= 0 && sinceTap < 1 << 29) ++sinceTap;
+            if (showSamples > 0 && --showSamples == 0) shown = 0;
+            if (clockPulse > 0) --clockPulse;
+
+            float cv[4] {}, gate[4] {};
+            for (auto& v : voices) if (v.trig > 0) --v.trig;
+            const float wheel = mod, b = bend / 6.0f;
+            if (layout == 0)
+            {
+                const auto& v = voices[0];
+                const bool seq = running;
+                cv[0] = ((float) (seq ? seqNote : v.note) - 60.0f) / 12.0f + b;
+                gate[0] = (seq ? seqGate && (tie || phase < 0.5) : v.gate) ? 1.0f : 0.0f;
+                cv[1] = v.velocity; gate[1] = v.trig > 0 ? 1.0f : 0.0f;
+                cv[2] = wheel;      gate[2] = clockPulse > 0 ? 1.0f : 0.0f;
+                cv[3] = pressure;   gate[3] = running ? 1.0f : 0.0f;
+            }
+            else if (layout == 1)
+            {
+                for (int k = 0; k < 2; ++k)
+                {
+                    cv[k] = ((float) voices[(size_t) k].note - 60.0f) / 12.0f + b;
+                    gate[k] = voices[(size_t) k].gate ? 1.0f : 0.0f;
+                }
+                cv[2] = juce::jmax (voices[0].velocity, voices[1].velocity); cv[3] = wheel;
+                gate[2] = voices[0].trig > 0 || voices[1].trig > 0 ? 1.0f : 0.0f;
+                gate[3] = clockPulse > 0 ? 1.0f : 0.0f;
+            }
+            else
+            {
+                for (int k = 0; k < 4; ++k)
+                {
+                    const auto& v = voices[(size_t) k];
+                    cv[k] = layout == 4 ? v.velocity : ((float) v.note - 60.0f) / 12.0f + b;
+                    gate[k] = (layout == 4 ? v.trig > 0 : v.gate) ? 1.0f : 0.0f;
+                }
+            }
+            for (int k = 0; k < 4; ++k) { out (k)[i] = cv[k]; out (4 + k)[i] = gate[k]; }
+        }
+    }
+
+private:
+    struct Voice { int note = 60; float velocity = 0.0f; bool gate = false; int trig = 0; uint32_t age = 0; };
+
+    void push (int value)
+    {
+        const int len = length.load();
+        if (len >= kMaxSteps) return;
+        steps[(size_t) len] = value;
+        length = len + 1;
+        ++version;
+    }
+
+    void restart() { phase = 1.0; step = -1; seqGate = false; tie = false; }
+
+    void advance()
+    {
+        clockPulse = (int) (0.002 * sampleRate);
+        const int len = length.load();
+        if (len > 0)
+        {
+            step = (step + 1) % len;
+            const int s = steps[(size_t) step].load();
+            if (s == kRest) seqGate = false;
+            else if (s != kTie)
+            {
+                seqGate = true;
+                seqNote = s + (heldCount > 0 ? held[(size_t) heldCount - 1] - 60 : 0);   // gehaltene Taste transponiert
+            }
+            tie = steps[(size_t) ((step + 1) % len)].load() == kTie;
+        }
+        else if (heldCount > 0)
+        {
+            // ohne Schrittfolge: gehaltene Toene aufwaerts
+            std::array<int, 16> sorted = held;
+            std::sort (sorted.begin(), sorted.begin() + heldCount);
+            step = (step + 1) % heldCount;
+            seqNote = sorted[(size_t) step];
+            seqGate = true; tie = false;
+        }
+        else seqGate = false;
+    }
+
+    void tapTempo()
+    {
+        if (sinceTap > 0)
+        {
+            const double seconds = sinceTap / sampleRate;
+            if (seconds > 0.25 && seconds < 1.5)
+            {
+                setParamNow (Tempo, (float) (60.0 / seconds));
+                shown = juce::roundToInt (getParam (Tempo));
+                showSamples = (int) sampleRate;
+            }
+        }
+        sinceTap = 0;
+    }
+
+    void start (Voice& v, int note, float velocity)
+    {
+        v.note = note; v.velocity = velocity; v.gate = true; v.trig = (int) (0.01 * sampleRate); v.age = ++age;
+    }
+
+    void release (int note)
+    {
+        for (int k = 0; k < heldCount; ++k)
+            if (held[(size_t) k] == note)
+            {
+                for (int j = k; j + 1 < heldCount; ++j) held[(size_t) j] = held[(size_t) j + 1];
+                --heldCount;
+                break;
+            }
+    }
+
+    void handle (const MidiEv& e, int layout, bool rec)
+    {
+        if (e.status == 0xFA) { running = true; restart(); return; }
+        if (e.status == 0xFC) { running = false; return; }
+        const int type = e.status & 0xF0, channel = e.status & 0x0F, note = e.d1;
+        if (type == 0x90 && e.d2 > 0)
+        {
+            const float velocity = (float) e.d2 / 127.0f;
+            release (note);
+            if (heldCount == (int) held.size()) release (held[0]);
+            held[(size_t) heldCount++] = note;
+            if (rec) push (note);
+            if (layout == 0) start (voices[0], note, velocity);
+            else if (layout == 1 || layout == 2)
+            {
+                const int size = layout == 1 ? 2 : 4;
+                int pick = 0;   // freie Stimme, sonst die aelteste
+                for (int k = 1; k < size; ++k)
+                {
+                    const auto &a = voices[(size_t) k], &b = voices[(size_t) pick];
+                    if ((! a.gate && b.gate) || (a.gate == b.gate && a.age < b.age)) pick = k;
+                }
+                start (voices[(size_t) pick], note, velocity);
+            }
+            else if (layout == 3) { if (channel < 4) start (voices[(size_t) channel], note, velocity); }
+            else if (note >= 36 && note < 40) start (voices[(size_t) (note - 36)], note, velocity);
+        }
+        else if (type == 0x80 || type == 0x90)
+        {
+            release (note);
+            for (int k = 0; k < 4; ++k)
+                if (voices[(size_t) k].note == note && (layout != 3 || k == channel)) voices[(size_t) k].gate = false;
+            if (layout == 0 && heldCount > 0) { voices[0].note = held[(size_t) heldCount - 1]; voices[0].gate = true; }
+        }
+        else if (type == 0xB0)
+        {
+            if (e.d1 == 1) mod = (float) e.d2 / 127.0f;
+            if (e.d1 == 120 || e.d1 == 123) { heldCount = 0; for (auto& v : voices) v.gate = false; }
+        }
+        else if (type == 0xD0) pressure = (float) e.d1 / 127.0f;
+        else if (type == 0xE0) bend = (float) (((e.d2 << 7) | e.d1) - 8192) / 8192.0f;
+    }
+
+    void buildPanel()
+    {
+        constexpr uint32_t white = 0xfff2f1ec, black = 0xff17171b, red = 0xffa81e48;
+        panels::Abs a (panel, 12, 2);
+        panel.dials = 1;
+        a.text (180, 30, "MIDI INTERFACE", 14);
+        a.display (26, 108, 178, 216);
+        a.rotary ("layout", 276, 163, 92, black); a.text (272, 99, "EDIT", 7);
+        a.hline (14, 346, 240);
+        a.label (176, 261, "TIE", 7, red); a.label (298, 261, "REST", 7, red);
+        a.poly ({ 58, 272, 58, 261, 158, 261 }); a.hline (196, 276, 261);
+        a.pill (58, 351, "REC", red);
+        a.dot (58, 307, 76, red); a.button ("rec", 58, 307, 50, false, 0xffc9c8c4); a.button ("play", 178, 307, 54, true, black); a.button ("tap", 298, 307, 54, true, black);
+        a.text (178, 351, "START/STOP", 7); a.text (298, 351, "TAP", 7);
+        a.hline (14, 346, 384);
+        a.text (84, 405, "MIDI", 7); a.text (234, 402, "CV", 7); a.text (306, 402, "GATE/TRIG", 7);
+        for (const int y : { 478, 620 })   // DIN-Buchsen (nur Zierde, MIDI kommt vom Host)
+        {
+            a.dot (84, y, 100, 0xff55555c); a.dot (84, y, 88, black);
+            const int px[5] = { -28, -20, 0, 20, 28 }, py[5] = { 0, 20, 28, 20, 0 };
+            for (int k = 0; k < 5; ++k) a.dot (84 + px[k], y + py[k], 11, 0xff77777f);
+        }
+        a.text (84, 546, "IN", 7); a.text (84, 688, "OUT", 7);
+        for (int k = 0; k < 4; ++k)
+        {
+            const int y = 442 + k * 72;
+            a.out ("cv" + juce::String (k + 1), 234, y); a.out ("gate" + juce::String (k + 1), 306, y);
+        }
+    }
+
+    PanelLayout panel;
+    std::array<Voice, 4> voices {};
+    std::array<int, 16> held {};
+    std::array<std::atomic<int>, kMaxSteps> steps {};
+    std::atomic<int> length { 0 }, version { 0 }, shown { 0 };
+    float mod = 0.0f, bend = 0.0f, pressure = 0.0f;
+    double phase = 0.0;
+    uint32_t age = 0;
+    int heldCount = 0, step = -1, seqNote = 60, sinceTap = -1, showSamples = 0, clockPulse = 0, ticks = 0;
+    bool running = false, seqGate = false, tie = false, wasRec = false, wasPlay = false, wasTap = false;
 };
 } // namespace
 
@@ -998,5 +1324,6 @@ void registerMutableModules (std::vector<ModuleType>& list)
     add ("modal", "Modal Synth", "Sources", [] { return new ModalSynthModule(); });
     add ("texture", "Texture Synth", "Effects", [] { return new TextureModule(); });
     add ("metamod", "Meta Modulator", "Modulation", [] { return new MetaModulator(); });
+    add ("polymidi", "Poly MIDI Interface", "Host", [] { return new PolyMidiModule(); });
 }
 } // namespace mod

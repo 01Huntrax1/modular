@@ -103,7 +103,9 @@ struct PanelLayout
     };
     struct Section { int x = 0, y = 0, w = 0, h = 0; juce::String title; };
 
-    struct Text { int x = 0, y = 0; juce::String text; int size = 8; bool pill = false; };   // x/y = Mitte
+    struct Text { int x = 0, y = 0; juce::String text; int size = 8; bool pill = false; uint32_t colour = 0; };   // x/y = Mitte
+    // Punkt/LED; mit param leuchtet er nur, wenn der Regler auf value steht
+    struct Dot { float x = 0, y = 0, r = 3; uint32_t colour = 0xff000000; juce::String param {}; int value = 0; };
 
     int widthHp = 0;                // 0 = kein eigenes Layout (automatisches Raster)
     bool autoLabels = true;         // false: keine Kopfzeile und keine Buchsen-/Reglernamen, nur texts
@@ -114,6 +116,8 @@ struct PanelLayout
     std::vector<Item> items;
     std::vector<Section> sections;
     std::vector<std::vector<float>> strokes;   // Linienzuege fuer Schaubilder (x, y, x, y, ...)
+    std::vector<Dot> dots;
+    std::vector<Section> displays;  // Zeichenanzeigen, Inhalt aus Module::displayText()
     // Skalen der Drehregler ohne eigene Angabe: 0 Punkte, 1 keine, 2 Zahlen rundum, 3 nur Anfang und Ende
     int dials = 0;
     int plateX = 0, plateY = 0, plateW = 0, plateH = 0;   // heller Ausgangsblock (plateW = 0: keiner)
@@ -151,6 +155,8 @@ public:
     virtual int uiColumns() const { return 3; }
     /** Eigenes Frontplatten-Layout; nullptr = automatisches Raster. */
     virtual const PanelLayout* customPanel() const { return nullptr; }
+    /** Text der Anzeige auf der Frontplatte (wird vom UI-Thread gelesen). */
+    virtual juce::String displayText() const { return {}; }
 
     const std::vector<Port>& inputs() const  { return inPorts; }
     const std::vector<Port>& outputs() const { return outPorts; }

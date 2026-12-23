@@ -138,6 +138,8 @@ the panel is an original design. Modules can now describe a free panel layout (`
 
 ## Mutable-style modules
 
+**Poly MIDI Interface:** vier CV/Gate-Paare mit den Belegungen 1M (mono), 2P, 4P, 4M (Kanal 1-4) und 4T (Trigger, Noten 36-39). REC nimmt Noten als Schritte auf (START/STOP = Bindung, TAP = Pause), START/STOP spielt sie ab; ohne Schritte werden gehaltene Toene arpeggiert. TAP setzt das Tempo, solange der Host nicht laeuft.
+
 `Macro Oscillator` (16 engines), `Digital Oscillator` (49 models), `Resonator`, `Modal Synth` (Sources),
 `Texture Synth` (Effects) and `Meta Modulator` (Modulation) run the original Mutable DSP code (MIT, vendored in
 `ThirdParty/mutable`) behind a sample-rate adapter (cores run at 32/48/96 kHz internally). All modules are monophonic

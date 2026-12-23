@@ -120,7 +120,20 @@ struct Abs
     void out (const juce::String& id, int X, int Y) { add (K::Output, id, X / 2, Y / 2, 0, 0, 0); }
 
     void text (int X, int Y, const juce::String& t, int size = 8) { p.texts.push_back ({ X / 2, Y / 2, t, size, false }); }
-    void pill (int X, int Y, const juce::String& t) { p.texts.push_back ({ X / 2, Y / 2, t, 8, true }); }
+    void pill (int X, int Y, const juce::String& t, uint32_t colour = 0) { p.texts.push_back ({ X / 2, Y / 2, t, 8, true, colour }); }
+    void label (int X, int Y, const juce::String& t, int size, uint32_t colour) { p.texts.push_back ({ X / 2, Y / 2, t, size, false, colour }); }
+    void dot (int X, int Y, int D, uint32_t colour, const juce::String& param = {}, int value = 0)
+    {
+        p.dots.push_back ({ (float) X * 0.5f, (float) Y * 0.5f, (float) D * 0.25f, colour, param, value });
+    }
+    void display (int X0, int Y0, int X1, int Y1) { p.displays.push_back ({ X0 / 2, Y0 / 2, (X1 - X0) / 2, (Y1 - Y0) / 2, {} }); }
+    /** Dunkles Feld hinter Ausgaengen. */
+    void plate (int X0, int Y0, int X1, int Y1)
+    {
+        p.plates.push_back ({ X0 / 2, Y0 / 2, (X1 - X0) / 2, (Y1 - Y0) / 2, {} });
+        p.plateTop = p.plateBottom = 0xff5a5d6b;
+        p.plateInk = 0xfff2f2f4;
+    }
     void poly (std::initializer_list<int> pts)
     {
         std::vector<float> v;
