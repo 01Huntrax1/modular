@@ -1420,9 +1420,11 @@ void testWaveShapes()
     CHECK (saw ("s100_dualvco", "outa1", 2));       // Roland steigt wie in der Aufnahme
     CHECK (saw ("s100_voice", "vco", -1));
 
-    // Moog-Dreieck hat die Zacke unten, ARP-Sinus weicht leicht vom Sinus ab
-    CHECK (waves::moogTriangle (-1.0f, 0.0f, 0.001f) > -0.85f);
-    CHECK (std::abs (waves::moogTriangle (0.0f, 0.25f, 0.001f)) < 1e-6f);
+    // Moog-Formen aus der Aufnahme: Saegezahn gewoelbt, Rechteck mit rundem Dach
+    CHECK (waves::moogSaw (-0.75f, 0.125f) < waves::moogSaw (-1.0f, 0.02f));   // faellt nach dem Sprung noch weiter
+    CHECK (waves::moogPulse (1.0f, 0.2f, 0.5f) > waves::moogPulse (1.0f, 0.01f, 0.5f) + 0.2f);
+    CHECK (waves::moogTriangle (1.0f, 0.5f) > 0.85f && waves::moogTriangle (-1.0f, 0.0f) < -0.85f);
+    // ARP-Sinus weicht leicht vom Sinus ab
     float diff = 0.0f;
     for (float t = 0.0f; t < 1.0f; t += 0.01f)
         diff = std::max (diff, std::abs (waves::arpSine (1.0f - 4.0f * std::abs (t - 0.5f), t) + std::cos (kTwoPi * t)));
