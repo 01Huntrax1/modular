@@ -114,6 +114,11 @@ Audible Instruments plugin. JUCE is used under AGPLv3 or a commercial licence. N
 
 ## Rack and module browser
 
+**Gehäuse bauen:** Knopf "Rack..." oder Rechtsklick auf das Rack: Reihen mit 1U, 3U oder 5U anbauen, einfuegen,
+in der Hoehe aendern oder entfernen und die Breite festlegen (automatisch, 84 bis 208 HP). Ein Modul passt nur in
+eine Reihe seiner Hoehe; fehlt eine, wird sie angebaut. System 55 ist 5U hoch, die "1U Tiles" (Multiple,
+Attenuverter, Noise/S&H, Mixer) sind 1U, alle anderen 3U. Das Gehaeuse wird im Patch mitgespeichert.
+
 The editor follows Cardinal's Rack workflow (own implementation, no Rack artwork): double-click an empty rack
 spot or use "+ Modul" to open the module browser (search, category filter, favourites, live panel previews;
 Enter adds the first hit, Esc closes). Ctrl/Cmd + mouse wheel or the +/- buttons zoom the rack, the middle mouse

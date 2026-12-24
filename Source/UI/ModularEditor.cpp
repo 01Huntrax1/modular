@@ -18,6 +18,8 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     addAndMakeVisible (zoomInButton);
     addAndMakeVisible (undoButton);
     addAndMakeVisible (redoButton);
+    addAndMakeVisible (rackButton);
+    rackButton.onClick = [this] { canvas.rackMenu (-1).showMenuAsync (PopupMenu::Options().withTargetComponent (rackButton)); };
     undoButton.setButtonText (String::fromUTF8 ("Zur\xc3\xbc" "ck"));
     undoButton.setTooltip ("Rueckgaengig (Strg+Z)");
     redoButton.setTooltip ("Wiederholen (Strg+Y)");
@@ -25,7 +27,7 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     redoButton.onClick = [this] { stepHistory (true); };
     setWantsKeyboardFocus (true);
 
-    hint.setText ("Doppelklick: Modul | Strg+Mausrad: Zoom | Entf: Kabel loeschen",
+    hint.setText ("Doppelklick: Modul | Rechtsklick: Reihen | Strg+Mausrad: Zoom",
                   dontSendNotification);
     hint.setColour (Label::textColourId, ui::colours::textDim);
     hint.setJustificationType (Justification::centredRight);
@@ -155,6 +157,8 @@ void ModularEditor::resized()
     undoButton.setBounds (bar.removeFromLeft (70));
     bar.removeFromLeft (4);
     redoButton.setBounds (bar.removeFromLeft (50));
+    bar.removeFromLeft (8);
+    rackButton.setBounds (bar.removeFromLeft (70));
     bar.removeFromLeft (8);
     hint.setBounds (bar);
 

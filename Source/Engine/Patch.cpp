@@ -182,6 +182,7 @@ void Patch::clear()
     order.clear();
     nextModuleId = 1;
     nextCableId = 1;
+    rackConfig = {};
 }
 
 Module* Patch::getModule (int moduleId) const
@@ -260,6 +261,23 @@ void Patch::rebuild()
 // ---------------------------------------------------------------------------
 // Serialisierung
 // ---------------------------------------------------------------------------
+namespace
+{
+rack::Config readRack (const juce::var& v)
+{
+    rack::Config c;
+    const auto r = v.getProperty ("rack", {});
+    if (auto* rows = r.getProperty ("rows", {}).getArray())
+    {
+        c.hp = juce::jlimit (0, 400, (int) r.getProperty ("hp", 0));
+        for (auto& u : *rows)
+            if (c.rows.size() < 32)
+                c.rows.push_back ((int) u <= 1 ? 1 : ((int) u >= 5 ? 5 : 3));
+    }
+    return c;
+}
+} // namespace
+
 juce::var Patch::toVar() const
 {
     const juce::ScopedLock sl (lock);
@@ -287,6 +305,16 @@ juce::var Patch::toVar() const
         mods.add (juce::var (o));
     }
     root->setProperty ("modules", mods);
+
+    if (! rackConfig.rows.empty())
+    {
+        auto* r = new juce::DynamicObject();
+        r->setProperty ("hp", rackConfig.hp);
+        juce::Array<juce::var> rows;
+        for (int u : rackConfig.rows) rows.add (u);
+        r->setProperty ("rows", rows);
+        root->setProperty ("rack", juce::var (r));
+    }
 
     juce::Array<juce::var> cs;
     for (auto& c : cables)
@@ -339,6 +367,8 @@ bool Patch::fromVar (const juce::var& v)
                 }
     }
 
+    rackConfig = readRack (v);
+
     if (auto* cs = v.getProperty ("cables", {}).getArray())
         for (auto& cv : *cs)
             connect ((int) cv.getProperty ("src", -1), cv.getProperty ("srcPort", {}).toString(),
@@ -387,6 +417,8 @@ void Patch::applyVar (const juce::var& v)
             }
     }
 
+    rackConfig = readRack (v);
+
     while (! cables.empty())
         disconnect (cables.back().id);
     if (auto* cs = v.getProperty ("cables", {}).getArray())
@@ -409,6 +441,9 @@ juce::String Patch::fingerprint() const
     for (auto& c : cables)
         parts.add ("c" + juce::String (c.srcModule) + ":" + juce::String (c.srcPort) + ">"
                    + juce::String (c.dstModule) + ":" + juce::String (c.dstPort));
+    juce::String r = "r" + juce::String (rackConfig.hp);
+    for (int u : rackConfig.rows) r << "," << u;
+    parts.add (r);
     parts.sort (false);
     return parts.joinIntoString ("|");
 }

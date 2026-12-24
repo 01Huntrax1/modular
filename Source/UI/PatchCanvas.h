@@ -19,6 +19,14 @@ public:
     void showAddMenu (juce::Point<int> where);
     void addModuleAt (const juce::String& typeId, juce::Point<int> where);
     void removeModule (int moduleId);
+
+    // Gehaeuse bauen
+    void addRackRow (int units, int index);
+    void removeRackRow (int index);
+    void setRackRowUnits (int index, int units);
+    void setRackWidth (int hp);
+    /** Menue "Rack": row < 0 = ohne Bezug auf eine Reihe. */
+    juce::PopupMenu rackMenu (int row);
     void setMinimumSize (int w, int h);
 
     // Kabel-Interaktion (vom ModuleComponent aufgerufen)
@@ -56,8 +64,12 @@ private:
     void drawPortInfo (juce::Graphics&);
     juce::Point<int> findSpot (ModuleComponent* moving, juce::Point<int> desired,
                                const juce::Array<ModuleComponent*>& obstacles) const;
-    int rowWidth() const { return juce::jmax (minW, 1500); }
-    int numRows() const;
+    int rowWidth() const;
+    int rowAtPoint (int y) const;
+    mod::rack::Config rackConfig() const;
+    void applyRack (mod::rack::Config c, const std::vector<std::pair<int, int>>& moduleRows);
+    std::vector<std::pair<int, int>> moduleRows() const;
+    void showCanvasMenu (juce::Point<int> where);
 
     ModularProcessor& processor;
     juce::OwnedArray<ModuleComponent> components;

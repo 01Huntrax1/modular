@@ -22,6 +22,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerNeutronModule (list);
         registerMutableModules (list);
         registerStudioModules (list);
+        registerTileModules (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)
@@ -34,6 +35,7 @@ const std::vector<ModuleType>& moduleTypes()
                 auto m = inner();
                 m->displayName = name;
                 m->category = cat;
+                m->rackUnits = cat == "1U Tiles" ? 1 : (cat == "System 55" ? 5 : 3);
                 return m;
             };
         }

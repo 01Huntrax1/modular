@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Module.h"
+#include "Rack.h"
 
 namespace mod
 {
@@ -43,6 +44,10 @@ public:
 
     void setParam (int moduleId, const juce::String& paramId, float value);
 
+    /** Gehaeuse (nur Message-Thread). */
+    const rack::Config& getRack() const { return rackConfig; }
+    void setRack (rack::Config c) { rackConfig = std::move (c); }
+
     // --- Speichern/Laden ---
     juce::var toVar() const;
     bool fromVar (const juce::var& v);
@@ -60,6 +65,7 @@ private:
     void visit (Module* m, std::vector<int>& state, std::vector<Module*>& result);
 
     mutable juce::CriticalSection lock;
+    rack::Config rackConfig;
     std::vector<std::unique_ptr<Module>> modules;
     std::vector<Cable> cables;
     std::vector<Module*> order;

@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "Engine/Module.h"
+#include "Engine/Rack.h"
 
 class PatchCanvas;
 
@@ -21,6 +22,14 @@ public:
 
     mod::Module& getModule() { return module; }
 
+    // Lage im Rack: 5U-Module werden vergroessert dargestellt, alle Canvas-Masse laufen ueber diese Funktionen
+    float rackScale() const { return module.rackUnits >= 5 ? (float) mod::rack::moduleHeight (5) / (float) mod::rack::moduleHeight (3) : 1.0f; }
+    int localHeight() const { return module.rackUnits <= 1 ? mod::rack::moduleHeight (1) : moduleHeight; }
+    int rackWidth() const { return juce::roundToInt ((float) panelW * rackScale()); }
+    juce::Point<int> rackPosition() const { return rackPos; }
+    juce::Rectangle<int> rackBounds() const { return { rackPos.x, rackPos.y, rackWidth(), mod::rack::moduleHeight (module.rackUnits) }; }
+    void setRackPosition (juce::Point<int> p);
+
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -32,8 +41,7 @@ public:
     // Eurorack-Raster: feste Hoehe (3U), Breite in HP (1 HP = 15 px), Reihen mit je 2 Schienen
     static constexpr int moduleHeight = 380;
     static constexpr int hp = 15;
-    static constexpr int railH = 16;
-    static constexpr int rowPitch = moduleHeight + 2 * railH;
+    static constexpr int railH = mod::rack::railH;
     static constexpr int headerH = 32;
     static constexpr int portRowH = 40;
     static constexpr int cellW = 54;
@@ -73,7 +81,7 @@ private:
     std::unique_ptr<PanelDisplay> display;
     const mod::PanelLayout* custom = nullptr;   // freies Layout (z. B. Synth-Module), sonst automatisches Raster
     std::vector<juce::Point<float>> customIn, customOut;
-    juce::Point<int> dragOffset;
+    juce::Point<int> dragOffset, rackPos;
     int panelW = 150;
 
     enum class Mode { None, MoveModule, DragCable };

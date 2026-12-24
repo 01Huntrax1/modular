@@ -1037,6 +1037,41 @@ void testRetiredModules()
     }
 }
 
+void testRack()
+{
+    std::printf ("Rack\n");
+    Patch a;
+    a.prepare (kSr);
+    const int tile = a.addModule ("u1_mix");
+    const int big = a.addModule ("s55_vca");
+    CHECK (a.getModule (tile)->rackUnits == 1);
+    CHECK (a.getModule (big)->rackUnits == 5);
+
+    a.setRack ({ 104, { 1, 3, 5 } });
+    const auto json = a.toJson();
+    Patch b;
+    b.prepare (kSr);
+    CHECK (b.fromJson (json));
+    CHECK (b.getRack() == a.getRack());
+    b.clear();
+    CHECK (b.getRack().rows.empty());
+
+    std::vector<int> rows;
+    const auto where = rack::deriveRows ({ { 16.0f, 3 }, { 16.0f, 5 }, { 428.0f, 3 } }, rows);
+    CHECK ((rows == std::vector<int> { 3, 5, 3, 3 }));
+    CHECK ((where == std::vector<int> { 0, 1, 2 }));
+    CHECK ((rack::rowsNear ({ 3, 1, 3 }, 3, 1000.0f) == std::vector<int> { 2, 0 }));
+    CHECK (rack::rowsNear ({ 3 }, 5, 0.0f).empty());
+
+    for (const char* id : { "u1_mult", "u1_atten", "u1_noise", "u1_mix" })
+    {
+        Rig r;
+        CHECK (r.patch.addModule (id) >= 0);
+        r.render (4800);
+        CHECK (allFinite (r.L));
+    }
+}
+
 void testStudio()
 {
     std::printf ("Studio modules\n");
@@ -1393,6 +1428,7 @@ int main()
     testWaveShapes();
     testStarve();
     testStudio();
+    testRack();
     testRetiredModules();
     testPolyMidi();
 

@@ -178,6 +178,7 @@ public:
 
     int id = 0;
     const juce::String typeId;
+    int rackUnits = 3;   // Bauhoehe: 1, 3 oder 5 U
     juce::String displayName, category;
     float x = 0.0f, y = 0.0f;       // Position im Editor
 

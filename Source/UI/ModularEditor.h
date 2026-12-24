@@ -75,7 +75,8 @@ private:
 
     juce::TextButton addButton { "+ Modul" }, loadButton { "Laden..." }, saveButton { "Speichern..." },
                      clearButton { "Leeren" }, zoomOutButton { "-" }, zoomResetButton { "100%" }, zoomInButton { "+" },
-                     undoButton, redoButton { "Vor" };
+                     undoButton, redoButton { "Vor" },
+                     rackButton { "Rack..." };
     juce::ComboBox presetBox;
     juce::Label hint;
 

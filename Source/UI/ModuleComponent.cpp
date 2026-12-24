@@ -348,8 +348,21 @@ ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
             panelW += hp;
     }
     layoutControls();
-    setSize (panelW, moduleHeight);
-    setTopLeftPosition ((int) module.x, (int) module.y);
+    setSize (panelW, localHeight());
+    setRackPosition ({ (int) module.x, (int) module.y });
+}
+
+void ModuleComponent::setRackPosition (Point<int> p)
+{
+    rackPos = p;
+    const float s = rackScale();
+    if (s == 1.0f)
+        setTopLeftPosition (p);
+    else
+    {
+        setTopLeftPosition (0, 0);
+        setTransform (AffineTransform::scale (s).translated ((float) p.x, (float) p.y));
+    }
 }
 
 
@@ -873,7 +886,7 @@ void ModuleComponent::layoutControls()
     const int nOut = (int) module.outputs().size();
     const int outRows = nOut > 0 ? (nOut + gc - 1) / gc : 0;
     outputsTop = jmax (y + 10, moduleHeight - 18 - outRows * portRowH);
-    totalHeight = moduleHeight;
+    totalHeight = localHeight();
 }
 
 void ModuleComponent::resized()
@@ -886,7 +899,7 @@ void ModuleComponent::resized()
         addAndMakeVisible (*display);
     }
     if (display != nullptr)
-        display->setBounds (0, 0, panelW, moduleHeight);
+        display->setBounds (0, 0, panelW, localHeight());
 
     if (leds == nullptr && ! module.outputs().empty())
     {
@@ -897,7 +910,7 @@ void ModuleComponent::resized()
         addAndMakeVisible (*leds);
     }
     if (leds != nullptr)
-        leds->setBounds (0, 0, panelW, moduleHeight);
+        leds->setBounds (0, 0, panelW, localHeight());
 }
 
 Point<float> ModuleComponent::getPortCentre (bool isInput, int index) const
@@ -1304,7 +1317,7 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
     if (e.y < headerH)
     {
         mode = Mode::MoveModule;
-        dragOffset = e.getPosition();
+        dragOffset = (e.position * rackScale()).roundToInt();
         toFront (false);
     }
 }
@@ -1334,7 +1347,7 @@ void ModuleComponent::mouseDrag (const MouseEvent& e)
     {
         const auto desired = e.getEventRelativeTo (&canvas).getPosition() - dragOffset;
         const auto spot = canvas.findFreeSpot (this, desired);
-        setTopLeftPosition (spot);
+        setRackPosition (spot);
         module.x = (float) spot.x;
         module.y = (float) spot.y;
         canvas.modulesMoved();

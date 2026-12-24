@@ -34,6 +34,7 @@ void registerExtraModules5 (std::vector<ModuleType>&);
 void registerSampler (std::vector<ModuleType>&);
 void registerSemiModularModules (std::vector<ModuleType>&);
 void registerNeutronModule (std::vector<ModuleType>&);
+void registerTileModules (std::vector<ModuleType>&);
 void registerStudioModules (std::vector<ModuleType>&);
 void registerMutableModules (std::vector<ModuleType>&);
 

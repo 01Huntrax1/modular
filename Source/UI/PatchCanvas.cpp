@@ -1,6 +1,7 @@
 #include "PatchCanvas.h"
 #include "Look.h"
 #include "Engine/ModuleFactory.h"
+#include "Engine/Rack.h"
 
 #include <algorithm>
 #include <map>
@@ -15,6 +16,7 @@ PatchCanvas::PatchCanvas (ModularProcessor& p) : processor (p)
 
 void PatchCanvas::rebuild (bool compactRows)
 {
+    namespace rack = mod::rack;
     hover.active = false;
     components.clear();
     hoveredCable = selectedCable = -1;
@@ -26,12 +28,33 @@ void PatchCanvas::rebuild (bool compactRows)
         addAndMakeVisible (c);
     }
 
-    // Alle Module ins Rack-Raster einsortieren (Reihe, HP-Spalte, ohne Ueberlappung)
+    auto config = rackConfig();
+
+    // Patch ohne Gehaeuseangabe: Reihen aus den Modulpositionen ableiten
+    if (config.rows.empty())
+    {
+        std::vector<std::pair<float, int>> list;
+        for (auto* c : components) list.push_back ({ c->getModule().y, c->getModule().rackUnits });
+        const auto rows = rack::deriveRows (list, config.rows);
+        for (int i = 0; i < components.size(); ++i)
+            components[i]->getModule().y = (float) rack::moduleY (config.rows, rows[(size_t) i]);
+    }
+    processor.getPatch().setRack (config);
+
+    // Alle Module einsortieren (Reihe passender Hoehe, HP-Spalte, ohne Ueberlappung)
     juce::Array<ModuleComponent*> placed;
     for (auto* c : components)
     {
-        const auto spot = findSpot (c, c->getPosition(), placed);
-        c->setTopLeftPosition (spot);
+        const Point<int> desired ((int) c->getModule().x, (int) c->getModule().y);
+        auto spot = findSpot (c, desired, placed);
+        if (spot.x < 0)   // kein Platz: neue Reihe passender Hoehe
+        {
+            auto grown = rackConfig();
+            grown.rows.push_back (c->getModule().rackUnits);
+            processor.getPatch().setRack (grown);
+            spot = findSpot (c, { desired.x, rack::moduleY (grown.rows, (int) grown.rows.size() - 1) }, placed);
+        }
+        c->setRackPosition (spot);
         c->getModule().x = (float) spot.x;
         c->getModule().y = (float) spot.y;
         placed.add (c);
@@ -42,18 +65,18 @@ void PatchCanvas::rebuild (bool compactRows)
     {
         std::map<int, std::vector<ModuleComponent*>> byRow;
         for (auto* c : components)
-            byRow[c->getY()].push_back (c);
+            byRow[c->rackPosition().y].push_back (c);
 
         for (auto& entry : byRow)
         {
             auto& row = entry.second;
-            std::sort (row.begin(), row.end(), [] (auto* a, auto* b) { return a->getX() < b->getX(); });
+            std::sort (row.begin(), row.end(), [] (auto* a, auto* b) { return a->rackPosition().x < b->rackPosition().x; });
             int x = 0;
             for (auto* c : row)
             {
-                c->setTopLeftPosition (x, c->getY());
+                c->setRackPosition ({ x, entry.first });
                 c->getModule().x = (float) x;
-                x += c->getWidth();
+                x += c->rackWidth();
             }
         }
     }
@@ -69,79 +92,196 @@ void PatchCanvas::setMinimumSize (int w, int h)
     updateSize();
 }
 
-int PatchCanvas::numRows() const
+mod::rack::Config PatchCanvas::rackConfig() const { return processor.getPatch().getRack(); }
+
+int PatchCanvas::rowWidth() const
 {
-    int rows = 1;
-    for (auto* mc : components)
-        rows = jmax (rows, (mc->getY() - ModuleComponent::railH) / ModuleComponent::rowPitch + 1);
-    return rows;
+    const int hp = rackConfig().hp;
+    return hp > 0 ? hp * ModuleComponent::hp : jmax (minW, 1500);
+}
+
+int PatchCanvas::rowAtPoint (int y) const
+{
+    const auto rows = rackConfig().rows;
+    int top = 0;
+    for (int i = 0; i < (int) rows.size(); ++i)
+    {
+        top += mod::rack::pitch (rows[(size_t) i]);
+        if (y < top) return i;
+    }
+    return -1;
 }
 
 void PatchCanvas::updateSize()
 {
-    // Immer eine freie Reihe unter dem letzten Modul, mindestens so viele Reihen wie das Fenster fasst
-    const int rows = jmax (numRows() + 1, (minH + ModuleComponent::rowPitch - 1) / ModuleComponent::rowPitch);
-    const int w = rowWidth();
-    const int h = rows * ModuleComponent::rowPitch;
+    const auto rows = rackConfig().rows;
+    int w = jmax (rowWidth(), minW);
+    for (auto* c : components)
+        w = jmax (w, c->rackBounds().getRight());
+    const int h = jmax (minH, mod::rack::rowTop (rows, (int) rows.size()));
     if (w != getWidth() || h != getHeight())
         setSize (w, h);
 }
 
+/** Naechster freier Platz in einer Reihe passender Hoehe; (-1, -1), wenn nirgends Platz ist. */
 Point<int> PatchCanvas::findSpot (ModuleComponent* moving, Point<int> desired, const Array<ModuleComponent*>& obstacles) const
 {
     using MC = ModuleComponent;
-    const int w = moving->getWidth();
-    const int maxX = ((rowWidth() - w) / MC::hp) * MC::hp;
-
-    int highestRow = 0;
-    for (auto* o : obstacles)
-        highestRow = jmax (highestRow, (o->getY() - MC::railH) / MC::rowPitch);
-    const int maxRow = highestRow + 1;
-
-    const int row0 = jlimit (0, maxRow, (int) std::lround ((double) (desired.y - MC::railH) / MC::rowPitch));
+    const auto rows = rackConfig().rows;
+    const int w = moving->rackWidth();
+    const bool tooWide = w > rowWidth();   // passt in keine Reihe: links beginnen und ueberstehen
+    const int maxX = tooWide ? 0 : ((rowWidth() - w) / MC::hp) * MC::hp;
     const int x0 = jlimit (0, maxX, (int) std::lround ((double) desired.x / MC::hp) * MC::hp);
 
-    auto free = [&] (int row, int x)
+    for (int row : mod::rack::rowsNear (rows, moving->getModule().rackUnits, (float) desired.y))
     {
-        const int y = row * MC::rowPitch + MC::railH;
-        for (auto* o : obstacles)
-            if (o != moving && o->getY() == y && x < o->getRight() && x + w > o->getX())
-                return false;
-        return true;
-    };
-
-    for (int dr = 0; dr <= maxRow + 1; ++dr)
-        for (int sign : { 1, -1 })
+        const int y = mod::rack::moduleY (rows, row);
+        auto free = [&] (int x)
         {
-            if (dr == 0 && sign == -1) continue;
-            const int row = row0 + sign * dr;
-            if (row < 0 || row > maxRow) continue;
+            for (auto* o : obstacles)
+                if (o != moving && o->rackPosition().y == y && x < o->rackBounds().getRight() && x + w > o->rackPosition().x)
+                    return false;
+            return true;
+        };
 
-            for (int d = 0; d <= maxX; d += MC::hp)
-                for (int s : { 1, -1 })
-                {
-                    if (d == 0 && s == -1) continue;
-                    const int x = x0 + s * d;
-                    if (x < 0 || x > maxX) continue;
-                    if (free (row, x))
-                        return { x, row * MC::rowPitch + MC::railH };
-                }
-        }
+        // 5U-Breiten liegen nicht immer im HP-Raster: auch direkt an die Nachbarn anlegen
+        std::vector<int> candidates;
+        for (int x = 0; x <= maxX; x += MC::hp) candidates.push_back (x);
+        for (auto* o : obstacles)
+            if (o != moving && o->rackPosition().y == y)
+                for (int x : { o->rackBounds().getRight(), o->rackPosition().x - w })
+                    if (x >= 0 && x <= maxX) candidates.push_back (x);
+        std::stable_sort (candidates.begin(), candidates.end(), [x0] (int a, int b) { return std::abs (a - x0) < std::abs (b - x0); });
 
-    return moving->getPosition();
+        for (int x : candidates)
+            if (free (x))
+                return { x, y };
+    }
+    return { -1, -1 };
 }
 
 Point<int> PatchCanvas::findFreeSpot (ModuleComponent* moving, Point<int> desired) const
 {
     Array<ModuleComponent*> all;
     for (auto* c : components) all.add (c);
-    return findSpot (moving, desired, all);
+    const auto spot = findSpot (moving, desired, all);
+    return spot.x < 0 ? moving->rackPosition() : spot;
 }
 
 void PatchCanvas::modulesMoved()
 {
     updateSize();
     repaint();
+}
+
+// ---------------------------------------------------------------------------
+// Gehaeuse bauen
+// ---------------------------------------------------------------------------
+std::vector<std::pair<int, int>> PatchCanvas::moduleRows() const
+{
+    std::vector<std::pair<int, int>> result;   // (Modul, Reihe)
+    for (auto* c : components)
+        result.push_back ({ c->getModule().id, rowAtPoint (c->rackPosition().y) });
+    return result;
+}
+
+void PatchCanvas::applyRack (mod::rack::Config config, const std::vector<std::pair<int, int>>& assigned)
+{
+    auto& patch = processor.getPatch();
+    patch.setRack (config);
+    for (auto& [id, row] : assigned)
+        if (auto* m = patch.getModule (id))
+            m->y = (float) mod::rack::moduleY (config.rows, jlimit (0, jmax (0, (int) config.rows.size() - 1), row));
+    rebuild();
+}
+
+void PatchCanvas::addRackRow (int units, int index)
+{
+    auto config = rackConfig();
+    auto assigned = moduleRows();
+    index = jlimit (0, (int) config.rows.size(), index);
+    config.rows.insert (config.rows.begin() + index, units);
+    for (auto& a : assigned)
+        if (a.second >= index) ++a.second;
+    applyRack (config, assigned);
+}
+
+void PatchCanvas::removeRackRow (int index)
+{
+    auto config = rackConfig();
+    if (index < 0 || index >= (int) config.rows.size() || config.rows.size() < 2) return;
+    auto assigned = moduleRows();
+    config.rows.erase (config.rows.begin() + index);
+    for (auto& a : assigned)
+        if (a.second > index) --a.second;   // Module der entfernten Reihe ziehen in eine passende um
+    applyRack (config, assigned);
+}
+
+void PatchCanvas::setRackRowUnits (int index, int units)
+{
+    auto config = rackConfig();
+    if (index < 0 || index >= (int) config.rows.size()) return;
+    const auto assigned = moduleRows();
+    config.rows[(size_t) index] = units;
+    applyRack (config, assigned);
+}
+
+void PatchCanvas::setRackWidth (int hp)
+{
+    auto config = rackConfig();
+    const auto assigned = moduleRows();
+    config.hp = hp;
+    applyRack (config, assigned);
+}
+
+PopupMenu PatchCanvas::rackMenu (int row)
+{
+    PopupMenu menu;
+    SafePointer<PatchCanvas> safe (this);
+    const auto config = rackConfig();
+    const int count = (int) config.rows.size();
+    auto act = [safe] (auto fn) { return [safe, fn] { if (safe != nullptr) fn (*safe); }; };
+
+    if (row >= 0 && row < count)
+    {
+        PopupMenu height, above, below;
+        for (int u : { 1, 3, 5 })
+        {
+            const String name = String (u) + "U";
+            height.addItem (name, true, config.rows[(size_t) row] == u, act ([row, u] (PatchCanvas& c) { c.setRackRowUnits (row, u); }));
+            above.addItem (name, act ([row, u] (PatchCanvas& c) { c.addRackRow (u, row); }));
+            below.addItem (name, act ([row, u] (PatchCanvas& c) { c.addRackRow (u, row + 1); }));
+        }
+        menu.addSectionHeader ("Reihe " + String (row + 1));
+        menu.addSubMenu (String::fromUTF8 ("H\xc3\xb6he"), height);
+        menu.addSubMenu (String::fromUTF8 ("Reihe dar\xc3\xbc" "ber einf\xc3\xbc" "gen"), above);
+        menu.addSubMenu (String::fromUTF8 ("Reihe darunter einf\xc3\xbc" "gen"), below);
+        menu.addItem ("Reihe entfernen", count > 1, false, act ([row] (PatchCanvas& c) { c.removeRackRow (row); }));
+        menu.addSeparator();
+    }
+    else
+    {
+        for (int u : { 1, 3, 5 })
+            menu.addItem (String (u) + "U-Reihe anbauen", act ([count, u] (PatchCanvas& c) { c.addRackRow (u, count); }));
+        menu.addItem ("Unterste Reihe entfernen", count > 1, false, act ([count] (PatchCanvas& c) { c.removeRackRow (count - 1); }));
+        menu.addSeparator();
+    }
+
+    PopupMenu width;
+    width.addItem ("Automatisch", true, config.hp == 0, act ([] (PatchCanvas& c) { c.setRackWidth (0); }));
+    for (int hp : { 84, 104, 126, 168, 208 })
+        width.addItem (String (hp) + " HP", true, config.hp == hp, act ([hp] (PatchCanvas& c) { c.setRackWidth (hp); }));
+    menu.addSubMenu ("Rack-Breite", width);
+    return menu;
+}
+
+void PatchCanvas::showCanvasMenu (Point<int> where)
+{
+    auto menu = rackMenu (rowAtPoint (where.y));
+    SafePointer<PatchCanvas> safe (this);
+    menu.addSeparator();
+    menu.addItem (String::fromUTF8 ("Modul hinzuf\xc3\xbc" "gen..."), [safe, where] { if (safe != nullptr) safe->showAddMenu (where); });
+    menu.showMenuAsync (PopupMenu::Options());
 }
 
 ModuleComponent* PatchCanvas::findComponent (int moduleId) const
@@ -154,7 +294,7 @@ ModuleComponent* PatchCanvas::findComponent (int moduleId) const
 Point<float> PatchCanvas::portPosition (int moduleId, bool isInput, int port) const
 {
     if (auto* c = findComponent (moduleId))
-        return c->getPosition().toFloat() + c->getPortCentre (isInput, port);
+        return c->rackPosition().toFloat() + c->getPortCentre (isInput, port) * c->rackScale();
     return {};
 }
 
@@ -168,7 +308,7 @@ void PatchCanvas::showAddMenu (Point<int> where)
     PopupMenu menu;
     const auto& types = mod::moduleTypes();
 
-    for (const char* cat : { "Sources", "Sequencing", "Filters", "Modulation", "Utilities", "West Coast", "System 100", "System 55", "System 2500", "Semi-Modular", "Effects", "Host", "Output" })
+    for (const char* cat : { "Sources", "1U Tiles", "Sequencing", "Filters", "Modulation", "Utilities", "West Coast", "System 100", "System 55", "System 2500", "Semi-Modular", "Effects", "Host", "Output" })
     {
         PopupMenu sub;
         for (size_t i = 0; i < types.size(); ++i)
@@ -236,7 +376,7 @@ void PatchCanvas::continueCableDrag (Point<float> pos)
     hover.active = false;
     for (auto* c : components)
     {
-        const auto hit = c->hitTestPort (pos - c->getPosition().toFloat());
+        const auto hit = c->hitTestPort ((pos - c->rackPosition().toFloat()) / c->rackScale());
         if (hit.found)
         {
             hover = { true, c->getModule().id, hit.index, hit.isInput };
@@ -253,7 +393,7 @@ void PatchCanvas::endCableDrag (Point<float> pos)
 
     for (auto* c : components)
     {
-        const auto hit = c->hitTestPort (pos - c->getPosition().toFloat());
+        const auto hit = c->hitTestPort ((pos - c->rackPosition().toFloat()) / c->rackScale());
         if (! hit.found || hit.isInput == drag.fromInput)
             continue;
 
@@ -291,25 +431,27 @@ void PatchCanvas::paint (Graphics& g)
     using MC = ModuleComponent;
     g.fillAll (Colour (0xff1b1b1e));
 
-    const int rows = getHeight() / MC::rowPitch;
-    for (int row = 0; row < rows; ++row)
+    const auto rows = rackConfig().rows;
+    const int width = jmin (getWidth(), rowWidth());
+    int top = 0;
+    for (int units : rows)
     {
-        const int top = row * MC::rowPitch;
+        const int height = mod::rack::pitch (units);
 
         // Hintergrund der Reihe (Gehaeuse-Innenraum)
         g.setGradientFill (ColourGradient (Colour (0xff2e2e33), 0.0f, (float) top, Colour (0xff202024),
-                                           0.0f, (float) (top + MC::rowPitch), false));
-        g.fillRect (0, top, getWidth(), MC::rowPitch);
+                                           0.0f, (float) (top + height), false));
+        g.fillRect (0, top, width, height);
 
         // Obere und untere Schiene mit Montagelochern (alle 2 HP ein Loch)
-        for (int rail : { top, top + MC::railH + MC::moduleHeight })
+        for (int rail : { top, top + height - MC::railH })
         {
             g.setGradientFill (ColourGradient (Colour (0xffcbcbcf), 0.0f, (float) rail, Colour (0xff8c8c92),
                                                0.0f, (float) rail + (float) MC::railH, false));
-            g.fillRect (0, rail, getWidth(), MC::railH);
+            g.fillRect (0, rail, width, MC::railH);
             g.setColour (Colour (0xff4a4a50));
-            g.drawHorizontalLine (rail + MC::railH - 1, 0.0f, (float) getWidth());
-            for (int x = MC::hp; x < getWidth(); x += MC::hp * 2)
+            g.drawHorizontalLine (rail + MC::railH - 1, 0.0f, (float) width);
+            for (int x = MC::hp; x < width; x += MC::hp * 2)
             {
                 g.setColour (Colour (0xff3a3a40));
                 g.fillEllipse ((float) x - 4.5f, (float) rail + 3.5f, 9.0f, 9.0f);
@@ -317,6 +459,13 @@ void PatchCanvas::paint (Graphics& g)
                 g.fillEllipse ((float) x - 3.5f, (float) rail + 4.5f, 7.0f, 7.0f);
             }
         }
+        // Reihenhoehe am rechten Ende der oberen Schiene
+        g.setColour (Colour (0xff26262a));
+        g.fillRoundedRectangle ((float) width - 36.0f, (float) top + 1.0f, 30.0f, (float) MC::railH - 3.0f, 3.0f);
+        g.setColour (Colour (0xffeeeef2));
+        g.setFont (FontOptions (11.0f, Font::bold));
+        g.drawText (String (units) + "U", width - 36, top, 30, MC::railH - 1, Justification::centred);
+        top += height;
     }
 }
 
@@ -528,7 +677,7 @@ void PatchCanvas::mouseDown (const MouseEvent& e)
         }
         else
         {
-            showAddMenu (e.getPosition());
+            showCanvasMenu (e.getPosition());
         }
         return;
     }
