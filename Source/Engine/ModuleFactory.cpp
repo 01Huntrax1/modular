@@ -23,6 +23,8 @@ const std::vector<ModuleType>& moduleTypes()
         registerMutableModules (list);
         registerStudioModules (list);
         registerTileModules (list);
+        registerCreamModules (list);
+        registerTerminalModules (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)

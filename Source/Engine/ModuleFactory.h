@@ -35,6 +35,8 @@ void registerSampler (std::vector<ModuleType>&);
 void registerSemiModularModules (std::vector<ModuleType>&);
 void registerNeutronModule (std::vector<ModuleType>&);
 void registerTileModules (std::vector<ModuleType>&);
+void registerCreamModules (std::vector<ModuleType>&);
+void registerTerminalModules (std::vector<ModuleType>&);
 void registerStudioModules (std::vector<ModuleType>&);
 void registerMutableModules (std::vector<ModuleType>&);
 

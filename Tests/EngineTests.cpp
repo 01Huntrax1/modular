@@ -996,7 +996,10 @@ void testSystemModules()
                 for (const auto& it : pl->items) if (it.kind == k && it.id == id) return true;
                 return false;
             };
-            for (int k = 0; k < m->numParams(); ++k) { const auto& pi = m->paramInfo (k); const bool ok = placed (PanelLayout::Item::Kind::Param, pi.id); if (! ok) std::printf ("    unplaced param %s in %s\n", pi.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
+            for (int k = 0; k < m->numParams(); ++k) { const auto& pi = m->paramInfo (k);
+                // Diese vier werden wie beim Vorbild ueber Tasten und Encoder eingestellt
+                if (t.id == "x_stepacid" && juce::StringArray { "tempo", "swing", "pattern", "song" }.contains (pi.id)) continue;
+                const bool ok = placed (PanelLayout::Item::Kind::Param, pi.id); if (! ok) std::printf ("    unplaced param %s in %s\n", pi.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
             for (const auto& q : m->inputs()) { const bool ok = placed (PanelLayout::Item::Kind::Input, q.id); if (! ok) std::printf ("    unplaced input %s in %s\n", q.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
             for (const auto& q : m->outputs()) { const bool ok = placed (PanelLayout::Item::Kind::Output, q.id); if (! ok) std::printf ("    unplaced output %s in %s\n", q.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
         }
@@ -1104,6 +1107,119 @@ void testStudio()
         CHECK (allFinite (r.L));
         CHECK (rms (r.L, 4000, 48000) > 0.05f);
         CHECK (peak (r.L) < 3.0f);
+    }
+}
+
+void testFaceModules()
+{
+    std::printf ("Creme-, schwarze und silberne Module\n");
+    const auto runFor = [] (const char* type, const char* output, int samples)
+    {
+        Rig r;
+        const int m = r.patch.addModule (type);
+        addCleanOutput (r.patch, m, output);
+        r.render (samples);
+        CHECK (allFinite (r.L));
+        CHECK (peak (r.L) < 3.0f);
+        return rms (r.L, 0, samples);
+    };
+    CHECK (runFor ("x_omikro", "out", 24000) > 0.05f);    // Hold offen: Dauerton
+    CHECK (runFor ("x_gamma", "vout", 24000) > 0.05f);
+    CHECK (runFor ("x_teta", "lfoa", 48000) > 0.1f);
+    CHECK (runFor ("x_ypsi", "out", 48000) > 0.05f);
+    {   // Sequencer: steht, bis Run gedrueckt wird; dann Noten, Gates, Akzente
+        Rig r;
+        const int q = r.patch.addModule ("x_stepacid");
+        r.render (4800);
+        CHECK (lastOut (r, q, "gate") == 0.0f);
+        r.patch.setParam (q, "runbtn", 1.0f);
+        float gates = 0.0f, accents = 0.0f, lo = 10.0f, hi = -10.0f;
+        for (int k = 0; k < 200; ++k)
+        {
+            r.render (512);
+            gates += lastOut (r, q, "gate"); accents += lastOut (r, q, "accent");
+            lo = std::min (lo, lastOut (r, q, "cv")); hi = std::max (hi, lastOut (r, q, "cv"));
+        }
+        CHECK (gates > 20.0f);
+        CHECK (accents > 0.0f);
+        CHECK (hi - lo > 0.5f);
+        const auto* seq = r.patch.getModule (q);
+        CHECK (seq->panelState ("@run") == 1);
+        CHECK (seq->panelState ("@m0") == 1 && seq->panelState ("@m1") == 0 && seq->panelState ("@mn") == 0);
+        int lit = 0;
+        for (int k = 0; k < 16; ++k) lit += seq->panelState ("@s" + juce::String (k));
+        CHECK (lit >= 1);
+    }
+    {   // Filterstation und Filter lassen ein Signal durch, alle Effekte bleiben begrenzt
+        for (int type = 0; type < 8; ++type)
+        {
+            Rig r;
+            const int v = r.patch.addModule ("vco");
+            const int m = r.patch.addModule ("x_grand");
+            r.patch.connect (v, "saw", m, "audio1");
+            r.patch.setParam (m, "type", (float) type);
+            r.patch.setParam (m, "mix", 1.0f);
+            r.patch.setParam (m, "fever", 1.0f);
+            addCleanOutput (r.patch, m, "mono");
+            r.render (48000);
+            CHECK (allFinite (r.L));
+            CHECK (rms (r.L, 8000, 48000) > 0.01f);
+            CHECK (peak (r.L) < 1.5f);
+        }
+        for (int type = 0; type < 6; ++type)
+        {
+            Rig r;
+            const int v = r.patch.addModule ("vco");
+            const int m = r.patch.addModule ("x_lambda");
+            r.patch.connect (v, "saw", m, "in");
+            r.patch.setParam (m, "type", (float) type);
+            r.patch.setParam (m, "reson", 1.0f);
+            addCleanOutput (r.patch, m, "out");
+            r.render (24000);
+            CHECK (allFinite (r.L));
+            CHECK (rms (r.L, 4000, 24000) > 0.005f);
+            CHECK (peak (r.L) < 2.0f);
+        }
+    }
+    {   // Delay: Echo kommt nach der eingestellten Zeit
+        Rig r;
+        const int src = r.patch.addModule ("atten");
+        r.patch.setParam (src, "off1", 0.5f);
+        const int d = r.patch.addModule ("x_delta");
+        r.patch.connect (src, "out1", d, "in");
+        r.render (4800);
+        CHECK (std::abs (lastOut (r, d, "weta")) < 1e-4f);
+        r.render (24000);
+        CHECK (lastOut (r, d, "weta") > 0.2f);
+    }
+    {   // Huellkurven folgen dem Gate
+        Rig r;
+        const int src = r.patch.addModule ("atten");
+        r.patch.setParam (src, "off1", 1.0f);
+        const int e = r.patch.addModule ("x_alfaenv");
+        r.render (2400);
+        CHECK (lastOut (r, e, "outa") == 0.0f);
+        r.patch.connect (src, "out1", e, "gatea");
+        r.render (48000);
+        CHECK (std::abs (lastOut (r, e, "outa") - 0.6f) < 0.02f);
+    }
+    {   // Encoder verstellt das Tempo erst nach einer Bewegung
+        Rig r;
+        const int q = r.patch.addModule ("x_stepacid");
+        r.patch.setParam (q, "encoder", 5.0f);
+        r.render (512);
+        CHECK (r.patch.getModule (q)->displayText().trim() == "130");
+        r.patch.setParam (q, "encoder", 8.0f);
+        r.render (512);
+        CHECK (r.patch.getModule (q)->displayText().trim() == "133");
+    }
+    {   // Pattern bleibt im Patch erhalten
+        auto a = mod::createModule ("x_stepacid"), b = mod::createModule ("x_stepacid");
+        const auto state = a->getExtraState();
+        b->setExtraState ("16:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,;");
+        CHECK (b->getExtraState() != state);
+        b->setExtraState (state);
+        CHECK (b->getExtraState() == state);
     }
 }
 
@@ -1429,6 +1545,7 @@ int main()
     testStarve();
     testStudio();
     testRack();
+    testFaceModules();
     testRetiredModules();
     testPolyMidi();
 

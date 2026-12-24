@@ -140,6 +140,16 @@ the panel is an original design. Modules can now describe a free panel layout (`
 **Dual Oscillator 258** (two oscillators, sine to square / saw) and **NW1 Wavetable** (32 generated tables of
 64 waves, travel modes, one recordable user table stored in the patch). Panels and DSP are own implementations.
 
+## Cream, black and silver modules
+Control layout and colour scheme follow picture references; names, graphics and DSP are our own.
+**Omikro Dual VCO**, **Alfa Envelopes** (two ADSRs plus MIDI: gate, mod wheel, two CVs with glide),
+**Lambda Filter** (L2, H4, L8, H8, BP, notch, with VCA), **Theta LFO** (two LFOs, noise, sample & hold, clock),
+**Delta Echo** (two delay lines), **Gamma Voice** (harmonic oscillator, filter, VCA), **Ypsilon LFO** (morphing LFO with VCA),
+**Grand Station** (two filters, two envelopes, eight effects) and **Step Acid** (16 steps, 8 patterns, accent, slide).
+
+Step Acid: press Run. The keys set the note of the lit step, the two buttons right of the step LEDs move the cursor.
+Tempo, Swing, Pattern and Song are chosen with their button and changed with the big knob.
+
 ## Mutable-style modules
 
 **Poly MIDI Interface:** vier CV/Gate-Paare mit den Belegungen 1M (mono), 2P, 4P, 4M (Kanal 1-4) und 4T (Trigger, Noten 36-39). REC nimmt Noten als Schritte auf (START/STOP = Bindung, TAP = Pause), START/STOP spielt sie ab; ohne Schritte werden gehaltene Toene arpeggiert. TAP setzt das Tempo, solange der Host nicht laeuft.
