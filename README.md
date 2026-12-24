@@ -101,7 +101,7 @@ max. 2^20 frames, about 21 s at 48 kHz, 16 bit).
 panels, names deliberately altered because the originals are trademarks): *Mama-32* (mono synth with 16-step
 sequencer, patch bay), *DFM Drummer* (percussion synth, 8-step pitch/velocity sequencer, VCO FM and sync),
 *Subharmonix* (two VCOs with two subharmonics each, two 4-step sequencers, four rhythm dividers), *Spectravoice*
-(10-band vocoder / filter bank) and *Labyrinx* (generative shift-register sequencers for two parallel voices).
+(10-band vocoder / filter bank) and *Labyrinx* (VCO and mod VCO, ring mod, noise, wave folder, filter and two generative 8-bit shift-register sequencers).
 Presets: "Mama-32 Sequence", "DFM Drummer Groove", "Subharmonix Polyrhythm", "Labyrinx Generative",
 "Spectravoice Filter Bank". Sliders of the originals are drawn as knobs; the semi-modular patch bays are reduced to
 the most useful jacks.

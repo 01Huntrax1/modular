@@ -158,6 +158,9 @@ public:
     /** Text der Anzeige auf der Frontplatte (wird vom UI-Thread gelesen). */
     virtual juce::String displayText() const { return {}; }
 
+    /** Laufender Zustand fuer LEDs der Frontplatte (Dot::param beginnt mit "@"). */
+    virtual int panelState (const juce::String&) const { return -1; }
+
     const std::vector<Port>& inputs() const  { return inPorts; }
     const std::vector<Port>& outputs() const { return outPorts; }
     int numParams() const { return (int) params.size(); }

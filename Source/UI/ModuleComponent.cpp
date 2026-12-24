@@ -198,8 +198,7 @@ public:
     {
         for (const auto& d : layout.dots)
         {
-            const int i = d.param.isEmpty() ? -1 : module.findParam (d.param);
-            if (i >= 0 && roundToInt (module.getParam (i)) == d.value)
+            if (d.param.isNotEmpty() && stateOf (d.param) == d.value)
             {
                 g.setColour (Colour (d.colour).withAlpha (0.3f));
                 g.fillEllipse (d.x - d.r * 1.6f, d.y - d.r * 1.6f, d.r * 3.2f, d.r * 3.2f);
@@ -221,12 +220,19 @@ public:
     }
 
 private:
+    int stateOf (const String& key) const
+    {
+        if (key.startsWithChar ('@')) return module.panelState (key);
+        const int i = module.findParam (key);
+        return i >= 0 ? roundToInt (module.getParam (i)) : -1000;
+    }
+
     String signature() const
     {
         String s = module.displayText();
         for (const auto& d : layout.dots)
-            if (const int i = d.param.isEmpty() ? -1 : module.findParam (d.param); i >= 0)
-                s << roundToInt (module.getParam (i)) << ",";
+            if (d.param.isNotEmpty())
+                s << stateOf (d.param) << ",";
         return s;
     }
 
