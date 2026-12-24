@@ -50,7 +50,6 @@ add_library(ModularEngine STATIC
     Source/Engine/SourceModules.cpp
     Source/Engine/ProcessorModules.cpp
     Source/Engine/EffectModules.cpp
-    Source/Engine/CardinalModules.cpp
     Source/Engine/WestCoastModules.cpp
     Source/Engine/SystemModules.cpp
     Source/Engine/System100Modules.cpp

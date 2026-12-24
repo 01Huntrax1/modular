@@ -65,12 +65,6 @@ Ein neues Modul besteht aus einer Klasse, die von `mod::Module` erbt (Ports und 
 
 JUCE steht unter AGPLv3 oder einer kommerziellen Lizenz; das gilt auch fuer gebaute Plugins.
 
-## Cardinal / Fundamental modules
-
-Added categories **Sequencing** (SEQ3, Random, Quantizer, Octave, Switch 4:1, Switch 1:4, Pulses, Logic),
-**Utilities** (Compare, Mutes, 8vert, VCA 2, Crossfade) and **Host** (Host Time, MIDI CC, MIDI Gate).
-Ported modules use 0/1 gates and ±1 scaling in this engine.
-
 **West Coast** (inspired by the Buchla 200 series, own implementations): Complex Osc (principal + modulation
 oscillator, FM/AM, timbre wavefolder), Lowpass Gate (vactrol model, Combo/Lowpass/VCA, Ping input),
 Function Gen (4 channels, rise/fall/curve, loop, EOC; unpatched trigger inputs follow the previous channel's EOC),
@@ -116,8 +110,8 @@ Not ported: polyphonic modules, wavetable VCO/LFO.
 
 ## License
 
-GPL-3.0-or-later (see `LICENSE`, `THIRD_PARTY.md`), because algorithms from VCV Fundamental and Cardinal
-are included. JUCE is used under AGPLv3 or a commercial licence. No Rack artwork is included.
+GPL-3.0-or-later (see `LICENSE`, `THIRD_PARTY.md`), because the Mutable-style parameter wiring follows the
+Audible Instruments plugin. JUCE is used under AGPLv3 or a commercial licence. No Rack artwork is included.
 
 ## Rack and module browser
 

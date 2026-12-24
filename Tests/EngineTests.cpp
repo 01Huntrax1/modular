@@ -468,146 +468,6 @@ int countRising (Rig& r, int moduleId, const char* port, int totalSamples)
     return count;
 }
 
-void testQuantizer()
-{
-    std::printf ("Quantizer / Octave\n");
-    Rig r;
-    const int src = r.patch.addModule ("atten");
-    r.patch.setParam (src, "off1", 0.5833f);          // 7 Halbtoene
-    const int q = r.patch.addModule ("quantizer");
-    r.patch.connect (src, "out1", q, "pitch");
-    r.render (256);
-    CHECK (std::abs (lastOut (r, q, "out") - 7.0f / 12.0f) < 1e-4f);   // alle Noten aktiv -> G
-
-    for (int i = 0; i < 12; ++i)
-        r.patch.setParam (q, "n" + juce::String (i), i == 0 ? 1.0f : 0.0f);   // nur C
-    r.render (256);
-    CHECK (std::abs (lastOut (r, q, "out") - 1.0f) < 1e-4f);          // 7 st -> naechstes C (12 st)
-
-    const int o = r.patch.addModule ("octave");
-    r.patch.setParam (o, "octave", 2.0f);
-    r.patch.setParam (src, "off1", 0.25f);
-    r.patch.connect (src, "out1", o, "pitch");
-    r.render (4800);   // Regler gleiten zum Zielwert
-    CHECK (std::abs (lastOut (r, o, "out") - 2.25f) < 1e-4f);
-}
-
-void testSeq3()
-{
-    std::printf ("SEQ3\n");
-    Rig r;
-    const int seq = r.patch.addModule ("seq3");
-    r.patch.setParam (seq, "tempo", 240.0f);   // 4 Schritte pro Sekunde
-    r.patch.setParam (seq, "steps", 4.0f);
-    const int trigs = countRising (r, seq, "trig", 48000);
-    std::printf ("  trigs in 1 s: %d\n", trigs);
-    CHECK (trigs >= 3 && trigs <= 5);
-
-    // Gate eines Schritts aus -> weniger Trigger
-    Rig r2;
-    const int s2 = r2.patch.addModule ("seq3");
-    r2.patch.setParam (s2, "tempo", 240.0f);
-    r2.patch.setParam (s2, "steps", 4.0f);
-    r2.patch.setParam (s2, "g2", 0.0f);
-    r2.patch.setParam (s2, "g3", 0.0f);
-    const int t2 = countRising (r2, s2, "trig", 48000);
-    CHECK (t2 >= 1 && t2 <= 3);
-}
-
-void testPulsesMutesVert()
-{
-    std::printf ("Pulses / Mutes / 8vert\n");
-    {
-        Rig r;
-        const int p = r.patch.addModule ("pulses");
-        r.patch.setParam (p, "push1", 1.0f);
-        r.render (64);
-        CHECK (lastOut (r, p, "gate1") > 0.5f);
-        r.render (4800);
-        CHECK (lastOut (r, p, "trig1") < 0.5f);    // Trigger ist nur ein kurzer Impuls
-        CHECK (lastOut (r, p, "gate1") > 0.5f);
-    }
-    {
-        Rig r;
-        const int src = r.patch.addModule ("atten");
-        r.patch.setParam (src, "off1", 0.5f);
-        const int m = r.patch.addModule ("mutes");
-        r.patch.connect (src, "out1", m, "in1");
-        r.patch.setParam (m, "mute2", 1.0f);
-        r.render (128);
-        CHECK (std::abs (lastOut (r, m, "out1") - 0.5f) < 1e-4f);
-        CHECK (std::abs (lastOut (r, m, "out2")) < 1e-6f);
-        CHECK (std::abs (lastOut (r, m, "out3") - 0.5f) < 1e-4f);   // normalisiert auf den Eingang darueber
-    }
-    {
-        Rig r;
-        const int v = r.patch.addModule ("vert8");
-        r.patch.setParam (v, "gain1", 0.5f);
-        r.patch.setParam (v, "gain2", -1.0f);
-        r.render (128);
-        CHECK (std::abs (lastOut (r, v, "out1") - 0.5f) < 1e-4f);
-        CHECK (std::abs (lastOut (r, v, "out2") + 1.0f) < 1e-4f);
-    }
-}
-
-void testLogicCompareVca2()
-{
-    std::printf ("Logic / Compare / VCA-2\n");
-    Rig r;
-    const int src = r.patch.addModule ("atten");
-    r.patch.setParam (src, "off1", 1.0f);
-    const int lg = r.patch.addModule ("logic");
-    r.patch.connect (src, "out1", lg, "a");
-    r.render (128);
-    CHECK (lastOut (r, lg, "or") > 0.5f);
-    CHECK (lastOut (r, lg, "and") < 0.5f);
-    CHECK (lastOut (r, lg, "xor") > 0.5f);
-
-    const int cmp = r.patch.addModule ("compare");
-    r.patch.connect (src, "out1", cmp, "a");
-    r.render (128);
-    CHECK (lastOut (r, cmp, "gt") > 0.5f);
-    CHECK (lastOut (r, cmp, "max") >= 1.0f - 1e-6f);
-
-    const int vca = r.patch.addModule ("vca2");
-    r.patch.setParam (vca, "level1", 0.5f);
-    r.patch.connect (src, "out1", vca, "in1");
-    r.render (128);
-    CHECK (std::abs (lastOut (r, vca, "out1") - 0.5f) < 1e-4f);
-}
-
-void testRandom()
-{
-    std::printf ("Random\n");
-    Rig r;
-    const int rnd = r.patch.addModule ("random");
-    r.patch.setParam (rnd, "rate", 20.0f);
-    auto* m = r.patch.getModule (rnd);
-    const int idx = m->findOutput ("stepped");
-
-    float lo = 10.0f, hi = -10.0f;
-    for (int i = 0; i < 400; ++i)
-    {
-        r.render (kBlock);
-        for (float v : m->getOutputBuffer (idx)) { lo = std::min (lo, v); hi = std::max (hi, v); }
-    }
-    CHECK (hi - lo > 0.3f);
-    CHECK (lo >= -1.0001f && hi <= 1.0001f);
-
-    Rig r2;
-    const int r0 = r2.patch.addModule ("random");
-    r2.patch.setParam (r0, "rate", 20.0f);
-    r2.patch.setParam (r0, "prob", 0.0f);
-    auto* m2 = r2.patch.getModule (r0);
-    float mx = 0.0f;
-    for (int i = 0; i < 200; ++i)
-    {
-        r2.render (kBlock);
-        for (float v : m2->getOutputBuffer (m2->findOutput ("stepped"))) mx = std::max (mx, std::abs (v));
-    }
-    CHECK (mx < 1e-6f);   // Wahrscheinlichkeit 0: nie ein neuer Wert
-}
-
 void testWestCoast()
 {
     std::printf ("West Coast modules\n");
@@ -860,41 +720,6 @@ void testMutableModules()
     }
 }
 
-void testHostModules()
-{
-    std::printf ("Host Time / MIDI CC / MIDI Gate\n");
-    {
-        Rig r;
-        r.playing = true;
-        r.bpm = 120.0;
-        const int ht = r.patch.addModule ("hosttime");
-        const int beats = countRising (r, ht, "beat", 96000 + 64);   // 2 s = 4 Schlaege
-        std::printf ("  beats in 2 s: %d\n", beats);
-        CHECK (beats >= 3 && beats <= 5);
-        CHECK (lastOut (r, ht, "playing") > 0.5f);
-    }
-    {
-        Rig r;
-        const int cc = r.patch.addModule ("midicc");
-        juce::MidiBuffer mb;
-        mb.addEvent (juce::MidiMessage::controllerEvent (1, 1, 127), 4);
-        r.render (64, &mb);
-        r.render (4800);
-        CHECK (lastOut (r, cc, "cc1") > 0.99f);
-        CHECK (lastOut (r, cc, "cc2") < 0.01f);
-    }
-    {
-        Rig r;
-        const int g = r.patch.addModule ("midigate");
-        auto on = noteOn (37, 2);
-        r.render (64, &on);
-        CHECK (lastOut (r, g, "gate2") > 0.5f);
-        CHECK (lastOut (r, g, "gate1") < 0.5f);
-        auto off = noteOff (37, 2);
-        r.render (64, &off);
-        CHECK (lastOut (r, g, "gate2") < 0.5f);
-    }
-}
 } // namespace
 
 void testSystemModules()
@@ -1506,12 +1331,6 @@ int main()
     testAllModulesRobust();
     testOddBlockSizes();
     testRemoveModule();
-    testQuantizer();
-    testSeq3();
-    testPulsesMutesVert();
-    testLogicCompareVca2();
-    testRandom();
-    testHostModules();
     testWestCoast();
     testNeutron();
     testMutableModules();
