@@ -1022,6 +1022,41 @@ void testPolyMidi()
     CHECK (allFinite (r.L));
 }
 
+void testStudio()
+{
+    std::printf ("Studio modules\n");
+    {   // Twin Out schreibt in den Host-Ausgang
+        Rig r;
+        const int v = r.patch.addModule ("vco");
+        const int o = r.patch.addModule ("x_twinout");
+        r.patch.connect (v, "saw", o, "l");
+        r.render (24000);
+        CHECK (rms (r.L, 4000, 24000) > 0.05f);
+    }
+    {   // Twin VCA: Regler zu = still, offen = Signal
+        Rig r;
+        const int src = r.patch.addModule ("atten");
+        r.patch.setParam (src, "off1", 0.5f);
+        const int a = r.patch.addModule ("x_twinvca");
+        r.patch.connect (src, "out1", a, "in1");
+        r.render (4800);
+        CHECK (std::abs (lastOut (r, a, "out1")) < 1e-5f);
+        r.patch.setParam (a, "level1", 1.0f);
+        r.render (4800);
+        CHECK (std::abs (lastOut (r, a, "mix") - 0.5f) < 1e-3f);
+    }
+    for (auto [type, output] : { std::pair<const char*, const char*> { "x_osc258", "wave1" }, { "x_nwave", "out" } })
+    {
+        Rig r;
+        const int m = r.patch.addModule (type);
+        addCleanOutput (r.patch, m, output);
+        r.render (48000);
+        CHECK (allFinite (r.L));
+        CHECK (rms (r.L, 4000, 48000) > 0.05f);
+        CHECK (peak (r.L) < 3.0f);
+    }
+}
+
 void testStarve()
 {
     std::printf ("Starve Filter\n");
@@ -1342,6 +1377,7 @@ int main()
     testSound();
     testWaveShapes();
     testStarve();
+    testStudio();
     testPolyMidi();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);

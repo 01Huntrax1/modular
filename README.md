@@ -130,6 +130,12 @@ and a patch bay (9 inputs, 11 outputs). Unpatched inputs use the internal routin
 Env 2 to VCA); a cable overrides it. "Neutron" is a trademark of its owner and is only used descriptively;
 the panel is an original design. Modules can now describe a free panel layout (`Module::customPanel()`).
 
+## Studio modules
+
+**Twin Out** (second output module, stereo or dual level), **Twin VCA** (offset, x4 gain, log/linear, mix),
+**Dual Oscillator 258** (two oscillators, sine to square / saw) and **NW1 Wavetable** (32 generated tables of
+64 waves, travel modes, one recordable user table stored in the patch). Panels and DSP are own implementations.
+
 ## Mutable-style modules
 
 **Poly MIDI Interface:** vier CV/Gate-Paare mit den Belegungen 1M (mono), 2P, 4P, 4M (Kanal 1-4) und 4T (Trigger, Noten 36-39). REC nimmt Noten als Schritte auf (START/STOP = Bindung, TAP = Pause), START/STOP spielt sie ab; ohne Schritte werden gehaltene Toene arpeggiert. TAP setzt das Tempo, solange der Host nicht laeuft.

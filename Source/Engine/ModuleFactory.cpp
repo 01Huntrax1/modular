@@ -21,6 +21,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerSemiModularModules (list);
         registerNeutronModule (list);
         registerMutableModules (list);
+        registerStudioModules (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)
