@@ -1022,6 +1022,21 @@ void testPolyMidi()
     CHECK (allFinite (r.L));
 }
 
+void testRetiredModules()
+{
+    std::printf ("Retired modules\n");
+    for (auto& preset : factoryPresets())
+    {
+        Patch patch;
+        patch.prepare (kSr);
+        preset.build (patch);
+        for (auto& m : patch.getModules())
+            for (auto& t : moduleTypes())
+                if (t.id == m->typeId)
+                    CHECK (! t.hidden);
+    }
+}
+
 void testStudio()
 {
     std::printf ("Studio modules\n");
@@ -1378,6 +1393,7 @@ int main()
     testWaveShapes();
     testStarve();
     testStudio();
+    testRetiredModules();
     testPolyMidi();
 
     std::printf ("\n%d checks, %d failures\n", checks, failures);

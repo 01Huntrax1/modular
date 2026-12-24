@@ -169,6 +169,7 @@ void ModuleBrowser::buildEntries()
     StringArray cats;
     for (const auto& t : mod::moduleTypes())
     {
+        if (t.hidden) continue;
         cats.addIfNotAlreadyThere (t.category);
 
         // Vorschau: das Modul wie im Rack zeichnen (nur zum Rendern, nicht im Patch)

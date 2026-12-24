@@ -172,7 +172,7 @@ void PatchCanvas::showAddMenu (Point<int> where)
     {
         PopupMenu sub;
         for (size_t i = 0; i < types.size(); ++i)
-            if (types[i].category == cat)
+            if (types[i].category == cat && ! types[i].hidden)
                 sub.addItem ((int) i + 1, types[i].name);
         if (sub.getNumItems() > 0)
             menu.addSubMenu (cat, sub);

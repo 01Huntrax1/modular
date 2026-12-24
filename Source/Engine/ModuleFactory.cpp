@@ -37,6 +37,11 @@ const std::vector<ModuleType>& moduleTypes()
                 return m;
             };
         }
+        // Einfache Grundmodule: aus der Auswahl genommen, alte Patches laden weiterhin
+        const juce::StringArray retired { "vco", "lfo", "noise", "clock", "sequencer", "vcf", "ladder", "adsr", "slew",
+                                          "samplehold", "vca", "mixer", "atten", "ringmod", "waveshaper", "delay", "reverb", "scope" };
+        for (auto& t : list)
+            t.hidden = retired.contains (t.id);
         return list;
     }();
     return types;

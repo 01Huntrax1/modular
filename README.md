@@ -7,12 +7,11 @@ Module werden im Editor per Drag-and-Drop mit Kabeln verbunden.
 
 | Kategorie | Module |
 |---|---|
-| Sources | MIDI to CV, Audio In, Macros (Host-Automation), VCO, LFO, Noise, Clock, 8-Step-Sequencer |
-| Filters | VCF (State-Variable: LP/BP/HP/Notch), Ladder Filter (24/12 dB) |
-| Modulation | ADSR, Slew/Glide, Sample & Hold |
-| Utilities | VCA, Mixer 4, Attenuverter x2, Ring Mod/Mult, Scope |
-| Effects | Waveshaper, Delay, Reverb |
+| Sources | MIDI to CV, Audio In, Macros (Host-Automation) |
 | Output | Stereo-Ausgang mit Soft-Clip |
+
+Alle weiteren Module stehen in den Abschnitten unten. Die einfachen Grundmodule (VCO, LFO, VCF, ADSR, VCA,
+Mixer, Delay, Reverb usw.) werden nicht mehr angeboten; alte Patches, die sie enthalten, laden weiterhin.
 
 ## Bedienung
 

@@ -10,6 +10,8 @@ struct ModuleType
 {
     juce::String id, name, category;
     std::function<std::unique_ptr<Module>()> create;
+    /** Nicht mehr im Browser/Menue; nur noch, damit alte Patches laden. */
+    bool hidden = false;
 };
 
 /** Alle verfuegbaren Modultypen (nach Kategorie sortiert). */
