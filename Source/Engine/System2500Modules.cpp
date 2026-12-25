@@ -29,7 +29,7 @@ public:
     {
         addInput ("kybd", "Kybd In"); addInput ("fm1", "FM 1 In"); addInput ("fm2", "FM 2 In"); addInput ("pwm", "PWM In");
         addOutput ("out1", "Out 1"); addOutput ("out2", "Out 2");
-        addParam (ParamInfo::knob ("coarse", "Coarse", -5.0f, 5.0f, 0.0f, "oct"));
+        addParam (ParamInfo::knob ("coarse", "Coarse", -4.0f, 6.0f, 0.0f, "oct"));
         addParam (ParamInfo::knob ("fine", "Fine", -1.0f, 1.0f, 0.0f, "oct"));
         addParam (ParamInfo::choice ("mode", "Range", { "Low", "High" }, 1));
         addParam (ParamInfo::choice ("enable", "Enable", { "Off", "On" }, 1));
@@ -74,7 +74,7 @@ public:
     void reset() override { v.reset(); }
     void process (int n) override
     {
-        const float base = p (Coarse) + p (Fine) + (p (Mode) > 0.5f ? 0.0f : -7.0f);
+        const float base = p (Coarse) + p (Fine) + (p (Mode) > 0.5f ? 0.0f : -9.0f);   // LFO 0,03-32 Hz, Audio bis 16 kHz
         auto sg = [this] (int k) { const int m = (int) p (k); return m == 0 ? 0.0f : (m == 1 ? 1.0f : -1.0f); };
         const float ws[5] = { sg (Sine), sg (Tri), sg (Saw), sg (Square), sg (Pulse) };
         const bool en = p (Enable) > 0.5f;
@@ -89,7 +89,10 @@ public:
             float half = ph + 0.5f; if (half >= 1.0f) half -= 1.0f;
             const float sqr = (ph < 0.5f ? 1.0f : -1.0f) + polyBlep (ph, dt) - polyBlep (half, dt);
             float o = ws[0] * s + ws[1] * t + ws[2] * w + ws[3] * sqr + ws[4] * q;
-            o = en ? o * 0.5f : 0.0f;
+            // mehrere Wellen ergeben ihren Mittelwert
+            int active = 0;
+            for (float g : ws) active += g != 0.0f ? 1 : 0;
+            o = en && active > 0 ? o / (float) active : 0.0f;
             out (0)[i] = o; out (1)[i] = o;
         }
     }
@@ -173,13 +176,13 @@ public:
     {
         addInput ("ina", "In A"); addInput ("inb", "In B"); addInput ("cv", "CV In");
         addInput ("modin", "Mod In"); addInput ("gate", "Gate In"); addInput ("unmod", "Unmod In");
-        addOutput ("cva", "CV A Out"); addOutput ("cvb", "CV B Out"); addOutput ("out", "Out");
+        addOutput ("cva", "Tune CV A"); addOutput ("cvb", "Ratio CV B"); addOutput ("out", "Out");
         addParam (ParamInfo::knob ("ampgain", "Amp", 0.0f, 1.0f, 1.0f));
-        addParam (ParamInfo::knob ("unmodgain", "Unmod", 0.0f, 1.0f, 0.0f));
+        addParam (ParamInfo::knob ("unmodgain", "Unmod", 0.0f, 1.0f, 1.0f));
         addParam (ParamInfo::knob ("ratio", "Ratio", 0.0f, 4.0f, 1.0f));
         addParam (ParamInfo::knob ("tune", "Tune", -1.0f, 1.0f, 0.0f));
         addParam (ParamInfo::knob ("lvla", "In A", 0.0f, 1.0f, 1.0f));
-        addParam (ParamInfo::knob ("lvlb", "In B", 0.0f, 1.0f, 0.0f));
+        addParam (ParamInfo::knob ("lvlb", "In B", 0.0f, 1.0f, 1.0f));
         addParam (ParamInfo::choice ("mode", "Amp Mode", { "Exp", "Lin" }, 0));
         addParam (ParamInfo::choice ("unmodbtn", "Unmod", { "Off", "On" }, 1));
         addParam (ParamInfo::choice ("modbtn", "Mod", { "Off", "On" }, 0));
@@ -207,26 +210,30 @@ public:
         a.text (240, 742, "2500", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
+    void reset() override { modOn = false; lastMod = lastUnmod = -1; edMod = edUnmod = {}; }
     void process (int n) override
     {
-        const bool ex = p (6) < 0.5f, un = p (7) > 0.5f, md = p (8) > 0.5f, gateP = isConnected (4), cvP = isConnected (2);
+        const bool ex = p (6) < 0.5f, gateP = isConnected (4), cvP = isConnected (2);
+        // MOD / UNMOD wirken wie Taster: die letzte Betaetigung gilt
+        const int mb = (int) p (8), ub = (int) p (7);
+        if (mb != lastMod)   { modOn = mb > 0; lastMod = mb; lastUnmod = ub; }
+        if (ub != lastUnmod) { modOn = ub == 0; lastUnmod = ub; }
         for (int i = 0; i < n; ++i)
         {
+            if (edMod.rising (in (3)[i]))   modOn = true;
+            if (edUnmod.rising (in (5)[i])) modOn = false;
+            const bool md = gateP ? in (4)[i] > 0.5f : modOn;
             const float a = in (0)[i] * p (4), b = in (1)[i] * p (5);
-            out (0)[i] = a; out (1)[i] = b;
-            float x = a + b;
-            if (md) x *= 1.0f + p (2) * in (3)[i];
-            float g = cvP ? in (2)[i] + p (3) : 1.0f + p (3);
-            g = clampv (g, 0.0f, 2.0f);
+            // Stimmspannungen fuer zwei VCOs: Tune und Tune plus Ratio (nur im Mod-Betrieb)
+            out (0)[i] = md ? p (3) : 0.0f;
+            out (1)[i] = md ? p (3) + p (2) : 0.0f;
+            float g = clampv (cvP ? in (2)[i] : 1.0f, 0.0f, 2.0f);
             if (ex) g *= g;
-            if (gateP && in (4)[i] < 0.5f) g = 0.0f;
-            float o = x * g * p (0);
-            if (un) o += in (5)[i] * p (1);
-            out (2)[i] = o;
+            out (2)[i] = (md ? a * b : a * p (1)) * g * p (0);
         }
     }
 private:
-    PanelLayout panel;
+    PanelLayout panel; EdgeDetector edMod, edUnmod; bool modOn = false; int lastMod = -1, lastUnmod = -1;
 };
 
 // ---------------------------------------------------------------- 1006 Filter / Amplifier (16 HP)
@@ -280,7 +287,7 @@ public:
             const float x = in (0)[i] * p (4) + in (1)[i] * p (5);
             const float oct = in (2)[i] * p (3) + in (3)[i] * p (6) * 3.0f + in (4)[i] * p (7) * 3.0f;
             const float fc = clampv (p (0) * std::exp2 (oct), 20.0f, 0.45f * (float) sampleRate);
-            const float y = lad.process (x, fc, p (1), 1.0f, sampleRate);
+            const float y = lad.process (x, fc, p (1) * 1.1f, 1.0f, sampleRate);
             float g = p (2) + (cv1P ? in (3)[i] * p (8) : p (8)) + in (4)[i] * p (9);
             g = clampv (g, 0.0f, 2.0f);
             if (ex) g *= g;
@@ -348,7 +355,7 @@ public:
     void reset() override { pos = 7; acc = 1.0; edStep = edReset = edOn = edOff = {}; running = true; }
     void process (int n) override
     {
-        const bool extClk = p (Ext) > 0.5f;
+        const bool extWidth = p (Ext) > 0.5f;        // Ext: Pulsbreite nur ueber die Buchse
         const double hz = p (Range) > 0.5f ? 2.0 * std::pow (100.0, (double) p (Rate)) : 0.1 * std::pow (40.0, (double) p (Rate));
         for (int i = 0; i < n; ++i)
         {
@@ -357,17 +364,17 @@ public:
             const bool run = running && p (Run) > 0.5f;
             bool fire = edStep.rising (in (0)[i]);
             if (edStepBtn.rising (p (Rows + 24))) fire = true;
-            if (edResetBtn.rising (p (Rows + 25))) { pos = 7; acc = 1.0; }
-            if (edReset.rising (in (1)[i])) { pos = 7; acc = 1.0; }
-            if (run && ! extClk)
+            if (edResetBtn.rising (p (Rows + 25))) { pos = 0; acc = 0.0; phase = 0.0; }
+            if (edReset.rising (in (1)[i])) { pos = 0; acc = 0.0; phase = 0.0; }
+            if (run)
             {
                 acc += hz * std::exp2 ((double) in (4)[i]) / sampleRate;
                 if (acc >= 1.0) { acc -= 1.0; fire = true; }
             }
             if (fire) { pos = (pos + 1) % 8; phase = 0.0; }
-            const double period = ! extClk ? 1.0 / std::max (1e-3, hz * std::exp2 ((double) in (4)[i])) : 0.1;
+            const double period = 1.0 / std::max (1e-3, hz * std::exp2 ((double) in (4)[i]));
             phase += 1.0 / sampleRate;
-            const float w = clampv (p (Width) + in (5)[i] * 0.4f, 0.05f, 0.95f);
+            const float w = clampv (extWidth ? (isConnected (5) ? in (5)[i] : 0.5f) : p (Width), 0.05f, 0.95f);
             const bool gateOn = run && phase < period * w;
             out (0)[i] = p (Rows + pos) / 12.0f;
             out (1)[i] = p (Rows + 8 + pos) / 12.0f;

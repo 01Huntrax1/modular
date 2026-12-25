@@ -626,11 +626,11 @@ public:
         addParam (ParamInfo::knob ("res", "Res", 0.0f, 0.95f, 0.4f));
         addParam (ParamInfo::knob ("dmodint", "Delay Mod", 0.0f, 1.0f, 0.0f));
         addParam (ParamInfo::choice ("don", "Delay Effect", { "Off", "On" }, 1));
-        addParam (ParamInfo::knob ("delay", "Delay", 0.001f, 0.8f, 0.25f, "s", 0.1f));
+        addParam (ParamInfo::knob ("delay", "Delay", 0.3f, 0.7f, 0.5f, "ms"));   // Laufzeit wie beim Vorbild (Flanger-Bereich)
         addParam (ParamInfo::knob ("dres", "Delay Res", 0.0f, 0.95f, 0.35f));
         addParam (ParamInfo::knob ("lfofreq", "Freq", 0.02f, 20.0f, 0.5f, "Hz", 1.0f));
         addParam (ParamInfo::knob ("thresh", "Thresh", 0.0f, 1.0f, 0.3f));
-        addParam (ParamInfo::knob ("gdelay", "Gate Delay", 0.0f, 2.0f, 0.0f, "s", 0.3f));
+        addParam (ParamInfo::knob ("gdelay", "Gate Delay", 0.0f, 6.0f, 0.0f, "s", 1.0f));
         addParam (ParamInfo::knob ("gatetime", "Time", 0.005f, 2.0f, 0.1f, "s", 0.3f));
         buildPanel();
     }
@@ -668,8 +668,11 @@ public:
             // Audio-Delay
             const float dmod = isConnected (IDcv) ? in (IDcv)[i] : l;
             const float time = p (Delay) * std::exp2 (dmod * p (DModInt));
-            const int d = clampv ((int) (time * (float) sampleRate), 1, size - 2);
-            const float dl = buf[(size_t) ((wp - d + size) % size)];
+            const float d = clampv (time * 0.001f * (float) sampleRate, 1.0f, (float) (size - 3));
+            const int d0 = (int) d;
+            const float frac = d - (float) d0;
+            const float dl = buf[(size_t) ((wp - d0 + size) % size)] * (1.0f - frac)
+                           + buf[(size_t) ((wp - d0 - 1 + size) % size)] * frac;
             buf[(size_t) wp] = std::tanh (in (IDin)[i] + dl * p (DRes));
             wp = (wp + 1) % size;
             out (ODout)[i] = p (DOn) > 0.5f ? 0.5f * (in (IDin)[i] + dl) : in (IDin)[i];
