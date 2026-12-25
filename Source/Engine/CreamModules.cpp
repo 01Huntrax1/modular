@@ -35,19 +35,19 @@ inline ParamInfo bi (const juce::String& id, const juce::String& name, float def
 class OmikroVco : public FaceMod
 {
 public:
-    enum { Sub, Hold, FreqA, FreqB, FineA, FineB, ASync, SyncA, InLevel, Manual };
-    enum { IIn, IGate, ISync, IPwA, ICv1A, ICv2A, IPwB, ICv1B, ICv2B };
-    enum { OOut, OSineA, OTriA, OSawA, OSqA, OSineB, OTriB, OSawB, OSqB };
+    enum { Sub, Hold, FreqA, FreqB, FineA, FineB, ASync, SyncA, InLevel };
+    enum { IIn, IPwA, ICv1A, ICv2A, IPwB, ICv1B, ICv2B };
+    enum { OOut, OGate, OSync, OSineA, OTriA, OSawA, OSqA, OSineB, OTriB, OSawB, OSqB };
 
     OmikroVco() : FaceMod ("x_omikro")
     {
-        addInput ("in", "In"); addInput ("gate", "Gate"); addInput ("sync", "Sync");
+        addInput ("in", "Audio In");
         for (auto* s : { "a", "b" })
         {
             const juce::String x (s), X = x.toUpperCase();
             addInput ("pw" + x, "PW " + X); addInput ("cv1" + x, "CV1 " + X); addInput ("cv2" + x, "CV2 " + X);
         }
-        addOutput ("out", "Out");
+        addOutput ("out", "Clean / Sub Out"); addOutput ("gate", "Gate Out"); addOutput ("sync", "Sync Out");
         for (auto* s : { "a", "b" })
         {
             const juce::String x (s), X = x.toUpperCase();
@@ -55,15 +55,14 @@ public:
             addOutput ("saw" + x, "Saw " + X); addOutput ("sq" + x, "Square " + X);
         }
         addParam (norm ("sub", "Clean / Sub", 0.0f));
-        addParam (norm ("hold", "Hold", 1.0f));
-        addParam (ParamInfo::knob ("freqa", "A", -48.0f, 48.0f, 0.0f, "st"));
-        addParam (ParamInfo::knob ("freqb", "B", -48.0f, 48.0f, 0.0f, "st"));
+        addParam (norm ("hold", "Hold", 0.3f));
+        addParam (ParamInfo::knob ("freqa", "A", -124.0f, 63.0f, 0.0f, "st", -24.0f));
+        addParam (ParamInfo::knob ("freqb", "B", -124.0f, 63.0f, 0.0f, "st", -24.0f));
         addParam (ParamInfo::knob ("finea", "Fine A", -1.0f, 1.0f, 0.0f, "st"));
         addParam (ParamInfo::knob ("fineb", "Fine B", -1.0f, 1.0f, 0.08f, "st"));
         addParam (ParamInfo::choice ("async", "Audio Sync", { "Off", "Sync" }, 0));
         addParam (ParamInfo::choice ("synca", "Sync to A", { "Off", "Sync" }, 0));
         addParam (norm ("inlevel", "Input", 0.7f));
-        addParam (ParamInfo::choice ("manual", "Gate", { "Off", "On" }, 0));
 
         Face g (panel, 22, 3, 862.0f, 1000.0f);
         g.creamTheme();
@@ -83,15 +82,15 @@ public:
         g.knob ("fineb", 773, 565, 128); g.arc (773, 565, 113, -60, 55, 11, Face::black); g.text (769, 645, "FINE", 7);
         g.text (473, 450, "AUDIO", 7); g.text (475, 481, "SYNC", 6); g.lever ("async", 471, 514, 582, true); g.text (471, 612, "OFF", 7);
         g.text (609, 450, "SYNC", 7); g.text (609, 481, "to A", 6); g.lever ("synca", 613, 514, 582, true); g.text (609, 612, "OFF", 7);
-        g.cap ("inlevel", 66, 605, 66); g.button ("manual", 200, 597, 34, true); g.led (148, 652, "@gate", 1);
+        g.cap ("inlevel", 66, 605, 66); g.led (148, 652, "@gate", 1);
         g.line ({ 147, 540, 147, 628 }); g.line ({ 66, 642, 66, 690 }); g.line ({ 147, 672, 147, 690 });
 
         g.box (20, 688, 196, 908);
         const uint32_t c = Face::cream;
         g.in ("in", 62, 730); g.label (62, 783, "IN", 6, c);
-        g.in ("gate", 147, 730); g.label (147, 783, "GATE", 6, c);
+        g.out ("gate", 147, 730); g.label (147, 783, "GATE", 6, c);
         g.out ("out", 62, 838); g.label (62, 891, "OUT", 6, c);
-        g.in ("sync", 147, 838); g.label (147, 891, "SYNC", 6, c);
+        g.out ("sync", 147, 838); g.label (147, 891, "SYNC", 6, c);
 
         const float x[7] = { 299, 383, 467, 551, 635, 719, 803 };
         const char* marks[7] = { "SIN", "TRI", "SAW", "SQR", "< PW", "CV", "CV" };
@@ -109,43 +108,54 @@ public:
         }
     }
 
-    void reset() override { a.reset(); b.reset(); sub = false; env = 0.0f; edSync = {}; }
+    void reset() override { a.reset(); b.reset(); sub = high = false; follow = 0.0f; holdLeft = 0; syncPulse = 0; }
     int panelState (const juce::String&) const override { return open.load() ? 1 : 0; }
 
     void process (int n) override
     {
-        const bool patched = isConnected (IGate);
         const float hold = p (Hold);
-        const float rel = 1.0f - std::exp (-4.6f / (float) ((0.005 + 4.0 * hold * hold * hold) * sampleRate));
-        const bool drone = hold > 0.995f && ! patched;
+        const int holdSamples = (int) ((0.002 + 0.6 * hold * hold) * sampleRate);
+        const float decay = std::exp (-1.0f / (0.01f * (float) sampleRate));
         for (int i = 0; i < n; ++i)
         {
+            // Audio-Interface: Rechteckpuls, Oktave tiefer (Sub) und Gate aus dem Eingangssignal
+            const float x = in (IIn)[i] * p (InLevel) * 2.0f;
+            follow = std::max (std::abs (x), follow * decay);
+            const float threshold = std::max (0.02f, 0.3f * follow);
+            bool rose = false;
+            if (! high && x > threshold) { high = true; rose = true; sub = ! sub; syncPulse = (int) (0.0005 * sampleRate) + 1; }
+            else if (high && x < -threshold) high = false;
+            if (follow > 0.05f) holdLeft = holdSamples; else if (holdLeft > 0) --holdLeft;
+            const bool gate = holdLeft > 0;
+
             const float fa = octToHz ((p (FreqA) + p (FineA)) / 12.0f + in (ICv1A)[i] + in (ICv2A)[i]);
             const float fb = octToHz ((p (FreqB) + p (FineB)) / 12.0f + in (ICv1B)[i] + in (ICv2B)[i]);
-            const bool ext = p (ASync) > 0.5f && edSync.rising (in (ISync)[i]);
+            const bool ext = p (ASync) > 0.5f && rose;
+            const float pa = clampv (in (IPwA)[i], -1.0f, 1.0f), pb = clampv (in (IPwB)[i], -1.0f, 1.0f);
             float sa, ta, wa, qa, sb, tb, wb, qb;
-            a.tick (fa, sampleRate, 0.5f + in (IPwA)[i] * 0.45f, ext, sa, ta, wa, qa);
-            if (a.wrapped) sub = ! sub;
-            b.tick (fb, sampleRate, 0.5f + in (IPwB)[i] * 0.45f, ext || (p (SyncA) > 0.5f && a.wrapped), sb, tb, wb, qb);
+            a.tick (fa, sampleRate, 0.5f + pa * 0.45f, ext, sa, ta, wa, qa);
+            b.tick (fb, sampleRate, 0.5f + pb * 0.45f, ext || (p (SyncA) > 0.5f && a.wrapped), sb, tb, wb, qb);
+            qa *= clampv ((1.0f - std::abs (pa)) * 20.0f, 0.0f, 1.0f);   // an den Enden verschwindet der Puls
+            qb *= clampv ((1.0f - std::abs (pb)) * 20.0f, 0.0f, 1.0f);
 
-            const bool gate = in (IGate)[i] > 0.5f || p (Manual) > 0.5f;
-            if (gate || drone) env += (1.0f - env) * 0.02f;
-            else env -= env * rel;
-
-            const float mix = (wa + wb) * 0.35f + (sub ? 0.5f : -0.5f) * p (Sub) + in (IIn)[i] * p (InLevel);
-            out (OOut)[i] = std::tanh (mix) * env;
+            const float clean = std::tanh (x);
+            const float square = gate ? (sub ? 0.5f : -0.5f) : 0.0f;
+            out (OOut)[i] = clean + (square - clean) * p (Sub);
+            out (OGate)[i] = gate ? 1.0f : 0.0f;
+            out (OSync)[i] = syncPulse > 0 ? 1.0f : 0.0f;
+            if (syncPulse > 0) --syncPulse;
             out (OSineA)[i] = sa; out (OTriA)[i] = ta; out (OSawA)[i] = wa; out (OSqA)[i] = qa * 0.9f;
             out (OSineB)[i] = sb; out (OTriB)[i] = tb; out (OSawB)[i] = wb; out (OSqB)[i] = qb * 0.9f;
         }
-        open.store (env > 0.05f);
+        open.store (holdLeft > 0);
     }
 
 private:
     Vco a, b;
-    bool sub = false;
-    float env = 0.0f;
+    bool sub = false, high = false;
+    float follow = 0.0f;
+    int holdLeft = 0, syncPulse = 0;
     std::atomic<bool> open { false };
-    EdgeDetector edSync;
 };
 
 // ================================================================ Doppel-Huellkurve mit MIDI (22 HP)
@@ -165,10 +175,10 @@ public:
         for (auto* s : { "a", "b" })
         {
             const juce::String x (s), X = x.toUpperCase();
-            addParam (ParamInfo::knob ("att" + x, "Attack " + X, 0.001f, 8.0f, 0.005f, "s", 0.4f));
-            addParam (ParamInfo::knob ("dec" + x, "Decay " + X, 0.002f, 8.0f, 0.3f, "s", 0.5f));
+            addParam (ParamInfo::knob ("att" + x, "Attack " + X, 0.001f, 3.0f, 0.005f, "s", 0.2f));
+            addParam (ParamInfo::knob ("dec" + x, "Decay " + X, 0.002f, 3.0f, 0.25f, "s", 0.3f));
             addParam (norm ("sus" + x, "Sustain " + X, 0.6f));
-            addParam (ParamInfo::knob ("rel" + x, "Release " + X, 0.002f, 10.0f, 0.4f, "s", 0.6f));
+            addParam (ParamInfo::knob ("rel" + x, "Release " + X, 0.002f, 3.0f, 0.3f, "s", 0.3f));
             addParam (bi ("level" + x, "Level " + X, 1.0f));
         }
         addParam (norm ("glide1", "Glide 1", 0.0f));
@@ -218,7 +228,7 @@ public:
         g.label (583, 780, "RATE", 6, Face::black); g.label (714, 780, "GATE", 6, Face::black); g.label (801, 780, "OUT", 6, Face::black);
     }
 
-    void reset() override { for (auto& e : env) e.reset(); held = 0; note = 60; lastNote = 60; pitch[0] = pitch[1] = 0.0f; wheel = 0.0f; }
+    void reset() override { for (auto& e : env) e.reset(); held = 0; high = low = 60; pitch[0] = pitch[1] = 0.0f; wheel = 0.0f; bend = 0.0f; }
     int panelState (const juce::String&) const override { return lamp.load() ? 1 : 0; }
 
     void process (int n) override
@@ -242,20 +252,21 @@ public:
                 else if (type == 0x80 || type == 0x90) pull (m.d1);
                 else if (type == 0xb0 && m.d1 == 1) wheel = (float) m.d2 / 127.0f;
                 else if (type == 0xb0 && m.d1 == 123) held = 0;
+                else if (type == 0xe0) bend = (float) (((m.d2 << 7) | m.d1) - 8192) / 8192.0f;   // +/- 1 Oktave
             }
             const float midiGate = held > 0 ? 1.0f : 0.0f;
-            // CV 1: zuletzt gedrueckte Note, CV 2: die davor gehaltene (zweistimmig)
-            const float t1 = (float) (note - 60) / 12.0f, t2 = (float) (lastNote - 60) / 12.0f;
+            // Zweistimmig wie beim Vorbild: CV 1 = hoechste, CV 2 = tiefste gehaltene Note
+            const float t1 = (float) (high - 60) / 12.0f, t2 = (float) (low - 60) / 12.0f;
             pitch[0] += (t1 - pitch[0]) * coef[0];
             pitch[1] += (t2 - pitch[1]) * coef[1];
             out (OGate)[i] = midiGate; out (OMod)[i] = wheel;
-            out (OCv1)[i] = pitch[0]; out (OCv2)[i] = pitch[1];
+            out (OCv1)[i] = pitch[0] + bend; out (OCv2)[i] = pitch[1] + bend;
 
             for (int v = 0; v < 2; ++v)
             {
                 const int b = v * 5;
                 const float gate = isConnected (IGateA + v) ? in (IGateA + v)[i] : midiGate;
-                const float speed = p (RateA + v) > 0.5f ? 0.2f : 1.0f;   // Stellung 2: fuenfmal schneller
+                const float speed = p (RateA + v) > 0.5f ? 5.0f : 1.0f;   // Stellung 2: langsam (bis ca. 45 s)
                 const float y = env[v].process (gate, p (b + AtA) * speed, p (b + DeA) * speed, p (b + SuA), p (b + ReA) * speed, 0.0f, sampleRate);
                 out (OEnvA + v)[i] = y * p (b + LevA);
             }
@@ -281,15 +292,18 @@ private:
     }
     void update()
     {
-        if (held > 0) note = keys[(size_t) (held - 1)];
-        if (held > 1) lastNote = keys[(size_t) (held - 2)];
-        else if (held == 1) lastNote = note;
+        if (held > 0)
+        {
+            const auto range = std::minmax_element (keys.begin(), keys.begin() + held);
+            low = *range.first;
+            high = *range.second;
+        }
     }
 
     Adsr env[2];
     std::array<int, 16> keys {};
-    int held = 0, note = 60, lastNote = 60;
-    float pitch[2] = { 0.0f, 0.0f }, wheel = 0.0f;
+    int held = 0, high = 60, low = 60;
+    float pitch[2] = { 0.0f, 0.0f }, wheel = 0.0f, bend = 0.0f;
     std::atomic<bool> lamp { false };
 };
 
@@ -308,7 +322,7 @@ public:
         addParam (norm ("drive", "Drive", 0.15f));
         addParam (ParamInfo::knob ("type", "Filter Type (L2 H4 L8 H8 BP NO)", 0.0f, 5.0f, 0.0f, "", 0.0f, 1.0f));
         addParam (norm ("reson", "Resonance", 0.3f));
-        addParam (ParamInfo::knob ("cutoff", "Cutoff", 20.0f, 16000.0f, 1200.0f, "Hz", 900.0f));
+        addParam (ParamInfo::knob ("cutoff", "Cutoff", 20.0f, 20000.0f, 1200.0f, "Hz", 900.0f));
         addParam (bi ("post", "Post Cut", 0.0f));
         addParam (norm ("inlevel", "Input", 0.8f));
 
@@ -347,35 +361,38 @@ public:
 
     void process (int n) override
     {
-        const int type = (int) std::lround (p (Type));
+        const int type = (int) std::lround (p (Type));   // L2 H4 L8 H8 BP NO
         const float res = p (Reson);
-        const float drive = 1.0f + p (Drive) * 6.0f;
+        const float drive = 1.0f + p (Drive) * p (Drive) * 8.0f;
         const float q = 0.6f + res * res * 14.0f;
         const float sr = (float) sampleRate;
         for (int i = 0; i < n; ++i)
         {
-            const float x = std::tanh (in (IIn)[i] * p (InLevel) * drive) / std::sqrt (drive);
+            // heisse Pegel uebersteuern schon den Eingang
+            const float x = std::tanh (in (IIn)[i] * p (InLevel) * 1.5f);
             const float cut = p (Cutoff) * std::exp2 (in (ICut)[i] * 4.0f);
-            const float cut2 = cut * std::exp2 ((p (PostCut) + in (IPost)[i]) * 3.0f);   // zweite Stufe (8 Pole)
+            const float cut2 = cut * std::exp2 ((p (PostCut) + in (IPost)[i]) * 3.0f);   // zweite Resonanzfrequenz (8 Pole)
             float lp, bp, hp, y = x;
-            const bool high = type == 1 || type == 3;
-            const int stages = type >= 2 && type <= 3 ? 4 : (type == 1 ? 2 : 1);
-            for (int s = 0; s < stages; ++s)
+            if (type == 0) { svf[0].process (x, cut, q, sr, lp, bp, hp); y = lp; }
+            else if (type == 1)
+                for (int s = 0; s < 2; ++s) { svf[s].process (y, cut, s == 0 ? q : 0.7f, sr, lp, bp, hp); y = hp; }
+            else if (type == 5)
             {
-                svf[s].process (y, s >= stages / 2 && stages > 1 ? cut2 : cut, s == 0 ? q : 0.7f, sr, lp, bp, hp);
-                y = high ? hp : lp;
+                // Kerbe zwischen Tief- und Hochpass: zwei Resonanzspitzen
+                float a = x, b = x;
+                for (int s = 0; s < 2; ++s) { svf[s].process (a, cut, s == 0 ? q : 0.7f, sr, lp, bp, hp); a = lp; }
+                for (int s = 2; s < 4; ++s) { svf[s].process (b, cut2, s == 2 ? q : 0.7f, sr, lp, bp, hp); b = hp; }
+                y = 0.8f * (a + b);
             }
-            if (type == 4) y = bp;
-            if (type == 5) y = lp + hp;   // Kerbfilter
-            // Bei nur einer Stufe wirkt Post Cut als nachgeschalteter Tiefpass
-            if (stages == 1 && (p (PostCut) != 0.0f || isConnected (IPost)))
-            {
-                float l2, b2, h2;
-                svf[3].process (y, cut2 * 2.0f, 0.7f, sr, l2, b2, h2);
-                y = l2;
-            }
+            else
+                for (int s = 0; s < 4; ++s)
+                {
+                    svf[s].process (y, s < 2 ? cut : cut2, s == 0 || s == 2 ? 0.6f + res * res * 7.0f : 0.7f, sr, lp, bp, hp);
+                    y = type == 2 ? lp : (type == 3 ? hp : bp);
+                }
+            y = std::tanh (y * drive * 0.8f) / std::sqrt (drive);
             const float amp = clampv (p (Initial) + in (IVca)[i], 0.0f, 1.0f);
-            out (0)[i] = std::tanh (y * 0.8f) * amp;
+            out (0)[i] = y * amp;
         }
     }
 
@@ -398,12 +415,12 @@ public:
         addOutput ("sh", "S&H Out"); addOutput ("clock", "Clock");
         addParam (ParamInfo::choice ("wavea", "Wave A", { "Triangle", "Square" }, 0));
         addParam (norm ("deptha", "Depth A", 0.8f));
-        addParam (ParamInfo::knob ("ratea", "Rate A", 0.03f, 200.0f, 2.0f, "Hz", 4.0f));
+        addParam (ParamInfo::knob ("ratea", "Rate A", 0.04f, 50.0f, 2.0f, "Hz", 3.0f));
         addParam (ParamInfo::choice ("waveb", "Wave B", { "Triangle", "Square" }, 0));
         addParam (norm ("depthb", "Depth B", 0.8f));
-        addParam (ParamInfo::knob ("rateb", "Rate B", 0.03f, 200.0f, 0.3f, "Hz", 4.0f));
+        addParam (ParamInfo::knob ("rateb", "Rate B", 0.04f, 50.0f, 0.3f, "Hz", 3.0f));
         addParam (norm ("level", "Level", 0.8f));
-        addParam (ParamInfo::knob ("clock", "Clock Rate", 0.2f, 40.0f, 4.0f, "Hz", 4.0f));
+        addParam (ParamInfo::knob ("clock", "Clock Time", 0.00034f, 2.0f, 0.25f, "s", 0.12f));
         addParam (ParamInfo::knob ("pw", "Pulse Width", 0.05f, 0.95f, 0.5f));
         addParam (ParamInfo::choice ("tap", "Tap", { "Off", "On" }, 0));
 
@@ -471,7 +488,7 @@ public:
             auto step = [this] (double& ph, float hz) { ph += (double) hz / sampleRate; ph -= std::floor (ph); return (float) ph; };
             const float a = step (phA, p (RateA)), b = step (phB, p (RateB));
             const float before = (float) phC;
-            const float cl = step (phC, tapped > 0.0f ? tapped : p (ClockRate));
+            const float cl = step (phC, tapped > 0.0f ? tapped : 1.0f / p (ClockRate));
             const float noise = rng.white();
             if (cl < before)
                 held = (isConnected (ISh) ? in (ISh)[i] : noise) * p (Level);
@@ -511,7 +528,7 @@ public:
         addOutput ("weta", "Wet A"); addOutput ("wetb", "Wet B"); addOutput ("out", "Out");
         addParam (norm ("fba", "Feedback A", 0.4f));
         addParam (norm ("fbb", "Feedback B", 0.4f));
-        addParam (ParamInfo::knob ("time", "Time", 0.01f, 1.2f, 0.3f, "s", 0.25f));
+        addParam (ParamInfo::knob ("time", "Time", 0.015f, 0.5f, 0.3f, "s", 0.12f));
         addParam (norm ("mixa", "Mix A", 0.35f));
         addParam (norm ("mixb", "Mix B", 0.35f));
         addParam (bi ("offa", "Offset A", 0.0f));
@@ -566,7 +583,7 @@ public:
             float sum = 0.0f;
             for (int c = 0; c < 2; ++c)
             {
-                const float secs = clampv (p (Time) * std::exp2 (p (OffA + c) + in (ICvA + c)[i]), 0.002f, 2.5f);
+                const float secs = clampv (p (Time) * std::exp2 (p (OffA + c) + in (ICvA + c)[i]), 0.015f, 0.5f);
                 const float target = secs * (float) sampleRate;
                 current[c] = current[c] <= 0.0f ? target : current[c] + (target - current[c]) * glide;
                 float r = (float) pos - current[c];
@@ -574,7 +591,7 @@ public:
                 const int i0 = (int) r % size, i1 = (i0 + 1) % size;
                 const float wet = line[c][(size_t) i0] + (line[c][(size_t) i1] - line[c][(size_t) i0]) * (r - std::floor (r));
                 tone[c] += k * (wet - tone[c]);   // dunkler werdende Wiederholungen
-                line[c][(size_t) pos] = std::tanh (x + tone[c] * p (FbA + c) * 1.05f);
+                line[c][(size_t) pos] = std::round (std::tanh (x + tone[c] * p (FbA + c) * 1.05f) * 1024.0f) / 1024.0f;   // Lo-Fi
                 out (OWetA + c)[i] = wet;
                 sum += x * (1.0f - p (MixA + c)) + wet * p (MixA + c);
             }
@@ -599,15 +616,15 @@ public:
 
     GammaVoice() : FaceMod ("x_gamma")
     {
-        addInput ("cva", "CV A"); addInput ("cvb", "CV B"); addInput ("dcv", "Direct CV");
+        addInput ("cva", "VCO CV A"); addInput ("cvb", "VCO CV B"); addInput ("dcv", "Direct VCA CV");
         addInput ("vin", "VCA In"); addInput ("vcv", "VCA CV"); addInput ("fin", "Filter In"); addInput ("fcv", "Filter CV");
         addOutput ("dout", "Direct Out"); addOutput ("vout", "VCA Out"); addOutput ("fout", "Filter Out");
         addParam (ParamInfo::knob ("tune", "Tune", -36.0f, 36.0f, -12.0f, "st"));
-        addParam (ParamInfo::choice ("h1", "Harmonic 2", { "Off", "On" }, 1));
-        addParam (ParamInfo::choice ("h2", "Harmonic 3", { "Off", "On" }, 0));
-        addParam (ParamInfo::choice ("h3", "Harmonic 5", { "Off", "On" }, 0));
+        addParam (ParamInfo::choice ("h1", "VCO 4", { "Off", "On" }, 0));
+        addParam (ParamInfo::choice ("h2", "VCO 5", { "Off", "On" }, 0));
+        addParam (ParamInfo::choice ("h3", "VCO 6", { "Off", "On" }, 0));
         addParam (norm ("res", "Resonance", 0.3f));
-        addParam (ParamInfo::knob ("freq", "Freq", 20.0f, 16000.0f, 1500.0f, "Hz", 900.0f));
+        addParam (ParamInfo::knob ("freq", "Freq", 50.0f, 12000.0f, 1500.0f, "Hz", 900.0f));
         addParam (ParamInfo::choice ("mode", "Filter", { "LP", "BP" }, 0));
         addParam (norm ("vca", "VCA", 0.8f));
         addParam (norm ("direct", "Direct", 0.8f));
@@ -647,31 +664,38 @@ public:
         g.text (614, 890, "IN", 7); g.text (700, 890, "CV", 7); g.text (780, 890, "OUT", 7);
     }
 
-    void reset() override { ph = 0.0; svf.reset(); }
+    void reset() override { ph = { 0.0, 0.17, 0.41, 0.59, 0.73, 0.89 }; svf.reset(); }
 
     void process (int n) override
     {
         const float sr = (float) sampleRate;
-        const int mults[3] = { 2, 3, 5 };
+        // Die Verstimmung der sechs Oszillatoren haengt von der Tune-Stellung ab: mal schwebend, mal FM-artig
+        const float spread = 0.004f + 0.05f * std::abs (std::sin (p (Tune) * 0.21f));
+        const float ratio[6] = { 1.0f, 1.0f + spread, 1.0f - 0.73f * spread,
+                                 1.0f + 2.6f * spread, 1.5f + 1.9f * spread, 2.0f - 3.1f * spread };
         for (int i = 0; i < n; ++i)
         {
-            const float f = clampv (octToHz (p (Tune) / 12.0f + in (ICvA)[i] + in (ICvB)[i] + in (IDirect)[i]), 0.0f, 0.45f * sr);
-            ph += (double) f / sampleRate;
-            ph -= std::floor (ph);
-            float y = std::sin (kTwoPi * (float) ph), weight = 1.0f;
-            for (int h = 0; h < 3; ++h)
-                if (p (H1 + h) > 0.5f && f * (float) mults[h] < 0.45f * sr)
-                {
-                    const float amp = 1.6f / (float) mults[h];
-                    y += amp * std::sin (kTwoPi * (float) (ph * (double) mults[h] - std::floor (ph * (double) mults[h])));
-                    weight += amp;
-                }
-            y /= weight;
-            out (ODirect)[i] = y * p (Direct);
+            const float f = octToHz (p (Tune) / 12.0f + in (ICvA)[i] + in (ICvB)[i]);
+            float y = 0.0f;
+            int voices = 0;
+            for (int v = 0; v < 6; ++v)
+            {
+                const double dt = clampv ((double) (f * ratio[v]) / sampleRate, 0.0, 0.45);
+                ph[(size_t) v] += dt;
+                ph[(size_t) v] -= std::floor (ph[(size_t) v]);
+                if (v >= 3 && p (H1 + v - 3) < 0.5f) continue;
+                const float t = (float) ph[(size_t) v];
+                y += 2.0f * t - 1.0f - polyBlep (t, (float) dt);
+                ++voices;
+            }
+            y /= 0.6f + 0.7f * std::sqrt ((float) voices);
+
+            const float direct = clampv (p (Direct) * (isConnected (IDirect) ? in (IDirect)[i] : 1.0f), 0.0f, 1.0f);
+            out (ODirect)[i] = y * direct;
 
             const float fx = isConnected (IFltIn) ? in (IFltIn)[i] : y;   // intern verdrahtet: Quelle -> Filter -> VCA
             float lp, bp, hp;
-            svf.process (fx, p (Freq) * std::exp2 (in (IFltCv)[i] * 4.0f), 0.6f + p (Res) * p (Res) * 16.0f, sr, lp, bp, hp);
+            svf.process (fx, p (Freq) * std::exp2 (in (IFltCv)[i] * 4.0f), 0.6f + p (Res) * p (Res) * 30.0f, sr, lp, bp, hp);
             const float flt = std::tanh (p (Mode) > 0.5f ? bp : lp);
             out (OFlt)[i] = flt;
 
@@ -682,7 +706,7 @@ public:
     }
 
 private:
-    double ph = 0.0;
+    std::array<double, 6> ph { 0.0, 0.17, 0.41, 0.59, 0.73, 0.89 };
     Svf svf;
 };
 
@@ -704,7 +728,7 @@ public:
         addParam (norm ("morph1", "Saw - Sine", 0.0f));
         addParam (norm ("morph2", "Humps - Rounded", 0.5f));
         addParam (norm ("morph3", "Triangle - Square", 0.5f));
-        addParam (ParamInfo::knob ("rate", "Rate", 0.02f, 400.0f, 1.0f, "Hz", 4.0f));
+        addParam (ParamInfo::knob ("rate", "Rate", 0.0167f, 1200.0f, 1.0f, "Hz", 4.0f));
         addParam (norm ("level", "Level", 0.8f));
         addParam (ParamInfo::knob ("pw", "Pulse Width", 0.05f, 0.95f, 0.5f));
         addParam (norm ("vca", "VCA", 0.8f));
@@ -784,7 +808,8 @@ public:
             out (OTri)[i] = tri; out (ORound)[i] = round; out (OSquare)[i] = sq;
             out (OSawUp)[i] = up; out (OSawDown)[i] = down; out (OHump)[i] = hump; out (OSine)[i] = sine;
             const float vx = isConnected (IVcaIn) ? in (IVcaIn)[i] : mix;
-            out (OVca)[i] = vx * clampv (p (VcaLevel) + in (IVcaCv)[i], 0.0f, 1.0f);
+            const float amount = clampv (p (VcaLevel) + in (IVcaCv)[i], 0.0f, 1.0f);
+            out (OVca)[i] = vx * (1.0f / 75.0f + (1.0f - 1.0f / 75.0f) * amount);
         }
         lamp.store (out (OTri)[n - 1] > 0.0f);
     }

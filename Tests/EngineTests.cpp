@@ -998,7 +998,7 @@ void testSystemModules()
             };
             for (int k = 0; k < m->numParams(); ++k) { const auto& pi = m->paramInfo (k);
                 // Diese vier werden wie beim Vorbild ueber Tasten und Encoder eingestellt
-                if (t.id == "x_stepacid" && juce::StringArray { "tempo", "swing", "pattern", "song" }.contains (pi.id)) continue;
+                if (t.id == "x_stepacid" && juce::StringArray { "tempo", "swing", "pattern", "ppqn" }.contains (pi.id)) continue;
                 const bool ok = placed (PanelLayout::Item::Kind::Param, pi.id); if (! ok) std::printf ("    unplaced param %s in %s\n", pi.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
             for (const auto& q : m->inputs()) { const bool ok = placed (PanelLayout::Item::Kind::Input, q.id); if (! ok) std::printf ("    unplaced input %s in %s\n", q.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
             for (const auto& q : m->outputs()) { const bool ok = placed (PanelLayout::Item::Kind::Output, q.id); if (! ok) std::printf ("    unplaced output %s in %s\n", q.id.toRawUTF8(), t.id.toRawUTF8()); CHECK (ok); }
@@ -1123,7 +1123,7 @@ void testFaceModules()
         CHECK (peak (r.L) < 3.0f);
         return rms (r.L, 0, samples);
     };
-    CHECK (runFor ("x_omikro", "out", 24000) > 0.05f);    // Hold offen: Dauerton
+    CHECK (runFor ("x_omikro", "sinea", 24000) > 0.05f);
     CHECK (runFor ("x_gamma", "vout", 24000) > 0.05f);
     CHECK (runFor ("x_teta", "lfoa", 48000) > 0.1f);
     CHECK (runFor ("x_ypsi", "out", 48000) > 0.05f);
@@ -1192,6 +1192,34 @@ void testFaceModules()
         r.render (24000);
         CHECK (lastOut (r, d, "weta") > 0.2f);
     }
+    {   // Omikro: Audio-Interface liefert Sub, Gate und Sync aus dem Eingang
+        Rig r;
+        const int v = r.patch.addModule ("vco");
+        const int o = r.patch.addModule ("x_omikro");
+        r.render (4800);
+        CHECK (lastOut (r, o, "gate") == 0.0f);
+        r.patch.connect (v, "saw", o, "in");
+        r.render (9600);
+        CHECK (lastOut (r, o, "gate") == 1.0f);
+    }
+    {   // Sequencer: Clear verwirft ungesicherte Aenderungen, Save behaelt sie
+        Rig r;
+        const int q = r.patch.addModule ("x_stepacid");
+        const auto state = [&] { return r.patch.getModule (q)->getExtraState(); };
+        const auto press = [&] (const char* id) { r.patch.setParam (q, id, 1.0f); r.render (256); r.patch.setParam (q, id, 0.0f); r.render (256); };
+        r.render (256);
+        const auto before = state();
+        press ("accbtn");
+        CHECK (state() != before);
+        CHECK (r.patch.getModule (q)->panelState ("@unsaved") == 1);
+        press ("clear");
+        CHECK (state() == before);
+        press ("accbtn"); press ("save"); press ("clear");   // gesichert: Clear loescht
+        const auto erased = state();
+        CHECK (erased != before);
+        press ("clear");                                     // noch einmal: zurueck
+        CHECK (state() != erased);
+    }
     {   // Huellkurven folgen dem Gate
         Rig r;
         const int src = r.patch.addModule ("atten");
@@ -1216,7 +1244,7 @@ void testFaceModules()
     {   // Pattern bleibt im Patch erhalten
         auto a = mod::createModule ("x_stepacid"), b = mod::createModule ("x_stepacid");
         const auto state = a->getExtraState();
-        b->setExtraState ("16:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,;");
+        b->setExtraState ("0=16,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;");
         CHECK (b->getExtraState() != state);
         b->setExtraState (state);
         CHECK (b->getExtraState() == state);

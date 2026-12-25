@@ -147,8 +147,19 @@ Control layout and colour scheme follow picture references; names, graphics and 
 **Delta Echo** (two delay lines), **Gamma Voice** (harmonic oscillator, filter, VCA), **Ypsilon LFO** (morphing LFO with VCA),
 **Grand Station** (two filters, two envelopes, eight effects) and **Step Acid** (16 steps, 8 patterns, accent, slide).
 
-Step Acid: press Run. The keys set the note of the lit step, the two buttons right of the step LEDs move the cursor.
-Tempo, Swing, Pattern and Song are chosen with their button and changed with the big knob.
+Behaviour was aligned with published manuals and specifications where they could be read
+(full manuals for the step sequencer and the dual filter terminal; specifications and reviews for the others).
+
+- **Omikro**: OUT, GATE and SYNC belong to the audio interface (clean/sub mix, gate and pulse from the input).
+  The VCOs are used through their own outputs.
+- **Grand Station**: eight filter types per side (Mode 1/2; the four LEDs are bright for I-IV, dim for V-VIII),
+  eight effects (Type), Fever 2 is the second effect parameter, routing Parallel / Stereo / Serial.
+  A patched rise/fall CV turns the curve knob into the CV attenuverter.
+- **Step Acid**: press Run. Keys write notes (hold while running to fill steps). Tempo, Swing, Pattern and Song
+  are chosen with their button and changed with the big knob. 40 patterns, song of up to 16 slots
+  (Song button, step arrows choose the slot, Length sets the number of slots). Save keeps edits, Clear discards
+  unsaved edits, or erases a saved pattern (press again to restore). Copy, pick another pattern, Copy again.
+  With an external clock the big knob under Tempo sets the PPQN.
 
 ## Mutable-style modules
 

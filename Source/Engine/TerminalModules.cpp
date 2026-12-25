@@ -37,7 +37,8 @@ class GrandStation : public SilverMod
 public:
     // je Seite: Stellung, Rise, Fall, Rise-Form, Fall-Form
     enum { Mix, Type, Volume, Tap, Fever, Mode1, Mode2, Routing, Trim1, Trim2, Cut1, Cut2, Res1, Res2,
-           Cyc1, Rise1, Fall1, RShape1, FShape1, Cyc2, Rise2, Fall2, RShape2, FShape2 };
+           Cyc1, Rise1, Fall1, RShape1, FShape1, Cyc2, Rise2, Fall2, RShape2, FShape2,
+           Fever2, Vol1, Pan1, Vol2, Pan2 };
     enum { IMix, IFever, IAud1, IAud2, ICv1, ICv2, IRes1, IRes2,
            ITrig1, IVoct1, IRise1, IFall1, ITrig2, IVoct2, IRise2, IFall2 };
     enum { OMono, OStereo, OBi1, OUni1, OEnd1, OBi2, OUni2, OEnd2 };
@@ -62,26 +63,30 @@ public:
         }
 
         addParam (norm ("mix", "Pressure (Dry/Wet)", 0.25f));
-        addParam (ParamInfo::choice ("type", "Effect", { "Delay", "Ping Pong", "Chorus", "Flanger", "Reverb", "Drive", "Crush", "Tremolo" }, 0));
+        addParam (ParamInfo::choice ("type", "Effect", { "Hall", "Shimmer", "Room", "Plate", "Spring", "Ping Pong", "Tape Echo", "Chorus" }, 0));
         addParam (norm ("volume", "Volume", 0.8f));
         addParam (button ("tap", "Tap"));
         addParam (norm ("fever", "Fever", 0.4f));
-        addParam (ParamInfo::choice ("mode1", "Mode 1", { "Lowpass", "Bandpass", "Highpass", "Notch" }, 0));
-        addParam (ParamInfo::choice ("mode2", "Mode 2", { "Lowpass", "Bandpass", "Highpass", "Notch" }, 0));
-        addParam (ParamInfo::choice ("routing", "Routing", { "Parallel", "Serial" }, 0));
-        addParam (norm ("trim1", "Trim 1", 0.6f)); addParam (norm ("trim2", "Trim 2", 0.6f));
+        const juce::StringArray types { "Ladder", "Diode", "Vactrol", "Vactrol Res", "SV Lowpass", "SV Highpass", "SV Bandpass", "Comb" };
+        addParam (ParamInfo::choice ("mode1", "Filter A", types, 0));
+        addParam (ParamInfo::choice ("mode2", "Filter B", types, 4));
+        addParam (ParamInfo::choice ("routing", "Routing", { "Parallel", "Stereo", "Serial" }, 0));
+        addParam (norm ("trim1", "Trim A", 0.0f)); addParam (norm ("trim2", "Trim B", 0.0f));
         for (int s = 1; s <= 2; ++s)
             addParam (ParamInfo::knob ("cut" + juce::String (s), "Cutoff " + juce::String (s), 20.0f, 16000.0f, s == 1 ? 1200.0f : 2400.0f, "Hz", 900.0f));
         for (int s = 1; s <= 2; ++s) addParam (norm ("res" + juce::String (s), "Resonance " + juce::String (s), 0.3f));
         for (int s = 1; s <= 2; ++s)
         {
             const juce::String n (s);
-            addParam (ParamInfo::choice ("cycle" + n, "Envelope " + n, { "Cycle", "ASR", "AD" }, 2));
-            addParam (ParamInfo::knob ("rise" + n, "Rise " + n, 0.0005f, 10.0f, 0.01f, "s", 0.25f));
-            addParam (ParamInfo::knob ("fall" + n, "Fall " + n, 0.0005f, 10.0f, 0.4f, "s", 0.4f));
+            addParam (ParamInfo::choice ("cycle" + n, "Envelope " + n, { "Cycle", "AD", "ASR" }, 1));
+            addParam (ParamInfo::knob ("rise" + n, "Rise " + n, 0.001f, 10.0f, 0.01f, "s", 0.25f));
+            addParam (ParamInfo::knob ("fall" + n, "Fall " + n, 0.001f, 10.0f, 0.4f, "s", 0.4f));
             addParam (ParamInfo::knob ("rshape" + n, "Rise Curve " + n, -1.0f, 1.0f, 0.0f));
             addParam (ParamInfo::knob ("fshape" + n, "Fall Curve " + n, -1.0f, 1.0f, 0.0f));
         }
+        addParam (norm ("fever2", "Fever (zweite Funktion)", 0.4f));
+        addParam (norm ("vol1", "Volume A", 0.7f)); addParam (ParamInfo::knob ("pan1", "Pan A", -1.0f, 1.0f, -0.6f));
+        addParam (norm ("vol2", "Volume B", 0.7f)); addParam (ParamInfo::knob ("pan2", "Pan B", -1.0f, 1.0f, 0.6f));
 
         Face g (panel, 26, 2, 1111.0f, 1080.0f);
         g.text (556, 24, "GRAND STATION", 17);
@@ -108,15 +113,12 @@ public:
 
         g.text (464, 201, "MODE 1", 9); g.cycle ("mode1", 463, 259, 82);
         g.text (650, 201, "MODE 2", 9); g.cycle ("mode2", 647, 259, 82);
-        const char* modes[4] = { "LP", "BP", "HP", "N" };
-        for (int i = 0; i < 4; ++i)
-        {
-            const float dx = 26.0f * (float) i - 39.0f;
-            g.led (463 + dx, 312, "mode1", i, 0xffffa020); g.led (647 + dx, 312, "mode2", i, 0xffffa020);
-            g.text (463 + dx, 330, modes[i], 5); g.text (647 + dx, 330, modes[i], 5);
-        }
+        knob ("pan1", 372, 236, 36); g.text (372, 268, "pan A", 5); knob ("vol1", 372, 300, 36); g.text (372, 332, "vol A", 5);
+        knob ("pan2", 744, 194, 36); g.text (744, 226, "pan B", 5); knob ("vol2", 744, 260, 36); g.text (744, 292, "vol B", 5);
+        knob ("fever2", 906, 192, 38); g.text (906, 229, "fever 2", 5);
         g.line ({ 556, 225, 584, 275, 528, 275, 556, 225 }); g.button ("routing", 556, 260, 28, false, 0xffd8d8dc);
-        g.text (556, 312, "routing", 6);
+        g.led (556, 300, "routing", 1, 0xffff5040); g.led (556, 300, "routing", 2, 0xff48d048);
+        g.text (556, 320, "routing", 5);
 
         for (int s = 0; s < 2; ++s)
         {
@@ -129,7 +131,7 @@ public:
             g.led (92 + dx, 321, "@env" + n, -1, 0xffff5040); g.led (277 + dx, 321, "@env" + n, 1, 0xff48d048);
             g.in ("trig" + n, 94 + dx, 384); g.text (94 + dx, 442, "trig/gate", 7); g.text (88 + dx, 462, "/reset", 7);
             g.text (205 + dx, 384, "cycle", 7); g.text (345 + dx, 384, "ASR", 7); g.text (277 + dx, 452, "AD", 7);
-            g.lever ("cycle" + n, 278 + dx, 350, 420, false);
+            g.a.slide ("cycle" + n, g.u (248 + dx), g.u (310 + dx), g.u (384));
             g.text (40 + dx, 509, "1v/", 7); g.text (38 + dx, 531, "oct", 7); g.in ("voct" + n, 94 + dx, 520);
             g.disc (279 + dx, 522, 76, Face::black); g.out ("end" + n, 279 + dx, 522);
             g.text (198 + dx, 509, "end of", 7); g.text (198 + dx, 531, "stage", 7);
@@ -153,12 +155,16 @@ public:
         g.text (478, 580, "CUTOFF", 9); knob ("cut1", 465, 650, 100);
         g.text (664, 580, "CUTOFF", 9); knob ("cut2", 655, 650, 100);
         const char* roman[8] = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" };
-        for (int i = 0; i < 8; ++i)
-        {
-            const float x = i < 4 ? 411.0f + 35.5f * (float) i : 596.0f + 35.5f * (float) (i - 4);
-            g.disc (x, 740, 28, 0xff6d5a18); g.led (x, 740, "type", i, 0xffffd02a);
-            g.text (x, 770, roman[i], 6);
-        }
+        for (int f = 0; f < 2; ++f)
+            for (int i = 0; i < 4; ++i)
+            {
+                const float x = (f == 0 ? 411.0f : 596.0f) + 35.5f * (float) i;
+                const juce::String key = juce::String (f == 0 ? "@a" : "@b") + juce::String (i);
+                g.disc (x, 740, 28, 0xff6d5a18);
+                g.led (x, 740, key, 1, 0xffffd02a);   // hell: I bis IV
+                g.led (x, 740, key, 2, 0xffa0801c);   // gedimmt: V bis VIII
+                g.text (x, 710, roman[i + 4], 6); g.text (x, 772, roman[i], 6);
+            }
         knob ("res1", 465, 840, 100); knob ("res2", 653, 840, 100);
         g.text (475, 913, "RESONANCE", 8); g.text (663, 913, "RESONANCE", 8);
         g.text (390, 958, "reso 1", 6); g.text (388, 977, "/vca cv", 6); g.in ("vca1", 461, 966);
@@ -170,22 +176,32 @@ public:
     {
         Module::prepare (sr);
         for (auto& d : delay) d.assign ((size_t) (sr * 2.0) + 4, 0.0f);
+        for (auto& c : comb) c.assign ((size_t) (sr * 0.05) + 4, 0.0f);
         reset();
     }
     void reset() override
     {
         for (auto& d : delay) std::fill (d.begin(), d.end(), 0.0f);
-        for (auto& f : svf) f.reset();
+        for (auto& c : comb) std::fill (c.begin(), c.end(), 0.0f);
+        for (auto& f : filt) f = {};
         for (auto& e : env) e = {};
-        write = 0; lfo = 0.0; sinceTap = 0; tapped = 0.0f; edTap = {}; hold[0] = hold[1] = 0.0f; holdPhase = 0.0f;
-        time = 0.0f; damp[0] = damp[1] = 0.0f;
+        write = combWrite = 0; lfo = 0.0; sinceTap = 0; tapped = 0.0f; edTap = {}; lastType = -1;
+        time = 0.0f; damp[0] = damp[1] = 0.0f; shim = 0.0; showEffect = 0;
     }
-    int panelState (const juce::String& key) const override { return lamp[key == "@env2" ? 1 : 0].load(); }
+    int panelState (const juce::String& key) const override
+    {
+        if (key.startsWith ("@env")) return lamp[key == "@env2" ? 1 : 0].load();
+        const int f = key[1] == 'b' ? 1 : 0, i = key.substring (2).getIntValue();
+        const int type = shown[f].load();
+        return type == i ? 1 : (type == i + 4 ? 2 : 0);
+    }
 
     void process (int n) override
     {
         const float sr = (float) sampleRate;
         const int type = (int) p (Type);
+        const int routing = (int) p (Routing);
+        const bool stereo = routing == 1, serial = routing == 2;
         for (int i = 0; i < n; ++i)
         {
             // Huellkurven
@@ -193,10 +209,14 @@ public:
             {
                 auto& e = env[s];
                 const int par = s == 0 ? Cyc1 : Cyc2, ib = ITrig1 + s * 4, ob = OBi1 + s * 3;
-                const int mode = (int) p (par);
+                const int mode = (int) p (par);   // 0 Cycle, 1 AD, 2 ASR
                 const float speed = std::exp2 (in (ib + 1)[i]);
-                const float rise = clampv (p (par + 1) * std::exp2 (in (ib + 2)[i] * 3.0f) / speed, 0.0002f, 30.0f);
-                const float fall = clampv (p (par + 2) * std::exp2 (in (ib + 3)[i] * 3.0f) / speed, 0.0002f, 30.0f);
+                // Mit gesteckter CV wird der Formregler zum Abschwaecher fuer die Zeit
+                const bool riseCv = isConnected (ib + 2), fallCv = isConnected (ib + 3);
+                const float rm = riseCv ? std::exp2 (in (ib + 2)[i] * p (par + 3) * 8.0f) : 1.0f;
+                const float fm = fallCv ? std::exp2 (in (ib + 3)[i] * p (par + 4) * 8.0f) : 1.0f;
+                const float rise = clampv (p (par + 1) * rm / speed, 0.0002f, 30.0f);
+                const float fall = clampv (p (par + 2) * fm / speed, 0.0002f, 30.0f);
                 const float gate = in (ib)[i];
                 if (e.edge.rising (gate)) e.stage = 1;
                 if (mode == 0 && e.stage == 0) e.stage = 1;
@@ -204,47 +224,52 @@ public:
                 if (e.stage == 1)
                 {
                     e.pos += 1.0f / (rise * sr);
-                    if (e.pos >= 1.0f) { e.pos = 1.0f; e.stage = mode == 1 ? 2 : 3; }
+                    if (e.pos >= 1.0f) { e.pos = 1.0f; e.stage = mode == 2 ? 2 : 3; }
                 }
                 else if (e.stage == 2) { if (gate < 0.5f) e.stage = 3; }
                 else if (e.stage == 3)
                 {
                     e.pos -= 1.0f / (fall * sr);
-                    if (e.pos <= 0.0f) { e.pos = 0.0f; e.stage = 0; e.pulse = (int) (0.002f * sr); }
+                    if (e.pos <= 0.0f) { e.pos = 0.0f; e.stage = 0; e.pulse = (int) (0.001f * sr); }
                 }
                 if (e.pulse > 0) { --e.pulse; end = 1.0f; }
-                // Form: exponentiell bis logarithmisch
-                const float shape = p (par + (e.stage == 3 ? 4 : 3));
-                const float power = std::exp2 (e.stage == 3 ? -shape * 2.0f : shape * 2.0f);
-                e.value = std::pow (e.pos, power);
+                const bool falling = e.stage == 3;
+                const float shape = (falling ? fallCv : riseCv) ? 0.0f : p (par + (falling ? 4 : 3));
+                e.value = std::pow (e.pos, std::exp2 (falling ? -shape * 2.0f : shape * 2.0f));
                 out (ob)[i] = e.value * 2.0f - 1.0f;
                 out (ob + 1)[i] = e.value;
                 out (ob + 2)[i] = end;
             }
 
-            // Filter
+            // Filter A und B
             float ch[2];
-            const bool serial = p (Routing) > 0.5f;
             for (int c = 0; c < 2; ++c)
             {
                 float x = isConnected (IAud1 + c) ? in (IAud1 + c)[i] : 0.0f;
                 if (c == 1 && ! isConnected (IAud2) && ! serial) x = in (IAud1)[i];
-                x *= p (Trim1 + c) * 1.6f;
-                if (serial && c == 1) x += ch[0];
-                const float cut = p (Cut1 + c) * std::exp2 (in (ICv1 + c)[i] * 4.0f);
-                const float r = p (Res1 + c);
-                float lp, bp, hp;
-                svf[c].process (std::tanh (x), cut, 0.6f + r * r * 18.0f, sr, lp, bp, hp);
-                const int m = (int) p (Mode1 + c);
-                float y = m == 0 ? lp : m == 1 ? bp : m == 2 ? hp : lp + hp;
-                y = std::tanh (y * 0.8f);
-                if (isConnected (IRes1 + c)) y *= clampv (in (IRes1 + c)[i], 0.0f, 1.0f);
-                ch[c] = y;
+                const float trim = p (Trim1 + c);
+                x = std::tanh (x * (1.0f + 9.0f * trim * trim));
+                if (serial && c == 1) x = ch[0];
+                const int k = stereo ? 0 : c;   // Stereo: die Regler von A gelten fuer beide
+                const float cv = in (ICv1 + k)[i];
+                ch[c] = filter (c, (int) p (Mode1 + k), x, p (Cut1 + k), cv, p (Res1 + k), sr);
+                if (isConnected (IRes1 + c)) ch[c] *= clampv (in (IRes1 + c)[i], 0.0f, 1.0f);
             }
-            float l = serial ? ch[1] : 0.7f * (ch[0] + ch[1]);
-            float r = serial ? ch[1] : 0.7f * (ch[0] * 0.4f + ch[1] * 1.6f) * (isConnected (IAud2) ? 1.0f : 0.5f);
+            if (++combWrite >= (int) comb[0].size()) combWrite = 0;
 
-            // Effekt
+            // Lautstaerke (ueber 70 % verzerrt) und Panorama
+            float l = 0.0f, r = 0.0f, mono = 0.0f;
+            for (int c = serial ? 1 : 0; c < 2; ++c)
+            {
+                const float v = p (c == 0 ? Vol1 : Vol2);
+                const float y = std::tanh (ch[c] * v * 1.3f);
+                const float angle = (p (c == 0 ? Pan1 : Pan2) + 1.0f) * 0.25f * kPi;
+                l += y * std::cos (angle);
+                r += y * std::sin (angle);
+                mono += y * 0.7f;
+            }
+
+            // Effekte
             ++sinceTap;
             if (edTap.rising (p (Tap)))
             {
@@ -252,94 +277,165 @@ public:
                 if (secs > 0.05f && secs < 1.9f) tapped = secs;
                 sinceTap = 0;
             }
+            if (type != lastType) { if (lastType >= 0) showEffect = (int) (1.2f * sr); lastType = type; }
+            if (showEffect > 0) --showEffect;
+
             const float fever = clampv (p (Fever) + in (IFever)[i], 0.0f, 1.0f);
             const float wet = clampv (p (Mix) + in (IMix)[i], 0.0f, 1.0f);
-            float wl = l, wr = r;
-            lfo += (type == 7 ? 0.5 + 15.0 * fever : 0.15 + 2.0 * fever) / sampleRate;
-            lfo -= std::floor (lfo);
-            const float wob = std::sin (kTwoPi * (float) lfo);
-            const int size = (int) delay[0].size();
-            if (size > 8)
-            {
-                auto read = [this, size] (int c, float samples)
-                {
-                    float at = (float) write - samples;
-                    while (at < 0.0f) at += (float) size;
-                    const int i0 = (int) at % size, i1 = (i0 + 1) % size;
-                    return delay[c][(size_t) i0] + (delay[c][(size_t) i1] - delay[c][(size_t) i0]) * (at - std::floor (at));
-                };
-                float fbl = l, fbr = r;
-                if (type <= 1)
-                {
-                    const float target = (tapped > 0.0f ? tapped : 0.05f + fever * 0.9f) * sr;
-                    time = time <= 0.0f ? target : time + (target - time) * 0.0005f;
-                    wl = read (0, time); wr = read (1, time);
-                    const float fb = tapped > 0.0f ? 0.25f + 0.5f * fever : 0.45f;
-                    fbl = std::tanh ((type == 1 ? 0.5f * (l + r) + wr * fb : l + wl * fb));
-                    fbr = std::tanh ((type == 1 ? wl * fb : r + wr * fb));
-                }
-                else if (type == 2 || type == 3)
-                {
-                    const float base = type == 2 ? 0.014f : 0.002f, depth = type == 2 ? 0.006f : 0.0017f;
-                    wl = read (0, (base + depth * wob) * sr); wr = read (1, (base - depth * wob) * sr);
-                    const float fb = type == 3 ? 0.75f * fever : 0.0f;
-                    fbl = l + wl * fb; fbr = r + wr * fb;
-                }
-                else if (type == 4)
-                {
-                    const float fb = 0.55f + 0.4f * fever;
-                    const float a = read (0, 0.0297f * sr), b = read (0, 0.0437f * sr), c = read (1, 0.0371f * sr), d = read (1, 0.0533f * sr);
-                    wl = 0.6f * (a + b); wr = 0.6f * (c + d);
-                    damp[0] += 0.4f * ((a - c) * 0.5f * fb - damp[0]);
-                    damp[1] += 0.4f * ((b - d) * 0.5f * fb - damp[1]);
-                    fbl = l * 0.5f + damp[0] + wr * 0.3f * fb; fbr = r * 0.5f + damp[1] - wl * 0.3f * fb;
-                }
-                delay[0][(size_t) write] = fbl; delay[1][(size_t) write] = fbr;
-                if (++write >= size) write = 0;
-            }
-            if (type == 5) { const float d = 1.0f + 20.0f * fever; wl = std::tanh (l * d) * 0.8f; wr = std::tanh (r * d) * 0.8f; }
-            else if (type == 6)
-            {
-                holdPhase += 1.0f;
-                if (holdPhase >= 1.0f + fever * 30.0f) { holdPhase = 0.0f; hold[0] = std::round (l * 12.0f) / 12.0f; hold[1] = std::round (r * 12.0f) / 12.0f; }
-                wl = hold[0]; wr = hold[1];
-            }
-            else if (type == 7) { const float a = 0.5f + 0.5f * wob; wl = l * a; wr = r * (1.0f - a); }
+            float wl = 0.0f, wr = 0.0f;
+            effect (type, l, r, fever, p (Fever2), sr, wl, wr);
 
             const float vol = p (Volume) * p (Volume) * 1.4f;
-            const float yl = (l + (wl - l) * wet) * vol, yr = (r + (wr - r) * wet) * vol;
-            out (OMono)[i] = std::tanh (0.5f * (yl + yr));
+            const float yr = (r + (wr - r) * wet) * vol;
+            // Mono Out: ohne Panorama
+            out (OMono)[i] = std::tanh ((mono + (0.5f * (wl + wr) - mono) * wet) * vol);
             out (OStereo)[i] = std::tanh (yr);
         }
+        for (int c = 0; c < 2; ++c)
+            shown[c].store (showEffect > 0 ? (int) p (Type) : (int) p (Mode1 + (stereo ? 0 : c)));
         for (int s = 0; s < 2; ++s) lamp[s].store (env[s].value > 0.55f ? 1 : (env[s].stage != 0 ? -1 : 0));
     }
 
 private:
     struct Env { float pos = 0.0f, value = 0.0f; int stage = 0, pulse = 0; EdgeDetector edge; };
+    struct Filter { Svf svf; Ladder ladder; float vac = 0.0f; };
+
+    float filter (int c, int type, float x, float cutoff, float cv, float r, float sr)
+    {
+        auto& f = filt[c];
+        const float top = type == 1 ? 18000.0f : (type == 2 || type == 3 ? 17000.0f : (type == 7 ? 21000.0f : 16000.0f));
+        const float fc = std::min (cutoff * std::exp2 (cv * 4.0f), std::min (top, 0.45f * sr));
+        float lp, bp, hp, y = 0.0f;
+        if (type == 0) y = f.ladder.process (x, fc, r * 1.05f, 1.0f, sr);
+        else if (type == 1)
+        {
+            float lp12 = 0.0f;
+            const float lp24 = f.ladder.process (x, fc, r, 1.6f, sr, &lp12);
+            y = 0.5f * (lp12 + lp24);   // etwa 18 dB
+        }
+        else if (type == 2 || type == 3)
+        {
+            // Vactrol: Licht reagiert traege; bei Typ 3 bestimmt der zweite Regler das Ausklingen
+            const float decay = type == 2 ? 0.12f + 3.9f * r * r : 0.25f;
+            const float target = clampv (std::log (fc / 20.0f) / std::log (850.0f) + 0.0f, 0.0f, 1.0f);
+            const float k = 1.0f - std::exp (-1.0f / ((target > f.vac ? 0.003f : decay / 4.6f) * sr));
+            f.vac += (target - f.vac) * k;
+            f.svf.process (x, 20.0f * std::pow (850.0f, f.vac), type == 3 ? 0.6f + r * r * 14.0f : 0.6f, sr, lp, bp, hp);
+            y = lp * std::sqrt (f.vac);
+        }
+        else if (type == 7)
+        {
+            auto& line = comb[c];
+            const int size = (int) line.size();
+            float at = (float) combWrite - sr / std::max (25.0f, fc);
+            while (at < 0.0f) at += (float) size;
+            const int i0 = (int) at % size, i1 = (i0 + 1) % size;
+            const float d = line[(size_t) i0] + (line[(size_t) i1] - line[(size_t) i0]) * (at - std::floor (at));
+            line[(size_t) combWrite] = std::tanh (x + d * r * 0.95f);
+            y = 0.6f * (x + d);
+        }
+        else
+        {
+            // Zustandsvariabel; beim Bandpass ist der zweite Regler die Bandbreite
+            const float q = type == 6 ? 0.5f + (1.0f - r) * (1.0f - r) * 8.0f : 0.6f + r * r * 16.0f;
+            f.svf.process (x, fc, q, sr, lp, bp, hp);
+            y = type == 4 ? lp * (1.0f + r) : (type == 5 ? hp : bp);
+        }
+        return std::tanh (y * 0.9f);
+    }
+
+    float readLine (int c, float samples) const
+    {
+        const int size = (int) delay[c].size();
+        float at = (float) write - samples;
+        while (at < 0.0f) at += (float) size;
+        const int i0 = (int) at % size, i1 = (i0 + 1) % size;
+        return delay[c][(size_t) i0] + (delay[c][(size_t) i1] - delay[c][(size_t) i0]) * (at - std::floor (at));
+    }
+
+    // 0 Hall, 1 Shimmer, 2 Room, 3 Plate, 4 Spring, 5 Ping Pong, 6 Tape Echo, 7 Chorus
+    void effect (int type, float l, float r, float fever, float second, float sr, float& wl, float& wr)
+    {
+        if (delay[0].size() < 8) return;
+        float fbl = l, fbr = r;
+        if (type <= 4)
+        {
+            const float size = type == 2 ? 0.45f * (0.5f + fever) : (type == 3 ? 0.7f : (type == 4 ? 0.9f : 1.6f));
+            const float decay = type == 2 ? 0.72f : 0.6f + 0.37f * fever;
+            const float a = readLine (0, 0.0297f * size * sr), b = readLine (0, 0.0437f * size * sr);
+            const float c = readLine (1, 0.0371f * size * sr), d = readLine (1, 0.0533f * size * sr);
+            wl = 0.6f * (a + b); wr = 0.6f * (c + d);
+            const float tone = type == 3 ? 0.75f : (type == 4 ? 0.2f : 0.4f);
+            damp[0] += tone * ((a - c) * 0.5f * decay - damp[0]);
+            damp[1] += tone * ((b - d) * 0.5f * decay - damp[1]);
+            float il = l * 0.5f, ir = r * 0.5f;
+            if (type == 1)
+            {
+                // Shimmer: der Nachhall wird eine Oktave hoeher zurueckgefuehrt
+                shim += 1.0 / (0.08 * sampleRate);
+                shim -= std::floor (shim);
+                const float span = 0.08f * sr, ph = (float) shim, ph2 = ph + 0.5f - std::floor (ph + 0.5f);
+                const float up = readLine (0, (1.0f - ph) * span + 2.0f) * std::sin (kPi * ph)
+                               + readLine (1, (1.0f - ph2) * span + 2.0f) * std::sin (kPi * ph2);
+                il += up * 0.35f * second; ir += up * 0.35f * second;
+            }
+            else if (type == 2) { const float mid = 0.5f * (wl + wr); wl = mid + (wl - mid) * second * 2.0f; wr = mid + (wr - mid) * second * 2.0f; }
+            else { hpState[0] += 0.02f * second * second * 8.0f * (il - hpState[0]); hpState[1] += 0.02f * second * second * 8.0f * (ir - hpState[1]); il -= hpState[0]; ir -= hpState[1]; }
+            fbl = std::tanh (il + damp[0] + wr * 0.3f * decay);
+            fbr = std::tanh (ir + damp[1] - wl * 0.3f * decay);
+        }
+        else if (type == 5 || type == 6)
+        {
+            // Ping Pong: Fever = Rueckkopplung, zweite Funktion = Teilung. Tape: Fever = Bandtempo, zweite = Rueckkopplung
+            const float base = tapped > 0.0f ? tapped : 0.375f;
+            const float divisions[6] = { 0.25f, 0.375f, 0.5f, 0.75f, 1.0f, 1.5f };
+            const float target = (type == 5 ? base * divisions[(int) (second * 5.99f)] : 0.05f + (1.0f - fever) * 0.9f) * sr;
+            time = time <= 0.0f ? target : time + (std::min (target, 1.9f * sr) - time) * 0.0004f;
+            wl = readLine (0, time); wr = readLine (1, time);
+            const float fb = 0.9f * (type == 5 ? fever : second);
+            if (type == 5) { fbl = std::tanh (0.5f * (l + r) + wr * fb); fbr = wl * fb; }
+            else
+            {
+                damp[0] += 0.3f * (wl - damp[0]); damp[1] += 0.3f * (wr - damp[1]);
+                fbl = std::tanh (l + damp[0] * fb); fbr = std::tanh (r + damp[1] * fb);
+            }
+        }
+        else
+        {
+            lfo += (0.1 + 4.0 * fever) / sampleRate;
+            lfo -= std::floor (lfo);
+            const float wob = std::sin (kTwoPi * (float) lfo) * 0.008f * second;
+            wl = readLine (0, (0.014f + wob) * sr); wr = readLine (1, (0.014f - wob) * sr);
+        }
+        delay[0][(size_t) write] = fbl; delay[1][(size_t) write] = fbr;
+        if (++write >= (int) delay[0].size()) write = 0;
+    }
+
     Env env[2];
-    Svf svf[2];
-    std::vector<float> delay[2];
-    int write = 0, sinceTap = 0;
-    double lfo = 0.0;
-    float time = 0.0f, tapped = 0.0f, holdPhase = 0.0f;
-    float hold[2] = { 0, 0 }, damp[2] = { 0, 0 };
+    Filter filt[2];
+    std::vector<float> delay[2], comb[2];
+    int write = 0, combWrite = 0, sinceTap = 0, lastType = -1, showEffect = 0;
+    double lfo = 0.0, shim = 0.0;
+    float time = 0.0f, tapped = 0.0f;
+    float damp[2] = { 0, 0 }, hpState[2] = { 0, 0 };
     EdgeDetector edTap;
-    std::array<std::atomic<int>, 2> lamp {};
+    std::array<std::atomic<int>, 2> lamp {}, shown {};
 };
 
 // ================================================================ Acid-Stepsequencer (32 HP)
 class StepAcid : public SilverMod
 {
-    static constexpr int kSteps = 16, kPatterns = 8;
+    static constexpr int kSteps = 16, kPatterns = 40, kSongSlots = 16;
     struct Step { int note = 0, octave = 0; bool gate = true, accent = false, slide = false; };
     struct Pattern { std::array<Step, kSteps> steps {}; int length = 16; };
 
 public:
-    enum { Tempo, Swing, PatternNo, Song, Encoder,
-           Ext, BTempo, BSwing, BPattern, BSong, Clear, Paste, Copy, NudgeL, NudgeR, NudgeU, NudgeD, LenDown, LenUp,
+    enum { Tempo, Swing, PatternNo, Ppqn, Encoder,
+           Ext, BTempo, BSwing, BPattern, BSong, Clear, Save, Copy, NudgeL, NudgeR, NudgeU, NudgeD, LenDown, LenUp,
            OctDown, OctUp, Gate, Accent, Slide, SlideTime, Detach, MuteNote, MuteBar, Run, StepL, StepR, Key0 };
     enum { IRun, IClock };
     enum { OCv, OGate, OAccent, ORun, OClock };
+    enum { ModeTempo, ModeSwing, ModePattern, ModeSong };
 
     StepAcid() : SilverMod ("x_stepacid")
     {
@@ -347,14 +443,14 @@ public:
         addOutput ("cv", "CV"); addOutput ("gate", "Gate"); addOutput ("accent", "Accent");
         addOutput ("runout", "Run/Stop Out"); addOutput ("clockout", "Clock Out");
 
-        addParam (ParamInfo::knob ("tempo", "Tempo", 40.0f, 300.0f, 130.0f, "BPM", 0.0f, 1.0f));
+        addParam (ParamInfo::knob ("tempo", "Tempo", 30.0f, 320.0f, 130.0f, "BPM", 0.0f, 1.0f));
         addParam (ParamInfo::knob ("swing", "Swing", 50.0f, 75.0f, 50.0f, "%", 0.0f, 1.0f));
-        addParam (ParamInfo::knob ("pattern", "Pattern", 1.0f, 8.0f, 1.0f, "", 0.0f, 1.0f));
-        addParam (ParamInfo::knob ("song", "Song (bis Pattern)", 0.0f, 8.0f, 0.0f, "", 0.0f, 1.0f));
+        addParam (ParamInfo::knob ("pattern", "Pattern", 1.0f, (float) kPatterns, 1.0f, "", 0.0f, 1.0f));
+        addParam (ParamInfo::choice ("ppqn", "Clock PPQN", { "4", "24", "48", "96" }, 0));
         addParam (ParamInfo::knob ("encoder", "Encoder (gewaehlter Wert)", -100.0f, 100.0f, 0.0f, "", 0.0f, 1.0f));
-        const char* ids[] = { "ext", "mtempo", "mswing", "mpattern", "msong", "clear", "paste", "copy", "nudgel", "nudger", "nudgeu", "nudged",
+        const char* ids[] = { "ext", "mtempo", "mswing", "mpattern", "msong", "clear", "save", "copy", "nudgel", "nudger", "nudgeu", "nudged",
                               "lendown", "lenup", "octdown", "octup", "gatebtn", "accbtn", "slidebtn" };
-        const char* names[] = { "Ext Clock", "Tempo", "Swing", "Pattern", "Song", "Clear", "Paste", "Copy", "Nudge Left", "Nudge Right",
+        const char* names[] = { "Ext Clock", "Tempo", "Swing", "Pattern", "Song", "Clear", "Save", "Copy", "Nudge Left", "Nudge Right",
                                 "Transpose Up", "Transpose Down", "Length -", "Length +", "Octave -", "Octave +", "Gate", "Accent", "Slide" };
         for (int i = 0; i < 19; ++i) addParam (button (ids[i], names[i]));
         addParam (norm ("slidetime", "Slide Time", 0.3f));
@@ -375,6 +471,7 @@ public:
             s.note = notes[i] % 12; s.octave = notes[i] / 12 - 1;
             s.gate = i != 5 && i != 10; s.accent = i % 6 == 2; s.slide = i == 3 || i == 8 || i == 14;
         }
+        saved = patterns;
 
         Face g (panel, 32, 2, 1000.0f, 788.0f);
         panel.plateTop = panel.plateBottom = Face::black;
@@ -400,7 +497,7 @@ public:
         }
         g.disc (668, 192, 96, Face::black); g.cap ("encoder", 668, 192, 76, 0xff5c5d62);
         g.text (772, 99, "CLEAR", 5); push ("clear", 772, 127);
-        lamp (772, 167, "@clip"); push ("paste", 772, 207); g.text (772, 231, "PASTE", 5);
+        lamp (772, 167, "@unsaved"); push ("save", 772, 207); g.text (772, 231, "SAVE", 5);
         lamp (730, 266, "@clip"); push ("copy", 772, 266); g.text (772, 290, "COPY", 5);
         g.text (888, 94, "^", 10); push ("nudgeu", 888, 126);
         g.text (815, 166, "<", 10); push ("nudgel", 845, 167); g.text (888, 166, "NUDGE", 5); push ("nudger", 932, 167); g.text (962, 166, ">", 10);
@@ -465,16 +562,19 @@ public:
 
     void reset() override
     {
-        running = false; step = 0; cursor = 0; playing = 0; samplesLeft = 0.0; sinceClock = 0; period = 0.0;
-        cv = 0.0f; gateLeft = 0.0; sliding = false; clockPulse = 0; prev.fill (0.0f); edClock = {}; runInput = false;
-        lastEncoder = kUnset; encoderRest = 0.0f; mode = 0; showLength = 0; accentOn = false;
+        buttonRun = running = false; step = 0; cursor = 0; playing = 0; slot = 0; playSlot = 0;
+        sinceClock = 0; period = 0.0; samplesToClock = 0.0; clockCount = 0; stepClocks = 0; barMute = false;
+        cv = 0.0f; gateLeft = 0.0; sliding = false; clockPulse = 0; prev.fill (0.0f); edClock = {};
+        lastEncoder = kUnset; encoderRest = 0.0f; showLength = 0; accentOn = false;
+        playPattern = editParam(); fresh = true; copySource = -1; sinceStep = 0;
         updateLamps();
     }
 
     juce::String displayText() const override
     {
-        const int v = shown.load();
-        return v < 0 ? "L" + juce::String (-v).paddedLeft (' ', 2) : juce::String (v).paddedLeft (' ', 3);
+        const int v = shown.load(), kind = shownKind.load();
+        const char* lead[] = { "", "E", "P", "c", "L" };
+        return juce::String (lead[kind]) + juce::String (v).paddedLeft (' ', kind == 0 ? 3 : 2);
     }
 
     int panelState (const juce::String& key) const override
@@ -486,8 +586,8 @@ public:
         if (key.startsWith ("@s") && key != "@sl") return bit (13 + num);   // 13..28
         if (key.startsWith ("@o")) return bit (29 + num);            // 29..33
         if (key.startsWith ("@m") && key != "@mn" && key != "@mb") return bit (34 + num);   // 34..37
-        const char* rest[] = { "@gate", "@acc", "@sl", "@detach", "@mn", "@mb", "@run", "@ext", "@clip" };
-        for (int i = 0; i < 9; ++i)
+        const char* rest[] = { "@gate", "@acc", "@sl", "@detach", "@mn", "@mb", "@run", "@ext", "@clip", "@unsaved" };
+        for (int i = 0; i < 10; ++i)
             if (key == rest[i]) return bit (38 + i);
         return 0;
     }
@@ -495,31 +595,47 @@ public:
     juce::String getExtraState() const override
     {
         juce::String s;
-        for (const auto& pat : patterns)
+        s << "m:" << mode << ";s:" << songLength;
+        for (int v : song) s << "," << v;
+        s << ";";
+        for (int i = 0; i < kPatterns; ++i)
         {
-            s << pat.length << ":";
+            const auto& pat = patterns[(size_t) i];
+            s << i << "=" << pat.length;
             for (const auto& st : pat.steps)
-                s << (st.note + 12 * ((st.octave + 2) + 5 * ((st.gate ? 1 : 0) + 2 * ((st.accent ? 1 : 0) + 2 * (st.slide ? 1 : 0))))) << ",";
+                s << "," << (st.note + 12 * ((st.octave + 2) + 5 * ((st.gate ? 1 : 0) + 2 * ((st.accent ? 1 : 0) + 2 * (st.slide ? 1 : 0)))));
             s << ";";
         }
         return s;
     }
     void setExtraState (const juce::String& state) override
     {
-        const auto parts = juce::StringArray::fromTokens (state, ";", "");
-        for (int i = 0; i < kPatterns && i < parts.size(); ++i)
+        for (const auto& part : juce::StringArray::fromTokens (state, ";", ""))
         {
-            auto& pat = patterns[(size_t) i];
-            const auto values = juce::StringArray::fromTokens (parts[i].fromFirstOccurrenceOf (":", false, false), ",", "");
-            if (parts[i].isEmpty() || values.size() < kSteps) continue;
-            pat.length = juce::jlimit (1, kSteps, parts[i].getIntValue());
-            for (int k = 0; k < kSteps; ++k)
+            if (part.startsWith ("m:")) mode = juce::jlimit (0, 3, part.substring (2).getIntValue());
+            else if (part.startsWith ("s:"))
             {
-                int v = juce::jlimit (0, 12 * 5 * 8 - 1, values[k].getIntValue());
-                auto& st = pat.steps[(size_t) k];
-                st.note = v % 12; v /= 12;
-                st.octave = v % 5 - 2; v /= 5;
-                st.gate = (v & 1) != 0; st.accent = (v & 2) != 0; st.slide = (v & 4) != 0;
+                const auto v = juce::StringArray::fromTokens (part.substring (2), ",", "");
+                songLength = juce::jlimit (1, kSongSlots, v[0].getIntValue());
+                for (int k = 0; k < kSongSlots && k + 1 < v.size(); ++k) song[(size_t) k] = juce::jlimit (0, kPatterns - 1, v[k + 1].getIntValue());
+            }
+            else if (part.containsChar ('='))
+            {
+                const int i = part.getIntValue();
+                const auto v = juce::StringArray::fromTokens (part.fromFirstOccurrenceOf ("=", false, false), ",", "");
+                if (i < 0 || i >= kPatterns || v.size() <= kSteps) continue;
+                auto& pat = patterns[(size_t) i];
+                pat.length = juce::jlimit (1, kSteps, v[0].getIntValue());
+                for (int k = 0; k < kSteps; ++k)
+                {
+                    int x = juce::jlimit (0, 12 * 5 * 8 - 1, v[k + 1].getIntValue());
+                    auto& st = pat.steps[(size_t) k];
+                    st.note = x % 12; x /= 12;
+                    st.octave = x % 5 - 2; x /= 5;
+                    st.gate = (x & 1) != 0; st.accent = (x & 2) != 0; st.slide = (x & 4) != 0;
+                }
+                saved[(size_t) i] = pat;
+                unsaved[(size_t) i] = false;
             }
         }
         ++version;
@@ -531,39 +647,40 @@ public:
         handleButtons();
 
         const bool ext = isConnected (IClock) || p (Ext) > 0.5f;
+        const int clocksPerStep[4] = { 1, 6, 12, 24 };
+        const int perStep = clocksPerStep[juce::jlimit (0, 3, (int) p (Ppqn))];
         const float slideK = 1.0f - std::exp (-1.0f / ((0.005f + 0.25f * p (SlideTime)) / 3.0f * (float) sampleRate));
         for (int i = 0; i < n; ++i)
         {
-            if (isConnected (IRun))
+            // Der Taster kann ein tiefes Run-Signal ueberstimmen, ein hohes aber nicht
+            setRunning (buttonRun || (isConnected (IRun) && in (IRun)[i] > 0.5f));
+
+            // Takt: intern laeuft er auch im Stand, extern kommt er von Clock In
+            bool clock = false;
+            if (ext)
+                clock = edClock.rising (in (IClock)[i]);
+            else if (--samplesToClock <= 0.0)
             {
-                const bool high = in (IRun)[i] > 0.5f;
-                if (high != runInput) { runInput = high; setRunning (high); }
+                clock = true;
+                samplesToClock += sampleRate * 15.0 / (double) p (Tempo) / (double) perStep;
             }
             ++sinceClock;
-            bool tick = false;
-            if (ext)
+            if (clock)
             {
-                if (edClock.rising (in (IClock)[i])) { if (sinceClock > 1) period = (double) sinceClock; sinceClock = 0; tick = running; }
+                if (sinceClock > 1) period = (double) sinceClock * perStep;
+                sinceClock = 0;
+                clockPulse = (int) (0.002 * sampleRate) + 1;
+                if (running && ++clockCount >= stepClocks) { clockCount = 0; swingWait = swingDelay(); pending = true; }
             }
-            else if (running)
-            {
-                if (--samplesLeft <= 0.0)
-                {
-                    tick = true;
-                    const double base = sampleRate * 15.0 / (double) p (Tempo);   // Sechzehntel
-                    const double sw = (double) p (Swing) / 50.0;
-                    samplesLeft += base * ((playing % 2 == 0) ? sw : 2.0 - sw);
-                    period = base;
-                }
-            }
-            if (tick) advance();
+            // Swing wird nach dem Takt angewandt: jeder zweite Schritt kommt spaeter
+            if (pending && --swingWait <= 0.0) { pending = false; stepClocks = perStep; advance(); }
+            ++sinceStep;
 
             cv = sliding ? cv + (target - cv) * slideK : target;
             if (gateLeft > 0.0) gateLeft -= 1.0;
-            const bool muted = p (MuteBar) > 0.5f;
             out (OCv)[i] = cv;
-            out (OGate)[i] = running && gateLeft > 0.0 && ! muted ? 1.0f : 0.0f;
-            out (OAccent)[i] = running && accentOn && gateLeft > 0.0 && ! muted ? 1.0f : 0.0f;
+            out (OGate)[i] = running && gateLeft > 0.0 && ! barMute ? 1.0f : 0.0f;
+            out (OAccent)[i] = running && accentOn && gateLeft > 0.0 && ! barMute ? 1.0f : 0.0f;
             out (ORun)[i] = running ? 1.0f : 0.0f;
             out (OClock)[i] = clockPulse > 0 ? 1.0f : 0.0f;
             if (clockPulse > 0) --clockPulse;
@@ -572,39 +689,76 @@ public:
     }
 
 private:
-    int patternIndex() const
+    int editParam() const { return juce::jlimit (0, kPatterns - 1, (int) std::lround (getParam (PatternNo)) - 1); }
+    bool detached() const { return getParam (Detach) > 0.5f; }
+    /** Das Pattern, das die Tasten bearbeiten. */
+    int editIndex() const
     {
-        const int first = juce::jlimit (0, kPatterns - 1, (int) std::lround (getParam (PatternNo)) - 1);
-        const int last = juce::jlimit (0, kPatterns, (int) std::lround (getParam (Song)));
-        if (running && last > first + 1) return first + chain % (last - first);
-        return first;
+        if (mode == ModeSong) return song[(size_t) slot];
+        return running && ! detached() ? playPattern : editParam();
     }
-    Pattern& current() { return patterns[(size_t) patternIndex()]; }
+    Pattern& editing() { return patterns[(size_t) editIndex()]; }
+
+    double stepLength() const { return period > 0.0 ? period : sampleRate * 15.0 / (double) getParam (Tempo); }
+    double swingDelay() const
+    {
+        const bool odd = ((playing + (fresh ? 0 : 1)) % 2) != 0;
+        return odd ? ((double) getParam (Swing) - 50.0) / 50.0 * stepLength() : 0.0;
+    }
 
     void setRunning (bool on)
     {
         if (on == running) return;
         running = on;
-        if (on) { step = 0; playing = 0; chain = 0; samplesLeft = 0.0; sliding = false; fresh = true; }
-        else gateLeft = 0.0;
+        if (on)
+        {
+            step = 0; playing = 0; playSlot = 0; fresh = true; sliding = false;
+            if (! detached()) playPattern = mode == ModeSong ? song[0] : editParam();
+            clockCount = 0; stepClocks = 0; pending = false;
+            samplesToClock = 0.0; sinceClock = 0;
+        }
+        else { gateLeft = 0.0; pending = false; }
     }
 
     void advance()
     {
-        const Step last = current().steps[(size_t) playing];
+        const Step last = patterns[(size_t) playPattern].steps[(size_t) playing];
+        bool newBar = fresh;
         if (fresh) fresh = false;
-        else if (++step >= current().length) { step = 0; ++chain; }
-        step %= current().length;
+        else if (++step >= patterns[(size_t) playPattern].length) { step = 0; newBar = true; if (mode == ModeSong) playSlot = (playSlot + 1) % songLength; }
+        if (newBar)
+        {
+            // Ein neu gewaehltes Pattern uebernimmt erst am Taktende
+            if (! detached()) playPattern = mode == ModeSong ? song[(size_t) playSlot] : editParam();
+            barMute = getParam (MuteBar) > 0.5f;
+        }
+        step %= patterns[(size_t) playPattern].length;
         playing = step;
-        const Step& s = current().steps[(size_t) playing];
+        sinceStep = 0;
+
+        // Gehaltene Taste fuellt jeden gespielten Schritt
+        auto& pat = patterns[(size_t) playPattern];
+        for (int k = 0; k < 13; ++k)
+            if (getParam (Key0 + k) > 0.5f) writeNote (pat.steps[(size_t) playing], k, playPattern);
+
+        const Step& s = pat.steps[(size_t) playing];
         sliding = last.slide && last.gate && gateLeft > 0.0;
-        const bool audible = s.gate && p (MuteNote) < 0.5f;
+        const bool audible = s.gate && getParam (MuteNote) < 0.5f;
         if (audible) { target = (float) (s.note + 12 * s.octave) / 12.0f; accentOn = s.accent; }
         // Gate etwa halbe Schrittlaenge; bei Slide bis in den naechsten Schritt
-        const double len = period > 0.0 ? period : sampleRate * 15.0 / (double) p (Tempo);
-        gateLeft = audible ? len * (s.slide ? 1.6 : 0.55) : 0.0;
-        clockPulse = (int) (0.005 * sampleRate);
-        if (p (Detach) < 0.5f) cursor = playing;
+        gateLeft = audible ? stepLength() * (s.slide ? 1.6 : 0.55) : 0.0;
+        if (! detached()) cursor = playing;
+    }
+
+    void touched (int index) { unsaved[(size_t) index] = true; ++version; }
+    void writeNote (Step& s, int key, int index)
+    {
+        const int note = key % 12;
+        if (s.note == note && s.gate) return;
+        s.note = note;
+        if (key == 12) s.octave = juce::jmin (2, s.octave + 1);
+        s.gate = true;
+        touched (index);
     }
 
     void handleButtons()
@@ -617,112 +771,181 @@ private:
             return edge;
         };
 
-        if (pressed (Run)) setRunning (! running);
+        if (pressed (Run)) buttonRun = ! buttonRun;
         const int modes[4] = { BTempo, BSwing, BPattern, BSong };
         for (int i = 0; i < 4; ++i)
-            if (pressed (modes[i])) { mode = i; showLength = 0; }
+            if (pressed (modes[i])) { mode = i; showLength = 0; ++version; }
 
         const float enc = getParam (Encoder);
         if (lastEncoder >= kUnset) lastEncoder = enc;   // erster Block nach dem Laden
         if (enc != lastEncoder)
         {
-            const int targets[4] = { Tempo, Swing, PatternNo, Song };
-            encoderRest += (enc - lastEncoder) * (mode < 2 ? 1.0f : 0.125f);
+            const bool fine = mode == ModeTempo ? getParam (Ext) < 0.5f : mode == ModeSwing;
+            encoderRest += (enc - lastEncoder) * (fine ? 1.0f : 0.125f);
             lastEncoder = enc;
             const float whole = std::trunc (encoderRest);
             if (whole != 0.0f)
             {
                 encoderRest -= whole;
-                setParamNow (targets[mode], getParam (targets[mode]) + whole);
+                if (mode == ModeSong)
+                {
+                    song[(size_t) slot] = juce::jlimit (0, kPatterns - 1, song[(size_t) slot] + (int) whole);
+                    ++version;
+                }
+                else
+                {
+                    // Bei externem Takt stellt der Encoder unter Tempo die Aufloesung ein
+                    const int which = mode == ModeTempo ? (getParam (Ext) > 0.5f ? Ppqn : Tempo) : (mode == ModeSwing ? Swing : PatternNo);
+                    setParamNow (which, getParam (which) + whole);
+                }
             }
             showLength = 0;
         }
 
-        auto& pat = current();
-        auto& s = pat.steps[(size_t) cursor];
-        bool changed = false;
-        if (pressed (StepL)) cursor = (cursor + pat.length - 1) % pat.length;
-        if (pressed (StepR)) cursor = (cursor + 1) % pat.length;
+        if (pressed (StepL) || pressed (StepR))
+        {
+            const bool forward = getParam (StepR) > 0.5f;
+            if (mode == ModeSong) slot = (slot + (forward ? 1 : songLength - 1)) % songLength;
+            else cursor = (cursor + (forward ? 1 : editing().length - 1)) % editing().length;
+        }
+
+        const int index = editIndex();
+        auto& pat = patterns[(size_t) index];
+        cursor = juce::jlimit (0, pat.length - 1, cursor);
+
         for (int k = 0; k < 13; ++k)
             if (pressed (Key0 + k))
             {
-                s.note = k % 12;
-                s.octave = juce::jlimit (-2, 2, s.octave);
-                if (k == 12) s.octave = juce::jmin (2, s.octave + 1);
-                s.gate = true;
-                changed = true;
-                if (! running) { target = (float) (s.note + 12 * s.octave) / 12.0f; cursor = (cursor + 1) % pat.length; }
+                // Im Lauf: erste Schritthaelfte gilt dem laufenden, zweite dem naechsten Schritt
+                int at = cursor;
+                if (running && ! detached() && mode != ModeSong)
+                    at = (double) sinceStep < 0.5 * stepLength() ? playing : (playing + 1) % pat.length;
+                writeNote (pat.steps[(size_t) at], k, index);
+                if (! running)
+                {
+                    target = (float) (pat.steps[(size_t) at].note + 12 * pat.steps[(size_t) at].octave) / 12.0f;
+                    cursor = (cursor + 1) % pat.length;
+                }
             }
-        if (pressed (OctDown)) { s.octave = juce::jmax (-2, s.octave - 1); changed = true; }
-        if (pressed (OctUp))   { s.octave = juce::jmin (2, s.octave + 1); changed = true; }
-        if (pressed (Gate))    { s.gate = ! s.gate; changed = true; }
-        if (pressed (Accent))  { s.accent = ! s.accent; changed = true; }
-        if (pressed (Slide))   { s.slide = ! s.slide; changed = true; }
-        if (pressed (Clear))   { for (auto& st : pat.steps) st = Step { 0, 0, false, false, false }; changed = true; }
-        if (pressed (Copy))    { clip = pat; hasClip = true; }
-        if (pressed (Paste) && hasClip) { pat = clip; changed = true; }
+
+        auto& s = pat.steps[(size_t) cursor];
+        if (pressed (OctDown)) { s.octave = juce::jmax (-2, s.octave - 1); touched (index); }
+        if (pressed (OctUp))   { s.octave = juce::jmin (2, s.octave + 1); touched (index); }
+        if (pressed (Gate))    { s.gate = ! s.gate; touched (index); }
+        if (pressed (Accent))  { s.accent = ! s.accent; touched (index); }
+        if (pressed (Slide))   { s.slide = ! s.slide; touched (index); }
+
+        if (pressed (Save)) { saved[(size_t) index] = pat; unsaved[(size_t) index] = false; ++version; }
+        if (pressed (Clear))
+        {
+            if (unsaved[(size_t) index]) { pat = saved[(size_t) index]; unsaved[(size_t) index] = false; }   // verwerfen
+            else if (erased == index) { pat = backup; erased = -1; }                                       // zurueckholen
+            else
+            {
+                backup = pat; erased = index;
+                for (auto& st : pat.steps) st = Step { 0, 0, false, false, false };
+            }
+            saved[(size_t) index] = pat;
+            ++version;
+        }
+        if (pressed (Copy))
+        {
+            if (copySource < 0) { copySource = index; }
+            else
+            {
+                if (copySource != index) { pat = patterns[(size_t) copySource]; touched (index); }
+                copySource = -1;
+            }
+        }
+
         const bool left = pressed (NudgeL), right = pressed (NudgeR);
         if (left || right)
         {
-            auto first = pat.steps.begin();
-            std::rotate (first, first + (left ? 1 : pat.length - 1), first + pat.length);
-            changed = true;
+            if (mode == ModeSong)
+                std::rotate (song.begin(), song.begin() + (left ? 1 : songLength - 1), song.begin() + songLength);
+            else
+                std::rotate (pat.steps.begin(), pat.steps.begin() + (left ? 1 : pat.length - 1), pat.steps.begin() + pat.length);
+            if (mode == ModeSong) ++version; else touched (index);
         }
         const bool up = pressed (NudgeU), down = pressed (NudgeD);
         if (up || down)
         {
-            for (auto& st : pat.steps)
+            // am hoechsten bzw. tiefsten Ton ist Schluss
+            int lo = 100, hi = -100;
+            for (const auto& st : pat.steps) { lo = std::min (lo, st.note + 12 * st.octave); hi = std::max (hi, st.note + 12 * st.octave); }
+            if (up ? hi < 35 : lo > -24)
             {
-                const int v = juce::jlimit (-24, 35, st.note + 12 * st.octave + (up ? 1 : -1));
-                st.octave = floorDiv (v, 12);
-                st.note = floorMod (v, 12);
+                for (auto& st : pat.steps)
+                {
+                    const int v = st.note + 12 * st.octave + (up ? 1 : -1);
+                    st.octave = floorDiv (v, 12);
+                    st.note = floorMod (v, 12);
+                }
+                touched (index);
             }
-            changed = true;
         }
         const bool shorter = pressed (LenDown), longer = pressed (LenUp);
         if (shorter || longer)
         {
-            pat.length = juce::jlimit (1, kSteps, pat.length + (longer ? 1 : -1));
+            if (mode == ModeSong)
+            {
+                songLength = juce::jlimit (1, kSongSlots, songLength + (longer ? 1 : -1));
+                slot = std::min (slot, songLength - 1);
+                ++version;
+            }
+            else { pat.length = juce::jlimit (1, kSteps, pat.length + (longer ? 1 : -1)); touched (index); }
             showLength = 1;
-            changed = true;
         }
         cursor = juce::jlimit (0, pat.length - 1, cursor);
-        if (changed) ++version;
     }
 
     void updateLamps()
     {
-        const auto& pat = current();
+        const int index = editIndex();
+        const auto& pat = patterns[(size_t) index];
         const Step& s = pat.steps[(size_t) juce::jlimit (0, kSteps - 1, cursor)];
         uint64_t bits = 0;
         auto set = [&bits] (int i, bool on) { if (on) bits |= (uint64_t) 1 << i; };
         set (s.note, s.gate);
-        set (13 + cursor, true);
-        if (running) set (13 + playing, true);
+        set (13 + (mode == ModeSong ? slot : cursor), true);
+        if (running) set (13 + (mode == ModeSong ? playSlot : playing), true);
         set (29 + s.octave + 2, true);
         set (34 + mode, true);
-        const bool flags[] = { s.gate, s.accent, s.slide, getParam (Detach) > 0.5f, getParam (MuteNote) > 0.5f,
-                               getParam (MuteBar) > 0.5f, running, getParam (Ext) > 0.5f || isConnected (IClock), hasClip };
-        for (int i = 0; i < 9; ++i) set (38 + i, flags[i]);
+        const bool flags[] = { s.gate, s.accent, s.slide, detached(), getParam (MuteNote) > 0.5f, getParam (MuteBar) > 0.5f,
+                               running, getParam (Ext) > 0.5f || isConnected (IClock), copySource >= 0, unsaved[(size_t) index] };
+        for (int i = 0; i < 10; ++i) set (38 + i, flags[i]);
         lamps.store (bits);
 
-        const int values[4] = { (int) std::lround (getParam (Tempo)), (int) std::lround (getParam (Swing)),
-                                patternIndex() + 1, (int) std::lround (getParam (Song)) };
-        shown.store (showLength != 0 ? -pat.length : values[mode]);
+        int value = 0, kind = 0;
+        if (showLength != 0) { value = mode == ModeSong ? songLength : pat.length; kind = 4; }
+        else if (mode == ModeTempo)
+        {
+            const bool ext = getParam (Ext) > 0.5f || isConnected (IClock);
+            const int ppqn[4] = { 4, 24, 48, 96 };
+            value = ext ? ppqn[juce::jlimit (0, 3, (int) getParam (Ppqn))] : (int) std::lround (getParam (Tempo));
+            kind = ext ? 3 : 0;
+        }
+        else if (mode == ModeSwing) value = (int) std::lround (getParam (Swing));
+        else { value = index + 1; kind = running && ! detached() ? 2 : 1; }
+        shown.store (value);
+        shownKind.store (kind);
     }
 
-    std::array<Pattern, kPatterns> patterns {};
-    Pattern clip;
-    bool hasClip = false, running = false, runInput = false, sliding = false, accentOn = false, fresh = false;
-    int step = 0, cursor = 0, playing = 0, chain = 0, mode = 0, showLength = 0, clockPulse = 0;
-    long sinceClock = 0;
-    double samplesLeft = 0.0, period = 0.0, gateLeft = 0.0;
+    std::array<Pattern, kPatterns> patterns {}, saved {};
+    std::array<bool, kPatterns> unsaved {};
+    std::array<int, kSongSlots> song {};
+    Pattern backup;
+    int erased = -1, copySource = -1, songLength = 1, slot = 0, playSlot = 0, playPattern = 0;
+    bool buttonRun = false, running = false, sliding = false, accentOn = false, fresh = true, pending = false, barMute = false;
+    int step = 0, cursor = 0, playing = 0, mode = ModeTempo, showLength = 0, clockPulse = 0, clockCount = 0, stepClocks = 0;
+    long sinceClock = 0, sinceStep = 0;
+    double samplesToClock = 0.0, swingWait = 0.0, period = 0.0, gateLeft = 0.0;
     static constexpr float kUnset = 1.0e9f;
     float cv = 0.0f, target = 0.0f, lastEncoder = kUnset, encoderRest = 0.0f;
     std::array<float, Key0 + 13> prev {};
     EdgeDetector edClock;
     std::atomic<uint64_t> lamps { 0 };
-    std::atomic<int> shown { 130 }, version { 0 };
+    std::atomic<int> shown { 130 }, shownKind { 0 }, version { 0 };
 };
 } // namespace
 
