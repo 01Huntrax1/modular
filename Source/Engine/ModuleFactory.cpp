@@ -26,6 +26,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerCreamModules (list);
         registerTerminalModules (list);
         registerA100Filters (list);
+        registerA100Sources (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)
