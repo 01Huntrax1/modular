@@ -10,6 +10,13 @@ inline juce::String dialScale (const juce::String& type, const juce::String& par
 {
     struct Entry { const char* type; const char* param; const char* spec; };
     static const Entry table[] = {
+        { "x_259e", "mpitch", "27|55|110|220|440|880|1.7k|3.5k|7k" },
+        { "x_259e", "ppitch", "27|55|110|220|440|880|1.7k|3.5k|7k" },
+        { "x_259e", "idxamt", "-||+" },
+        { "x_259e", "morphamt", "-||+" },
+        { "x_259e", "warpamt", "-||+" },
+        { "x_259e", "mcvamt", "-||+" },
+        { "x_259e", "pcvamt", "-||+" },
         { "x_mini_vco", "range", "LO|32'|16'|8'|4'|2'" },
         { "x_mini_vco", "wave", "^tri|^shark|^saw|^sq|^wide|^narrow" },
         { "x_mini_vco", "freq", "-7|-5|-3|-1|1|3|5|7" },

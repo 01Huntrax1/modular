@@ -28,6 +28,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerA100Filters (list);
         registerA100Sources (list);
         registerA100Control (list);
+        registerTwistedModule (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)
