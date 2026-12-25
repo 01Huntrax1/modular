@@ -43,7 +43,7 @@ public:
     {
         addInput ("cv1", "CV 1"); addInput ("cv2", "CV 2 (1V/Oct)"); addInput ("fm", "FM"); addInput ("sync", "Sync"); addInput ("pwcv", "PW CV");
         addOutput ("saw", "Saw"); addOutput ("tri", "Tri"); addOutput ("pulse", "Pulse");
-        addParam (ParamInfo::knob ("coarse", "Coarse", -5.0f, 5.0f, 0.0f, "oct"));
+        addParam (ParamInfo::knob ("coarse", "Coarse", -4.0f, 4.0f, 0.0f, "oct"));
         addParam (ParamInfo::knob ("fine", "Fine", -1.0f, 1.0f, 0.0f, "st"));
         addParam (ParamInfo::choice ("oct", "Octave", { "+1", "0", "-1" }, 1));
         addParam (ParamInfo::knob ("cv1amt", "CV 1 Amount", -1.0f, 1.0f, 0.0f));

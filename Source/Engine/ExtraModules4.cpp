@@ -93,18 +93,19 @@ public:
         sw ("wave2", "VCO 2 Wave", { "Saw", "Square", "Pulse", "Ring" }, 0);
         kn ("pitch2", "VCO 2 Pitch", -5.0f, 5.0f, 0.08f, "st");
         sw ("scale2", "VCO 2 Scale", { "16'", "8'", "4'", "2'" }, 1);
-        kn ("porta", "Portamento", 0.0f, 1.5f, 0.0f, "s", 0.3f);
+        kn ("porta", "Portamento", 0.0f, 10.0f, 0.0f, "s", 0.8f);
         kn ("tune", "Master Tune", -5.0f, 5.0f, 0.0f, "st");
         k01 ("lvl1", "VCO 1 Level", 0.8f); k01 ("lvl2", "VCO 2 Level", 0.5f);
-        k01 ("hpcut", "HP Cutoff", 0.0f); k01 ("hppeak", "HP Peak", 0.1f);
+        k01 ("hpcut", "HP Cutoff", 0.091f); k01 ("hppeak", "HP Peak", 0.1f);
         sw ("ftype", "Filter Type", { "Filter 1", "Filter 2" }, 0);
-        k01 ("lpcut", "LP Cutoff", 0.6f); k01 ("lppeak", "LP Peak", 0.35f);
+        k01 ("lpcut", "LP Cutoff", 0.636f); k01 ("lppeak", "LP Peak", 0.35f);
         k01 ("fmmg", "Freq Mod MG", 0.0f); k01 ("fmeg", "Freq Mod EG1", 0.0f);
         k01 ("hpmg", "HP Mod MG", 0.0f); bi ("hpeg", "HP Mod EG2");
         k01 ("lpmg", "LP Mod MG", 0.0f); bi ("lpeg", "LP Mod EG2", 0.4f);
-        k01 ("mgwave", "MG Waveform", 0.5f); kn ("mgfreq", "MG Frequency", 0.1f, 20.0f, 4.0f, "Hz", 3.0f);
-        sec ("delay", "EG1 Delay", 0.001f); sec ("att1", "EG1 Attack", 0.05f); sec ("rel1", "EG1 Release", 0.2f);
-        sec ("hold", "EG2 Hold", 0.001f); sec ("att2", "EG2 Attack", 0.005f); sec ("dec2", "EG2 Decay", 0.5f);
+        k01 ("mgwave", "MG Waveform", 0.5f); kn ("mgfreq", "MG Frequency", 0.1f, 22.0f, 4.0f, "Hz", 3.0f);
+        kn ("delay", "EG1 Delay", 0.001f, 10.0f, 0.001f, "s", 0.5f); kn ("att1", "EG1 Attack", 0.003f, 16.0f, 0.05f, "s", 0.5f); kn ("rel1", "EG1 Release", 0.003f, 10.0f, 0.2f, "s", 0.5f);
+        kn ("hold", "EG2 Hold", 0.001f, 20.0f, 0.001f, "s", 0.8f); kn ("att2", "EG2 Attack", 0.0054f, 9.0f, 0.0054f, "s", 0.4f);
+        sec ("dec2", "EG2 Decay", 0.5f);
         k01 ("sus2", "EG2 Sustain", 0.6f); sec ("rel2", "EG2 Release", 0.25f);
         k01 ("volume", "Volume", 0.7f);
         k01 ("siglvl", "Signal Level", 0.5f); k01 ("lowcut", "Low Cut", 0.2f); k01 ("highcut", "High Cut", 0.7f);
@@ -163,11 +164,11 @@ public:
             float x = a * p (Lvl1) * 0.5f + b * p (Lvl2) * 0.5f + cv (IExt, i);
 
             float low, band, high;
-            const float hpOct = p (HpCut) * 9.0f + mg * p (HpMg) * 2.0f + e2 * p (HpEg) * 5.0f + cv (IHpCv, i) * 5.0f;
-            hp.process (x, 20.0f * std::exp2 (hpOct), 0.6f + p (HpPeak) * (second ? 14.0f : 8.0f), sampleRate, low, band, high);
+            const float hpOct = p (HpCut) * 11.0f + mg * p (HpMg) * 2.0f + e2 * p (HpEg) * 5.0f + cv (IHpCv, i) * 5.0f;
+            hp.process (x, 10.0f * std::exp2 (hpOct), 0.6f + p (HpPeak) * (second ? 14.0f : 8.0f), sampleRate, low, band, high);
             x = std::tanh (high);
-            const float lpOct = p (LpCut) * 10.0f + mg * p (LpMg) * 2.0f + e2 * p (LpEg) * 5.0f + cv (ILpCv, i) * 5.0f;
-            lp.process (x, 20.0f * std::exp2 (lpOct), 0.6f + p (LpPeak) * (second ? 18.0f : 9.0f), sampleRate, low, band, high);
+            const float lpOct = p (LpCut) * 11.0f + mg * p (LpMg) * 2.0f + e2 * p (LpEg) * 5.0f + cv (ILpCv, i) * 5.0f;
+            lp.process (x, 10.0f * std::exp2 (lpOct), 0.6f + p (LpPeak) * (second ? 18.0f : 9.0f), sampleRate, low, band, high);
             x = std::tanh (low * (second ? 1.3f : 1.0f));
 
             const float amp = clampv (e2 + cv (IGain, i), 0.0f, 1.0f);
@@ -319,7 +320,8 @@ public:
         kn ("cutoff", "Cutoff", 20.0f, 20000.0f, 900.0f, "Hz", 640.0f);
         sw ("kbtrack", "Filter Key Track", { "1:2", "Off", "1:1" }, 0);
         k01 ("res", "Resonance", 0.3f); bi ("envamt", "Envelope Amount", 0.5f);
-        sec ("att", "Attack", 0.005f); sec ("dec", "Decay", 0.4f); k01 ("sus", "Sustain", 0.6f); sec ("rel", "Release", 0.3f);
+        kn ("att", "Attack", 0.002f, 16.0f, 0.005f, "s", 0.5f); kn ("dec", "Decay", 0.002f, 40.0f, 0.4f, "s", 1.0f); k01 ("sus", "Sustain", 0.6f);
+        kn ("rel", "Release", 0.002f, 20.0f, 0.3f, "s", 0.6f);
         k01 ("volume", "Volume", 0.7f);
         sw ("vcamode", "VCA Mode", { "Env", "KB Release", "Drone" }, 0);
         k01 ("revmix", "Reverb Mix", 0.15f);
@@ -666,22 +668,24 @@ public:
         k01 ("shape1", "Shape 1", 0.5f); k01 ("shape2", "Shape 2", 0.75f); k01 ("width1", "Width 1", 0.0f); k01 ("width2", "Width 2", 0.0f);
         k01 ("sub1", "Sub Mix 1", 0.2f); k01 ("oscmix", "Osc Mix", 0.5f); k01 ("sub2", "Sub Mix 2", 0.0f);
         const juce::StringArray modes { "Low Pass", "Band Pass", "High Pass" };
-        k01 ("freq1", "Filter 1 Freq", 0.55f); sw ("mode1", "Filter 1 Mode", modes, 0); k01 ("res1", "Reso 1", 0.3f);
+        k01 ("freq1", "Filter 1 Freq", 0.616f); sw ("mode1", "Filter 1 Mode", modes, 0); k01 ("res1", "Reso 1", 0.3f);
         bi ("modd1", "Mod Depth 1"); bi ("envd1", "Env Depth 1", 0.45f); k01 ("fltmix", "Filter Mix", 0.0f);
         offOn ("link", "Link"); offOn ("soft", "Soft"); offOn ("key", "Key Track", 1);
-        k01 ("freq2", "Filter 2 Freq", 0.6f); sw ("mode2", "Filter 2 Mode", modes, 2); k01 ("res2", "Reso 2", 0.2f);
+        k01 ("freq2", "Filter 2 Freq", 0.663f); sw ("mode2", "Filter 2 Mode", modes, 2); k01 ("res2", "Reso 2", 0.2f);
         bi ("modd2", "Mod Depth 2"); bi ("envd2", "Env Depth 2"); k01 ("noise", "Noise", 0.0f);
         k01 ("sym", "Symmetry", 0.0f); k01 ("folds", "Folds", 0.2f); sw ("wavemode", "Wave Mode", { "AM", "Half", "Full", "Bypass" }, 3);
-        sec ("a1", "Attack 1", 0.005f); sec ("d1", "Decay 1", 0.4f); k01 ("s1", "Sustain 1", 0.5f); sec ("r1", "Release 1", 0.3f);
-        sec ("a2", "Attack 2", 0.005f); sec ("d2", "Decay 2", 0.3f); k01 ("s2", "Sustain 2", 0.7f); sec ("r2", "Release 2", 0.3f);
+        kn ("a1", "Attack 1", 0.0003f, 7.0f, 0.005f, "s", 0.3f); kn ("d1", "Decay 1", 0.0024f, 20.0f, 0.4f, "s", 0.6f); k01 ("s1", "Sustain 1", 0.5f);
+        kn ("r1", "Release 1", 0.0024f, 20.0f, 0.3f, "s", 0.6f);
+        kn ("a2", "Attack 2", 0.0003f, 7.0f, 0.005f, "s", 0.3f); kn ("d2", "Decay 2", 0.0024f, 20.0f, 0.3f, "s", 0.6f); k01 ("s2", "Sustain 2", 0.7f);
+        kn ("r2", "Release 2", 0.0024f, 20.0f, 0.3f, "s", 0.6f);
         offOn ("fs", "Slow Envelopes"); offOn ("retrig", "Env Retrigger", 1);
-        kn ("rate1", "LFO 1 Rate", 0.05f, 40.0f, 4.0f, "Hz", 3.0f); bi ("depth1", "LFO 1 Depth", 0.0f);
+        kn ("rate1", "LFO 1 Rate", 0.01f, 200.0f, 4.0f, "Hz", 3.0f); bi ("depth1", "LFO 1 Depth", 0.0f);
         offOn ("oneshot", "One Shot"); offOn ("lfosync", "LFO Sync");
         sw ("lshape1", "LFO 1 Wave", waves, 1); k01 ("xmod", "LFO Cross Mod", 0.0f); sw ("lshape2", "LFO 2 Wave", waves, 0);
         offOn ("lretrig", "LFO Retrigger"); offOn ("shift", "LFO 2 x10");
-        kn ("rate2", "LFO 2 Rate", 0.05f, 40.0f, 0.5f, "Hz", 3.0f); bi ("depth2", "LFO 2 Depth", 0.0f);
+        kn ("rate2", "LFO 2 Rate", 0.01f, 200.0f, 0.5f, "Hz", 3.0f); bi ("depth2", "LFO 2 Depth", 0.0f);
         k01 ("bias1", "VCA 1 Bias", 0.0f); k01 ("bias2", "VCA 2 Bias", 0.0f); k01 ("volume", "Main Volume", 0.7f); k01 ("extlvl", "Ext Level", 0.5f);
-        sec ("atk1", "ASR Attack 1", 0.2f); sec ("atk2", "ASR Attack 2", 0.5f); sec ("rel1", "ASR Release 1", 0.4f); sec ("rel2", "ASR Release 2", 1.0f);
+        kn ("atk1", "ASR Attack 1", 0.001f, 8.0f, 0.2f, "s", 0.3f); kn ("atk2", "ASR Attack 2", 0.001f, 8.0f, 0.5f, "s", 0.3f); sec ("rel1", "ASR Release 1", 0.4f); sec ("rel2", "ASR Release 2", 1.0f);
         offOn ("loop", "Loop"); offOn ("bounce", "Bounce"); offOn ("sust", "Sustain", 1); offOn ("inv", "Invert"); offOn ("rev", "Reverse"); offOn ("asrretrig", "ASR Retrigger");
         k01 ("cvmixk", "CV Mix", 0.5f); kn ("porta", "Portamento", 0.0f, 1.5f, 0.0f, "s", 0.3f); bi ("att1k", "Atten 1", 0.5f); bi ("att2k", "Atten 2", 0.5f);
         build();
@@ -721,7 +725,7 @@ public:
             const float white = rng.white();
             const float lfo2 = l2.tick (p (Rate2) * (sel (Shift) == 1 ? 10.0f : 1.0f) * std::exp2 (cv (ILr2, i) * 3.0f),
                                         shapeSel (sel (LShape2), cv (ILs2, i)), cv (ILt2, i), newNote && sel (LRetrig) == 1, false, white, sampleRate);
-            const float r1hz = sel (LfoSync) == 1 ? p (Rate2) * std::round (std::max (1.0f, p (Rate1))) : p (Rate1) * std::exp2 (cv (ILr1, i) * 3.0f + lfo2 * p (XMod) * 3.0f);
+            const float r1hz = sel (LfoSync) == 1 ? p (Rate2) * std::round (clampv (p (Rate1), 1.0f, 40.0f)) : p (Rate1) * std::exp2 (cv (ILr1, i) * 3.0f + lfo2 * p (XMod) * 3.0f);
             const float lfo1 = l1.tick (r1hz, shapeSel (sel (LShape1), cv (ILs1, i)), cv (ILt1, i), newNote && sel (LRetrig) == 1,
                                         sel (OneShot) == 1, white, sampleRate);
             const float mod1 = lfo1 * p (Depth1), mod2 = lfo2 * p (Depth2);
@@ -756,13 +760,13 @@ public:
             // Filter
             const float keyOct = sel (Key) == 1 ? glide1 : 0.0f;
             const float soft = sel (Soft) == 1 ? 0.5f : 1.0f;
-            const float c1 = p (Freq1) * 10.0f + keyOct + env1 * p (EnvD1) * 6.0f + mod1 * 3.0f + lfo2 * p (ModD1) * 3.0f + cv (IF1Freq, i) * 5.0f;
+            const float c1 = p (Freq1) * 10.55f + keyOct + env1 * p (EnvD1) * 6.0f + mod1 * 3.0f + lfo2 * p (ModD1) * 3.0f + cv (IF1Freq, i) * 5.0f;
             const float c2 = sel (Link) == 1 ? c1 + (p (Freq2) - 0.5f) * 6.0f
-                                             : p (Freq2) * 10.0f + keyOct + env1 * p (EnvD2) * 6.0f + mod2 * 3.0f + lfo2 * p (ModD2) * 3.0f + cv (IF2Freq, i) * 5.0f;
+                                             : p (Freq2) * 10.55f + keyOct + env1 * p (EnvD2) * 6.0f + mod2 * 3.0f + lfo2 * p (ModD2) * 3.0f + cv (IF2Freq, i) * 5.0f;
             float low, band, high;
-            f1.process (cv (IF1In, i, wf), 20.0f * std::exp2 (c1), 0.6f + clampv (p (Res1) + cv (IF1Res, i), 0.0f, 1.0f) * 16.0f * soft, sampleRate, low, band, high);
+            f1.process (cv (IF1In, i, wf), 10.0f * std::exp2 (c1), 0.6f + clampv (p (Res1) + cv (IF1Res, i), 0.0f, 1.0f) * 16.0f * soft, sampleRate, low, band, high);
             const float y1 = std::tanh (m1 == 0 ? low : m1 == 1 ? band : high);
-            f2.process (cv (IF2In, i, wf), 20.0f * std::exp2 (c2), 0.6f + clampv (p (Res2) + cv (IF2Res, i), 0.0f, 1.0f) * 16.0f * soft, sampleRate, low, band, high);
+            f2.process (cv (IF2In, i, wf), 10.0f * std::exp2 (c2), 0.6f + clampv (p (Res2) + cv (IF2Res, i), 0.0f, 1.0f) * 16.0f * soft, sampleRate, low, band, high);
             const float y2 = std::tanh (m2 == 0 ? low : m2 == 1 ? band : high);
             const float fmix = y1 * (1.0f - p (FltMix) * 0.5f) + y2 * p (FltMix);
 

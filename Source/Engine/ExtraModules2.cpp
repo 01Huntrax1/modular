@@ -107,8 +107,8 @@ public:
         for (int k = 0; k < 2; ++k)
         {
             const int b = k * 4;
-            t[k][0] = 0.0008f * std::pow (20000.0f, p (b));
-            t[k][1] = 0.0008f * std::pow (20000.0f, p (b + 1));
+            t[k][0] = 0.0005f * std::pow (32000.0f, p (b));
+            t[k][1] = 0.0005f * std::pow (32000.0f, p (b + 1));
             curve[k] = std::exp2 (p (b + 2) * 1.6f);
         }
         for (int i = 0; i < n; ++i)
@@ -160,7 +160,7 @@ public:
         addInput ("mfm", "MOD FM");
         addOutput ("main", "Primary"); addOutput ("square", "Primary Square"); addOutput ("ring", "Ring");
         addOutput ("mod", "Modulator"); addOutput ("modsq", "Modulator Square");
-        addParam (ParamInfo::knob ("coarse", "Coarse", -4.0f, 4.0f, 0.0f, "oct"));
+        addParam (ParamInfo::knob ("coarse", "Coarse", -4.6f, 5.4f, 0.0f, "oct"));
         addParam (ParamInfo::knob ("fine", "Fine", -1.0f, 1.0f, 0.0f, "st"));
         addParam (two ("range", "Range", "Audio", "LFO"));
         addParam (bip ("fmamt", "FM"));
@@ -172,7 +172,7 @@ public:
         addParam (ParamInfo::choice ("dest", "Destination", { "P.Mod", "Discon", "Track", "Amp" }, 0));
         addParam (k01 ("bus", "Modulation Bus", 0.0f));
         addParam (bip ("buscvamt", "Bus CV", 0.5f));
-        addParam (ParamInfo::knob ("mcoarse", "Mod Coarse", -4.0f, 4.0f, 0.0f, "oct"));
+        addParam (ParamInfo::knob ("mcoarse", "Mod Coarse", -4.6f, 5.4f, 0.0f, "oct"));
         addParam (ParamInfo::knob ("mfine", "Mod Fine", -1.0f, 1.0f, 0.0f, "st"));
         addParam (two ("mrange", "Mod Range", "Audio", "LFO"));
         addParam (bip ("mfmamt", "Mod FM"));
@@ -223,7 +223,7 @@ public:
             const float prim = p (PCoarse) + p (PFine) / 12.0f + in (1)[i] + in (2)[i];
             float mo = p (PModCoarse) + p (PModFine) / 12.0f + in (8)[i] + in (9)[i];
             if (tracked) mo += prim + p (PTrackAmt) + in (5)[i] + (dest == 2 ? bus * 2.0f : 0.0f);
-            if (p (PModRange) > 0.5f) mo -= 8.0f;
+            if (p (PModRange) > 0.5f) mo -= 9.1f;
             const double mf = octToHz (mo) * (1.0f + in (10)[i] * p (PModFm) * 2.0f);
             if (msync.rising (in (7)[i])) mph = 0.0;
             mph += mf / sampleRate; mph -= std::floor (mph);
@@ -233,7 +233,7 @@ public:
             // lineare Through-Zero-FM: die Phase darf auch rueckwaerts laufen
             float lin = in (3)[i] * p (PFm) * 2.0f;
             if (dest == 0) lin += mw * bus * 6.0f;
-            const float f0 = octToHz (prim - (p (PRange) > 0.5f ? 8.0f : 0.0f));
+            const float f0 = octToHz (prim - (p (PRange) > 0.5f ? 9.1f : 0.0f));
             if (sync.rising (in (0)[i])) ph = 0.0;
             ph += clampv ((double) (f0 * (1.0f + lin)) / sampleRate, -0.45, 0.45); ph -= std::floor (ph);
             const float t = (float) ph;
@@ -266,7 +266,7 @@ public:
         const char* ins[10] = { "sync", "voct", "cv", "foldcv", "modcv", "presetcv", "avoct", "afreq", "bfreq", "ext" };
         for (int k = 0; k < 10; ++k) addInput (ins[k], juce::String (ins[k]).toUpperCase());
         addOutput ("aux", "Aux"); addOutput ("mid", "Mid"); addOutput ("main", "Main");
-        addParam (ParamInfo::knob ("coarse", "Coarse", -4.0f, 4.0f, -1.0f, "oct"));
+        addParam (ParamInfo::knob ("coarse", "Coarse", -4.6f, 5.4f, -1.0f, "oct"));
         addParam (two ("rangesel", "Low Range", "Off", "On"));
         addParam (ParamInfo::knob ("fine", "Fine", -1.0f, 1.0f, 0.0f, "st"));
         addParam (bip ("cvamt", "CV", 0.0f));

@@ -291,7 +291,7 @@ public:
     {
         ins ({ "gate1", "gate2" }); outs ({ "out1", "inv1", "out2", "inv2" });
         sec ("delay", "Delay", 0.001f); sec ("att1", "Attack 1", 0.02f); sw ("sust", "Sustain", { "Off", "On" }, 1); sec ("rel1", "Release 1", 0.3f);
-        sec ("hold", "Hold", 0.001f); sec ("att2", "Attack 2", 0.01f); sec ("dec2", "Decay 2", 0.3f); k01 ("sus2", "Sustain Level", 0.6f); sec ("rel2", "Release 2", 0.3f);
+        kn ("hold", "Hold", 0.001f, 20.0f, 0.001f, "s", 0.8f); sec ("att2", "Attack 2", 0.01f); sec ("dec2", "Decay 2", 0.3f); k01 ("sus2", "Sustain Level", 0.6f); sec ("rel2", "Release 2", 0.3f);
 
         Shot s (panel, 15, 3, 72.0f);
         s.text (180, 12, "EG-20", 9); s.text (180, 24, "ENVELOPE GENERATOR", 8);
@@ -571,8 +571,8 @@ public:
         k01 ("hplvl", "HP Input Level", 0.7f); k01 ("lplvl", "LP Input Level", 0.7f); sw ("series", "Series", { "Off", "On" }, 0);
         bi ("hpfa", "HP Freq CV"); bi ("hppa", "HP Peak CV"); bi ("hpsa", "HP Sat CV");
         bi ("lpfa", "LP Freq CV"); bi ("lppa", "LP Peak CV"); bi ("lpsa", "LP Sat CV");
-        k01 ("hpcut", "HP Cutoff", 0.1f); k01 ("hppeak", "HP Peak", 0.2f); k01 ("hpsat", "HP Saturation", 0.3f);
-        k01 ("lpcut", "LP Cutoff", 0.7f); k01 ("lppeak", "LP Peak", 0.3f); k01 ("lpsat", "LP Saturation", 0.3f);
+        k01 ("hpcut", "HP Cutoff", 0.0f); k01 ("hppeak", "HP Peak", 0.2f); k01 ("hpsat", "HP Saturation", 0.3f);
+        k01 ("lpcut", "LP Cutoff", 0.69f); k01 ("lppeak", "LP Peak", 0.3f); k01 ("lpsat", "LP Saturation", 0.3f);
 
         Shot s (panel, 18, 3, 52.0f);
         s.text (180, 12, "VCF-20 FILTER", 9);
@@ -603,12 +603,12 @@ public:
         {
             float l, bp, h, l2, bp2, h2;
             const float sa = clampv (p (11) + cv (4, i) * p (5), 0.0f, 1.0f);
-            a.process (cv (0, i) * p (0) * 1.4f, 20.0f * std::exp2 (p (9) * 9.5f + cv (2, i) * p (3) * 5.0f),
+            a.process (cv (0, i) * p (0) * 1.4f, 50.0f * std::exp2 (p (9) * 8.23f + cv (2, i) * p (3) * 5.0f),
                        0.6f + clampv (p (10) + cv (3, i) * p (4), 0.0f, 1.0f) * 15.0f, sampleRate, l, bp, h);
             const float yh = std::tanh (h * (1.0f + sa * 6.0f)) / (1.0f + sa);
             const float sb = clampv (p (14) + cv (7, i) * p (8), 0.0f, 1.0f);
             const float x2 = series ? yh + cv (1, i) * p (1) : cv (1, i, cv (0, i)) * p (1) * 1.4f;
-            b.process (x2, 20.0f * std::exp2 (p (12) * 10.0f + cv (5, i) * p (6) * 5.0f),
+            b.process (x2, 50.0f * std::exp2 (p (12) * 8.23f + cv (5, i) * p (6) * 5.0f),
                        0.6f + clampv (p (13) + cv (6, i) * p (7), 0.0f, 1.0f) * 15.0f, sampleRate, l2, bp2, h2);
             const float yl = std::tanh (l2 * (1.0f + sb * 6.0f)) / (1.0f + sb * 0.5f);
             out (0)[i] = yh; out (1)[i] = series ? yl : 0.6f * (yh + yl); out (2)[i] = yl;
