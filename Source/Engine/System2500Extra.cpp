@@ -40,7 +40,7 @@ public:
         for (const char* s : { "", "2" })
         {
             const juce::String x (s);
-            addParam (ParamInfo::knob ("dly" + x, "Gate Delay", 0.0f, 10.0f, 0.0f, "s", 0.5f));
+            addParam (ParamInfo::knob ("dly" + x, "Gate Delay", 0.0f, 3.0f, 0.0f, "s", 0.5f));
             addParam (ParamInfo::knob ("a" + x, "Attack", 0.001f, 10.0f, 0.01f, "s", 0.5f));
             addParam (ParamInfo::knob ("id" + x, "Init Dec", 0.005f, 10.0f, 0.3f, "s", 0.8f));
             addParam (ParamInfo::knob ("s" + x, "Sustain", 0.0f, 1.0f, 0.6f));
@@ -108,7 +108,7 @@ public:
         for (const char* s : { "a", "b" })
         {
             const juce::String x (s);
-            addParam (ParamInfo::knob ("rate" + x, "Clock Freq", 0.3f, 30.0f, 4.0f, "Hz", 3.0f));
+            addParam (ParamInfo::knob ("rate" + x, "Clock Freq", 0.5f, 100.0f, 4.0f, "Hz", 10.0f));
             addParam (ParamInfo::choice ("mult" + x, "Clock Range", { "x1/10", "x1", "x10" }, 1));
             addParam (offOn ("sample" + x, "Sample"));
             addParam (ParamInfo::choice ("clock" + x, "Clock", { "On", "Off" }, 0));
@@ -147,7 +147,7 @@ public:
         a.vline (240, 270, 715);
         a.text (240, 742, "2500", 10);
     }
-    void reset() override { for (int k = 0; k < 2; ++k) { ph[k] = 0.0; hold[k] = 0.0f; smp[k] = {}; btn[k] = {}; } }
+    void reset() override { for (int k = 0; k < 2; ++k) { ph[k] = 0.0; hold[k] = 0.0f; open[k] = 0; smp[k] = {}; btn[k] = {}; } }
     void process (int n) override
     {
         static const float mults[3] = { 0.1f, 1.0f, 10.0f };
@@ -170,13 +170,16 @@ public:
                 const bool press = btn[k].rising (p (b + PSample));
                 const bool gate = p (b + PTrig) > 0.5f && (in (ib + 1)[i] > 0.5f || p (b + PSample) > 0.5f);
                 const float src = in (ib)[i] * p (b + PExt) / 10.0f + rng.white() * p (b + PInt) / 10.0f;
-                if (tick || edge || press || gate) hold[k] = src;
+                // Trig: der Abtaster oeffnet fuer rund 10 ms, Gate: solange der Impuls anliegt
+                if (p (b + PTrig) < 0.5f && (edge || press)) open[k] = (int) (0.01 * sampleRate);
+                if (tick || gate || open[k] > 0) hold[k] = src;
+                if (open[k] > 0) --open[k];
                 out (k)[i] = hold[k];
             }
         }
     }
 private:
-    double ph[2] = { 0.0, 0.0 }; float hold[2] = { 0.0f, 0.0f }; EdgeDetector smp[2], btn[2]; Rng rng;
+    double ph[2] = { 0.0, 0.0 }; float hold[2] = { 0.0f, 0.0f }; int open[2] = { 0, 0 }; EdgeDetector smp[2], btn[2]; Rng rng;
 };
 
 // ---------------------------------------------------------------- 1047 Multimode Filter / Resonator (16 HP)
@@ -222,7 +225,9 @@ public:
     void process (int n) override
     {
         const bool lim = p (3) > 0.5f;
-        const float ratio = std::exp2 (p (4));
+        // Mitte: Kerbe bei fc; Linksanschlag nur Hochpass, Rechtsanschlag nur Tiefpass
+        const float x = clampv (p (4) * 0.5f, -1.0f, 1.0f);
+        const float lpG = x < 0.0f ? (1.0f + x) * (1.0f + x) : 1.0f, hpG = x > 0.0f ? (1.0f - x) * (1.0f - x) : 1.0f;
         for (int i = 0; i < n; ++i)
         {
             const float fc = p (0) * std::exp2 (p (1) + in (1)[i] * p (5) + in (2)[i] * p (6));
@@ -233,7 +238,7 @@ public:
             out (0)[i] = shape (lp);
             out (1)[i] = shape (hp);
             out (2)[i] = shape (bp / std::sqrt (std::max (1.0f, q * 0.25f)));
-            out (3)[i] = shape (hp + lp * ratio * ratio);
+            out (3)[i] = shape (hp * hpG + lp * lpG);
         }
     }
 private:
@@ -258,7 +263,7 @@ public:
         addParam (ParamInfo::choice ("exten", "Ext Gate", { "Enable", "Disable" }, 0));
         addParam (ParamInfo::choice ("gen", "Pulse Gen", { "On", "Off", "Advance" }, 0));
         addParam (ParamInfo::knob ("rate", "Pulse Rate", 0.1f, 40.0f, 4.0f, "Hz", 4.0f));
-        addParam (ParamInfo::choice ("mode", "Mode", { "8", "4+4" }, 0));
+        addParam (ParamInfo::choice ("mode", "Counter / Mixer", { "8", "4+4", "4+4 Mix" }, 0));
         addParam (ParamInfo::choice ("count", "Counter", { "Off", "2", "3", "4", "5", "6", "7", "8" }, 7));
 
         Abs a (panel, 24, 2);
@@ -280,7 +285,7 @@ public:
         a.text (656, 64, "EXT GATE", 6); a.lever ("exten", 656, 82, 118); a.text (656, 132, "DISABLE", 6);
         a.text (552, 176, "PULSE GEN", 6); a.lever ("gen", 552, 190, 240); a.text (552, 254, "ADVANCE", 6);
         a.knob ("rate", 656, 215, 68, kTan); a.text (656, 264, "PULSE RATE", 6);
-        a.text (656, 290, "8", 7); a.lever ("mode", 656, 308, 350); a.text (656, 368, "4+4", 7);
+        a.text (656, 290, "8", 7); a.lever ("mode", 656, 308, 350); a.text (694, 329, "4+4", 7); a.text (656, 368, "MIX", 7);
         a.rotary ("count", 563, 471, 84, kSilver); a.text (563, 540, "COUNTER", 6);
         a.text (506, 471, "OFF", 6); a.text (516, 440, "2", 6); a.text (534, 420, "3", 6); a.text (553, 410, "4", 6);
         a.text (574, 410, "5", 6); a.text (594, 420, "6", 6); a.text (612, 440, "7", 6); a.text (620, 471, "8", 6);
@@ -320,8 +325,11 @@ public:
                 if (! seq && p (PBtn + k) < 0.5f) continue;
                 (k < 4 ? a : b) += in (1 + k)[i] * p (PLvl + k);
             }
-            out (0)[i] = a * p (PLevA);
-            out (1)[i] = b * p (PLevB);
+            const int mode = (int) p (PMode);
+            const float ga = a * p (PLevA), gb = b * p (PLevB);
+            // 8: eine Reihe auf beide Ausgaenge, 4+4: getrennt, 4+4 Mix: beide Gruppen summiert
+            out (0)[i] = mode == 0 ? (a + b) * p (PLevA) : (mode == 1 ? ga : ga + gb);
+            out (1)[i] = mode == 0 ? (a + b) * p (PLevB) : (mode == 1 ? gb : ga + gb);
         }
     }
 private:
