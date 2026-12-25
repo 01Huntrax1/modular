@@ -39,6 +39,7 @@ void registerCreamModules (std::vector<ModuleType>&);
 void registerTerminalModules (std::vector<ModuleType>&);
 void registerStudioModules (std::vector<ModuleType>&);
 void registerMutableModules (std::vector<ModuleType>&);
+void registerA100Filters (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class SamplerModule : public Module

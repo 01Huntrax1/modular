@@ -71,6 +71,7 @@ add_library(ModularEngine STATIC
     Source/Engine/SemiModularModules.cpp
     Source/Engine/NeutronModule.cpp
     Source/Engine/MutableModules.cpp
+    Source/Engine/A100Filters.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
