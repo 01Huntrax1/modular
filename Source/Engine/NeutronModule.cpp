@@ -281,6 +281,7 @@ public:
             if (mode < 0.5f) filt = vl + (vb - vl) * (mode * 2.0f);
             else             filt = vb + (vh - vb) * ((mode - 0.5f) * 2.0f);
             filt *= 1.0f + 0.5f * res * (1.0f - mode);   // Pegelausgleich bei hoher Resonanz
+            filt = 6.0f * std::tanh (filt / 6.0f);       // hohe Resonanz weich begrenzen
             out (OFilter)[i] = filt;
 
             // --- VCA
