@@ -9,6 +9,7 @@
 
 #include "ModuleFactory.h"
 #include "Dsp.h"
+#include "DspBlocks.h"
 
 #include <algorithm>
 #include <array>
@@ -295,13 +296,15 @@ public:
         addOutput ("smooth", "Smooth");
         addOutput ("fluct", "Fluct");
         addOutput ("trig", "Trig");
+        addOutput ("low", "-3 dB");      // Rauschfarben wie bei der Vorlage: -3, 0 und +3 dB/Okt
+        addOutput ("high", "+3 dB");
 
         addParam (ParamInfo::knob ("rate", "Rate", 0.05f, 100.0f, 4.0f, "Hz", 3.0f));
         addParam (ParamInfo::knob ("dist", "Gauss", 0.0f, 1.0f, 0.0f));
         addParam (ParamInfo::knob ("slew", "Slew", 1.0f, 2000.0f, 80.0f, "ms", 100.0f));
     }
 
-    void reset() override { stepped = 0.0f; smoothZ = 0.0f; fl = 0.0f; phase = 0.0; ed = {}; pulse = {}; }
+    void reset() override { stepped = 0.0f; smoothZ = 0.0f; fl = 0.0f; phase = 0.0; ed = {}; pulse = {}; pink = {}; last = 0.0f; }
 
     void process (int n) override
     {
@@ -333,6 +336,10 @@ public:
             smoothZ += aSlew * (stepped - smoothZ);
             fl += aFl * (w - fl);
 
+            const float pk = pink.process (w);
+            out (5)[i] = clampv (pk * 3.0f, -1.0f, 1.0f);
+            out (6)[i] = 0.5f * (w - last);
+            last = w;
             out (0)[i] = w;
             out (1)[i] = stepped;
             out (2)[i] = smoothZ;
@@ -345,6 +352,8 @@ private:
     Rng rng { 0x9e3779b9u };
     EdgeDetector ed;
     PulseGen pulse;
+    blocks::Pink pink;
+    float last = 0.0f;
     double phase = 0.0;
     float stepped = 0.0f, smoothZ = 0.0f, fl = 0.0f;
 };

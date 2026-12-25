@@ -94,7 +94,7 @@ public:
         const bool remoteOk = sel (Control) != 2, localOk = sel (Control) != 0;
         const bool low = sel (Range) == 0, lock = sel (Lock) == 1;
         const bool am = sel (Am) == 1, pm = sel (Pm) == 1, tm = sel (Tm) == 1;
-        const float modBase = p (ModFreq) * std::exp2 (p (ModFine) / 12.0f) / (low ? 128.0f : 1.0f);
+        const float modBase = p (ModFreq) * std::exp2 (p (ModFine) / 12.0f) / (low ? 110.0f : 1.0f);   // Low: 0,25 bis 64 Hz
         const float priBase = (sel (Tune220) == 1 || sel (Range) == 2 ? 220.0f : p (PriFreq)) * std::exp2 (p (PriFine) / 12.0f);
 
         for (int i = 0; i < n; ++i)
@@ -228,7 +228,7 @@ public:
             gateWas = midi.gate;
 
             float fm = p (MFreq) * std::exp2 (in (IMCv)[i] * p (MCv) + (sel (ModTrack) == 1 ? kb : 0.0f));
-            if (sel (Range) == 2) fm /= 128.0f;
+            if (sel (Range) == 2) fm /= 110.0f;
             float fp = p (PFreq) * std::exp2 (in (IPCv)[i] * p (PCv) + (sel (PriTrack) == 1 ? kb : 0.0f));
             if (sel (Range) == 0) fm *= fp / 261.63f;
             fm += in (IMFm)[i] * p (MFm) * 2000.0f;

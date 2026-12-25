@@ -179,7 +179,7 @@ public:
         for (int o = 0; o < 2; ++o)
         {
             const juce::String s (o + 1);
-            addParam (ParamInfo::knob ("freq" + s, "Freq " + s, -60.0f, 60.0f, o == 0 ? 0.0f : -12.0f, "st"));
+            addParam (ParamInfo::knob ("freq" + s, "Freq " + s, -68.0f, 75.0f, o == 0 ? 0.0f : -12.0f, "st"));
             addParam (ParamInfo::knob ("fine" + s, "Fine " + s, -3.0f, 3.0f, 0.0f, "st"));
             addParam (unit ("fmamt" + s, "FM " + s, 0.0f));
             addParam (ParamInfo::knob ("cvamt" + s, "CV " + s, -1.0f, 1.0f, 0.0f));
