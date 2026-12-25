@@ -103,7 +103,7 @@ public:
         addParam (ParamInfo::knob ("v2wave", "Wave 2", 0.0f, 1.0f, 0.5f));
         addParam (ParamInfo::knob ("v2pw", "PW 2", 0.05f, 0.95f, 0.5f));
         addParam (ParamInfo::toggle ("sync", "Sync", false));
-        addParam (ParamInfo::knob ("glide", "Glide", 0.0f, 1000.0f, 0.0f, "ms", 150.0f));
+        addParam (ParamInfo::knob ("glide", "Glide", 0.0f, 10000.0f, 0.0f, "ms", 500.0f));
 
         addParam (ParamInfo::knob ("l1", "VCO 1", 0.0f, 1.0f, 0.8f));
         addParam (ParamInfo::knob ("l2", "VCO 2", 0.0f, 1.0f, 0.6f));
@@ -118,21 +118,21 @@ public:
         addParam (ParamInfo::knob ("lfoamt", "LFO Amt", 0.0f, 4.0f, 0.0f, "oct"));
         addParam (ParamInfo::knob ("keytrk", "Key Trk", 0.0f, 1.0f, 0.5f));
 
-        addParam (ParamInfo::knob ("a1", "Flt A", 0.001f, 10.0f, 0.005f, "s", 0.3f));
-        addParam (ParamInfo::knob ("d1", "Flt D", 0.005f, 10.0f, 0.35f, "s", 0.5f));
+        addParam (ParamInfo::knob ("a1", "Flt A", 0.0003f, 5.0f, 0.005f, "s", 0.3f));
+        addParam (ParamInfo::knob ("d1", "Flt D", 0.0024f, 10.0f, 0.35f, "s", 0.5f));
         addParam (ParamInfo::knob ("s1", "Flt S", 0.0f, 1.0f, 0.2f));
-        addParam (ParamInfo::knob ("r1", "Flt R", 0.005f, 10.0f, 0.3f, "s", 0.5f));
-        addParam (ParamInfo::knob ("a2", "Amp A", 0.001f, 10.0f, 0.003f, "s", 0.3f));
-        addParam (ParamInfo::knob ("d2", "Amp D", 0.005f, 10.0f, 0.4f, "s", 0.5f));
+        addParam (ParamInfo::knob ("r1", "Flt R", 0.0015f, 6.0f, 0.3f, "s", 0.5f));
+        addParam (ParamInfo::knob ("a2", "Amp A", 0.0003f, 5.0f, 0.003f, "s", 0.3f));
+        addParam (ParamInfo::knob ("d2", "Amp D", 0.0024f, 10.0f, 0.4f, "s", 0.5f));
         addParam (ParamInfo::knob ("s2", "Amp S", 0.0f, 1.0f, 0.7f));
-        addParam (ParamInfo::knob ("r2", "Amp R", 0.005f, 10.0f, 0.25f, "s", 0.5f));
+        addParam (ParamInfo::knob ("r2", "Amp R", 0.0015f, 6.0f, 0.25f, "s", 0.5f));
         addParam (ParamInfo::toggle ("drone", "Drone", false));
 
-        addParam (ParamInfo::knob ("lrate", "Rate", 0.05f, 50.0f, 4.0f, "Hz", 3.0f));
+        addParam (ParamInfo::knob ("lrate", "Rate", 0.01f, 10000.0f, 4.0f, "Hz", 8.0f));
         addParam (ParamInfo::choice ("lwave", "LFO Wave", { "Sine", "Triangle", "Saw", "Square", "S&H" }, 1));
         addParam (ParamInfo::knob ("lpitch", "Pitch Mod", 0.0f, 12.0f, 0.0f, "st"));
 
-        addParam (ParamInfo::knob ("dtime", "Time", 10.0f, 900.0f, 320.0f, "ms", 250.0f));
+        addParam (ParamInfo::knob ("dtime", "Time", 24.0f, 640.0f, 320.0f, "ms", 200.0f));
         addParam (ParamInfo::knob ("dfb", "Feedback", 0.0f, 0.95f, 0.35f));
         addParam (ParamInfo::knob ("dmix", "Mix", 0.0f, 1.0f, 0.0f));
         addParam (ParamInfo::knob ("level", "Level", 0.0f, 1.0f, 0.8f));
@@ -213,7 +213,7 @@ public:
             out (OGate)[i] = gate ? 1.0f : 0.0f;
 
             // --- LFO
-            const float lr = clampv (p (LRate) * std::exp2 (inLfoRate[i]), 0.01f, 200.0f);
+            const float lr = clampv (p (LRate) * std::exp2 (inLfoRate[i]), 0.01f, std::min (10000.0f, 0.45f * sr));
             lfoPhase += (double) lr / sampleRate;
             float lfo;
             if (lfoPhase >= 1.0)

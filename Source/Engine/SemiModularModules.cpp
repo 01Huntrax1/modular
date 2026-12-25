@@ -145,7 +145,7 @@ public:
         static const char* outN[] = { "VCO", "Pulse", "Noise", "LFO Tri", "LFO Sq", "EG", "Mix", "VCF", "Pitch", "Gate", "Out" };
         for (int i = 0; i < 11; ++i) addOutput (outs[i], outN[i]);
 
-        addParam (ParamInfo::knob ("lforate", "Rate", 0.05f, 60.0f, 3.0f, "Hz", 4.0f));
+        addParam (ParamInfo::knob ("lforate", "Rate", 0.1f, 350.0f, 3.0f, "Hz", 8.0f));
         addParam (ParamInfo::choice ("lfowave", "LFO", { "Triangle", "Square" }, 0));
         addParam (ParamInfo::knob ("glide", "Glide", 0.0f, 1.5f, 0.0f, "s", 0.3f));
         addParam (ParamInfo::knob ("freq", "Freq", -12.0f, 12.0f, 0.0f, "st"));
@@ -156,14 +156,14 @@ public:
         addParam (ParamInfo::choice ("modsrc", "Source", { "LFO", "EG" }, 0));
         addParam (ParamInfo::knob ("mixvco", "VCO", 0.0f, 1.0f, 0.8f));
         addParam (ParamInfo::knob ("mixnoise", "Noise", 0.0f, 1.0f, 0.0f));
-        addParam (ParamInfo::knob ("cutoff", "Cutoff", 20.0f, 18000.0f, 900.0f, "Hz", 800.0f));
+        addParam (ParamInfo::knob ("cutoff", "Cutoff", 20.0f, 20000.0f, 900.0f, "Hz", 800.0f));
         addParam (ParamInfo::knob ("res", "Reso", 0.0f, 1.0f, 0.3f));
         addParam (ParamInfo::knob ("vcfamt", "Mod", 0.0f, 1.0f, 0.4f));
         addParam (ParamInfo::choice ("vcfsrc", "Source", { "EG", "LFO" }, 0));
         addParam (ParamInfo::choice ("vcfpol", "Polarity", { "+", "-" }, 0));
         addParam (ParamInfo::choice ("vcfmode", "Mode", { "LP", "HP" }, 0));
-        addParam (ParamInfo::knob ("attack", "Attack", 0.001f, 5.0f, 0.003f, "s", 0.3f));
-        addParam (ParamInfo::knob ("decay", "Decay", 0.005f, 8.0f, 0.4f, "s", 0.5f));
+        addParam (ParamInfo::knob ("attack", "Attack", 0.00125f, 3.0f, 0.003f, "s", 0.3f));
+        addParam (ParamInfo::knob ("decay", "Decay", 0.00125f, 7.0f, 0.4f, "s", 0.5f));
         addParam (ParamInfo::toggle ("sustain", "Sustain", false));
         addParam (ParamInfo::knob ("volume", "Volume", 0.0f, 1.0f, 0.8f));
         addParam (ParamInfo::choice ("vcamode", "VCA", { "EG", "Drone" }, 0));
@@ -242,7 +242,7 @@ public:
             out (OGate)[i] = gateNow ? 1.0f : 0.0f;
 
             // --- LFO
-            lfoPh += (double) clampv (p (LfoRate) * std::exp2 (in (ILfoRate)[i]), 0.01f, 200.0f) / sampleRate;
+            lfoPh += (double) clampv (p (LfoRate) * std::exp2 (in (ILfoRate)[i]), 0.01f, 600.0f) / sampleRate;
             lfoPh -= std::floor (lfoPh);
             const float tri = 1.0f - 4.0f * std::abs ((float) lfoPh - 0.5f);
             const float sq = lfoPh < 0.5 ? 1.0f : -1.0f;
@@ -380,14 +380,14 @@ public:
         static const char* outN[] = { "Seq Pitch", "Velocity", "Trig", "VCO 1", "VCO 2", "Noise", "VCF", "Out" };
         for (int i = 0; i < 8; ++i) addOutput (outs[i], outN[i]);
 
-        addParam (ParamInfo::knob ("tempo", "Tempo", 20.0f, 300.0f, 110.0f, "bpm", 100.0f));
+        addParam (ParamInfo::knob ("tempo", "Tempo", 10.0f, 10000.0f, 110.0f, "bpm", 180.0f));
         addParam (ParamInfo::knob ("seqpitch", "Seq Pitch", 0.0f, 1.0f, 0.5f));
         addParam (ParamInfo::toggle ("run", "Run", true));
         addParam (ParamInfo::toggle ("trigger", "Trigger", false));
-        addParam (ParamInfo::knob ("v1freq", "Freq", -36.0f, 36.0f, -12.0f, "st"));
+        addParam (ParamInfo::knob ("v1freq", "Freq", -60.0f, 60.0f, -12.0f, "st"));
         addParam (ParamInfo::knob ("v1eg", "EG Amt", 0.0f, 1.0f, 0.4f));
         addParam (ParamInfo::choice ("v1wave", "Wave", { "Tri", "Saw", "Sq" }, 0));
-        addParam (ParamInfo::knob ("v2freq", "Freq", -36.0f, 36.0f, -5.0f, "st"));
+        addParam (ParamInfo::knob ("v2freq", "Freq", -60.0f, 60.0f, -5.0f, "st"));
         addParam (ParamInfo::knob ("v2eg", "EG Amt", 0.0f, 1.0f, 0.3f));
         addParam (ParamInfo::choice ("v2wave", "Wave", { "Tri", "Saw", "Sq" }, 1));
         addParam (ParamInfo::knob ("vcodecay", "VCO Decay", 0.005f, 3.0f, 0.15f, "s", 0.3f));
@@ -397,17 +397,17 @@ public:
         addParam (ParamInfo::knob ("mixv2", "VCO 2", 0.0f, 1.0f, 0.5f));
         addParam (ParamInfo::knob ("mixnoise", "Noise", 0.0f, 1.0f, 0.1f));
         addParam (ParamInfo::knob ("volume", "Volume", 0.0f, 1.0f, 0.8f));
-        addParam (ParamInfo::knob ("cutoff", "Cutoff", 20.0f, 18000.0f, 1500.0f, "Hz", 800.0f));
+        addParam (ParamInfo::knob ("cutoff", "Cutoff", 20.0f, 20000.0f, 1500.0f, "Hz", 800.0f));
         addParam (ParamInfo::knob ("res", "Reso", 0.0f, 1.0f, 0.3f));
         addParam (ParamInfo::knob ("vcfamt", "Mod", 0.0f, 1.0f, 0.4f));
-        addParam (ParamInfo::knob ("vcfdecay", "Decay", 0.005f, 3.0f, 0.2f, "s", 0.3f));
+        addParam (ParamInfo::knob ("vcfdecay", "Decay", 0.01f, 10.0f, 0.2f, "s", 0.5f));
         addParam (ParamInfo::choice ("vcfmode", "Mode", { "LP", "HP" }, 0));
-        addParam (ParamInfo::knob ("vcaattack", "Attack", 0.0003f, 0.5f, 0.001f, "s", 0.01f));
+        addParam (ParamInfo::knob ("vcaattack", "Attack", 0.001f, 0.1f, 0.001f, "s", 0.01f));
         addParam (ParamInfo::knob ("vcadecay", "Decay", 0.01f, 3.0f, 0.3f, "s", 0.3f));
         static const int pitches[kSteps] = { 0, 0, 7, 0, 5, 0, 12, 3 };
         static const float vels[kSteps] = { 1.0f, 0.5f, 0.8f, 0.5f, 1.0f, 0.4f, 0.7f, 0.6f };
         for (int i = 0; i < kSteps; ++i)
-            addParam (ParamInfo::knob ("p" + juce::String (i + 1), "P" + juce::String (i + 1), -12.0f, 12.0f, (float) pitches[i], "st", 0.0f, 1.0f));
+            addParam (ParamInfo::knob ("p" + juce::String (i + 1), "P" + juce::String (i + 1), -60.0f, 60.0f, (float) pitches[i], "st", 0.0f, 1.0f));
         for (int i = 0; i < kSteps; ++i)
             addParam (ParamInfo::knob ("v" + juce::String (i + 1), "V" + juce::String (i + 1), 0.0f, 1.0f, vels[i]));
 
@@ -563,6 +563,19 @@ void DrummerSynth::buildPanel()
 
 // ===========================================================================
 // Subharmonix: polyrhythmischer Synth mit Subharmonischen
+/** Quantisierung wie beim Vorbild: gleichstufig oder rein gestimmt, chromatisch oder diatonisch (0 = aus). */
+inline float quantiseHarmonic (float st, int mode)
+{
+    if (mode == 0) return st;
+    static const float ratio[12] = { 1.0f, 16.0f / 15.0f, 9.0f / 8.0f, 6.0f / 5.0f, 5.0f / 4.0f, 4.0f / 3.0f,
+                                     45.0f / 32.0f, 3.0f / 2.0f, 8.0f / 5.0f, 5.0f / 3.0f, 9.0f / 5.0f, 15.0f / 8.0f };
+    const float note = quantiseSemis (st, (mode == 2 || mode == 4) ? 2 : 1);
+    if (mode < 3) return note;
+    const int n = (int) std::lround (note);
+    const int oct = (int) std::floor ((float) n / 12.0f);
+    return 12.0f * ((float) oct + std::log2 (ratio[n - oct * 12]));
+}
+
 // ===========================================================================
 class Subharmonix : public Module
 {
@@ -584,7 +597,7 @@ public:
         static const char* outN[] = { "Seq 1", "Seq 2", "Rhythm 1", "Rhythm 2", "Rhythm 3", "Rhythm 4", "VCO 1", "VCO 2", "Mix", "Out" };
         for (int i = 0; i < 10; ++i) addOutput (outs[i], outN[i]);
 
-        addParam (ParamInfo::knob ("tempo", "Tempo", 20.0f, 300.0f, 100.0f, "bpm", 100.0f));
+        addParam (ParamInfo::knob ("tempo", "Tempo", 10.0f, 1500.0f, 100.0f, "bpm", 150.0f));
         addParam (ParamInfo::knob ("v1freq", "Freq", -24.0f, 24.0f, -12.0f, "st"));
         addParam (ParamInfo::knob ("sub1", "Sub 1", 1.0f, 16.0f, 2.0f, "", 0.0f, 1.0f));
         addParam (ParamInfo::knob ("sub2", "Sub 2", 1.0f, 16.0f, 3.0f, "", 0.0f, 1.0f));
@@ -597,15 +610,15 @@ public:
         addParam (ParamInfo::knob ("mixv2", "VCO 2", 0.0f, 1.0f, 0.5f));
         addParam (ParamInfo::knob ("mixs3", "Sub 3", 0.0f, 1.0f, 0.0f));
         addParam (ParamInfo::knob ("mixs4", "Sub 4", 0.0f, 1.0f, 0.0f));
-        addParam (ParamInfo::knob ("cutoff", "Cutoff", 20.0f, 18000.0f, 1800.0f, "Hz", 900.0f));
+        addParam (ParamInfo::knob ("cutoff", "Cutoff", 20.0f, 20000.0f, 1800.0f, "Hz", 900.0f));
         addParam (ParamInfo::knob ("res", "Reso", 0.0f, 1.0f, 0.3f));
         addParam (ParamInfo::knob ("vcfamt", "EG Amt", 0.0f, 1.0f, 0.4f));
-        addParam (ParamInfo::knob ("vcfa", "VCF A", 0.0003f, 3.0f, 0.002f, "s", 0.05f));
-        addParam (ParamInfo::knob ("vcfd", "VCF D", 0.01f, 5.0f, 0.4f, "s", 0.4f));
-        addParam (ParamInfo::knob ("vcaa", "VCA A", 0.0003f, 3.0f, 0.002f, "s", 0.05f));
-        addParam (ParamInfo::knob ("vcad", "VCA D", 0.01f, 5.0f, 0.5f, "s", 0.4f));
+        addParam (ParamInfo::knob ("vcfa", "VCF A", 0.001f, 10.0f, 0.002f, "s", 0.2f));
+        addParam (ParamInfo::knob ("vcfd", "VCF D", 0.005f, 10.0f, 0.4f, "s", 0.4f));
+        addParam (ParamInfo::knob ("vcaa", "VCA A", 0.001f, 10.0f, 0.002f, "s", 0.2f));
+        addParam (ParamInfo::knob ("vcad", "VCA D", 0.005f, 10.0f, 0.5f, "s", 0.4f));
         addParam (ParamInfo::knob ("level", "Level", 0.0f, 1.0f, 0.8f));
-        addParam (ParamInfo::choice ("quant", "Quantize", { "Off", "Chromatic", "Major", "Minor", "Pentatonic", "Whole Tone" }, 3));
+        addParam (ParamInfo::choice ("quant", "Quantize", { "Off", "12-ET", "8-ET", "12-JI", "8-JI" }, 1));
         static const int s1[4] = { 0, 7, 3, 10 }, s2[4] = { 0, 5, 7, 12 };
         for (int i = 0; i < 4; ++i) addParam (ParamInfo::knob ("a" + juce::String (i + 1), "A" + juce::String (i + 1), -12.0f, 24.0f, (float) s1[i], "st", 0.0f, 1.0f));
         for (int i = 0; i < 4; ++i) addParam (ParamInfo::knob ("b" + juce::String (i + 1), "B" + juce::String (i + 1), -12.0f, 24.0f, (float) s2[i], "st", 0.0f, 1.0f));
@@ -675,8 +688,8 @@ public:
             if (trigEg) { eVcf.trig(); eVca.trig(); }
             for (int r = 0; r < 4; ++r) rhy[r] = pulse[r].process() ? 1.0f : 0.0f;
 
-            const float st1 = quantiseSemis (p (Seq1 + seq[0]), quant);
-            const float st2 = quantiseSemis (p (Seq2 + seq[1]), quant);
+            const float st1 = quantiseHarmonic (p (Seq1 + seq[0]), quant);
+            const float st2 = quantiseHarmonic (p (Seq2 + seq[1]), quant);
             out (OSeq1)[i] = st1 / 12.0f;
             out (OSeq2)[i] = st2 / 12.0f;
             for (int r = 0; r < 4; ++r) out (ORhy1 + r)[i] = rhy[r];
@@ -805,7 +818,7 @@ public:
 
         addParam (ParamInfo::choice ("mode", "Mode", { "Vocoder", "Bank" }, 0));
         addParam (ParamInfo::choice ("carrier", "Carrier", { "Oscillator", "Noise", "Osc + Noise", "External" }, 0));
-        addParam (ParamInfo::knob ("tune", "Tune", -24.0f, 24.0f, -12.0f, "st"));
+        addParam (ParamInfo::knob ("tune", "Tune", -60.0f, 35.0f, -12.0f, "st"));
         addParam (ParamInfo::choice ("wave", "Wave", { "Saw", "Pulse" }, 0));
         addParam (ParamInfo::knob ("formant", "Formant", -1.0f, 1.0f, 0.0f, "oct"));
         addParam (ParamInfo::knob ("sens", "Sens", 0.0f, 4.0f, 1.5f));
@@ -818,9 +831,9 @@ public:
         for (int i = 0; i < kBands; ++i)
             addParam (ParamInfo::knob ("b" + juce::String (i + 1), "B" + juce::String (i + 1), 0.0f, 1.5f, 1.0f));
         addParam (ParamInfo::knob ("pw", "Width", 0.05f, 0.95f, 0.4f));
-        addParam (ParamInfo::knob ("shiftrate", "LFO Rate", 0.02f, 20.0f, 0.5f, "Hz", 1.5f));
+        addParam (ParamInfo::knob ("shiftrate", "LFO Rate", 0.05f, 500.0f, 0.5f, "Hz", 5.0f));
         addParam (ParamInfo::knob ("shiftamt", "LFO Amt", 0.0f, 1.0f, 0.0f));
-        addParam (ParamInfo::knob ("egdecay", "Decay", 0.01f, 5.0f, 0.6f, "s", 0.5f));
+        addParam (ParamInfo::knob ("egdecay", "Decay", 0.001f, 6.0f, 0.6f, "s", 0.5f));
         addParam (ParamInfo::choice ("vcamode", "VCA", { "On", "EG" }, 0));
         addParam (ParamInfo::choice ("hiss", "Bands 9/10", { "Buzz", "Hiss" }, 0));
         addParam (ParamInfo::toggle ("trigbtn", "Trigger", false));
@@ -851,7 +864,7 @@ public:
         const int numEv = collectMidi (ctx, n, events);
         int ev = 0;
 
-        static const float centres[kBands] = { 120, 190, 300, 470, 740, 1150, 1800, 2800, 4400, 6800 };
+        static const float centres[kBands] = { 230, 320, 560, 830, 1200, 1700, 2300, 3200, 4500, 5400 };
         const float sr = (float) sampleRate;
         const bool bankMode = p (Mode) > 0.5f;
         const int car = (int) p (Carrier);
@@ -1024,7 +1037,7 @@ public:
         k ("corrupt1", "Corrupt 1", 0.0f, 1.0f, 0.15f); k ("corrupt2", "Corrupt 2", 0.0f, 1.0f, 0.1f);
         k ("range1", "CV Range 1", 0.0f, 1.0f, 0.5f); k ("range2", "CV Range 2", 0.0f, 1.0f, 0.4f);
         k ("egmix", "EG Trig Mix", 0.0f, 1.0f, 0.5f);
-        addParam (ParamInfo::knob ("eg1decay", "EG1 Decay", 0.005f, 5.0f, 0.25f, "s", 0.3f));
+        addParam (ParamInfo::knob ("eg1decay", "EG1 Decay", 0.01f, 5.0f, 0.25f, "s", 0.3f));
         addParam (ParamInfo::knob ("eg2decay", "EG2 Decay", 0.01f, 5.0f, 0.4f, "s", 0.4f));
         addParam (ParamInfo::choice ("scale", "Scale", { "Off", "Chromatic", "Major", "Minor", "Pentatonic", "Whole Tone" }, 3));
         sw ("buf1", "Buffer 1"); sw ("buf2", "Buffer 2");
