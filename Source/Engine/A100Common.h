@@ -23,19 +23,21 @@ struct Unit : public Module
     PanelLayout panel;
     Abs a;
     float ox, oy, width;
+    float sc;            // halbe Panel-Pixel je Bildpunkt der Vorlage
+    float lab = 1.0f;    // Abstaende der Beschriftungen (bei 1U groessere Bildpunkt-Abstaende)
 
-    Unit (const char* id, const char* title, float x0, float y0, float w)
-        : Module (id), a (panel, std::max (4, (int) std::lround (w * 0.905f / 15.0f)), 2), ox (x0), oy (y0), width (w)
+    Unit (const char* id, const char* title, float x0, float y0, float w, float scale = 1.8095f)
+        : Module (id), a (panel, std::max (4, (int) std::lround (w * scale / 30.0f)), 2), ox (x0), oy (y0), width (w), sc (scale), lab (1.8095f / scale)
     {
         panel.dials = 2;
         // Breite auf ganze HP gerundet: Inhalt mittig setzen
-        ox -= ((float) panel.widthHp * 15.0f / 0.905f - w) * 0.5f;
-        text (x0 + w * 0.5f, y0 + 17.0f, title, w < 140.0f ? 6 : 8);
+        ox -= ((float) panel.widthHp * 30.0f / sc - w) * 0.5f;
+        text (x0 + w * 0.5f, y0 + 17.0f * lab, title, panel.widthHp < 9 ? 6 : 8);
     }
     const PanelLayout* customPanel() const override { return &panel; }
 
-    int X (float x) const { return (int) std::lround ((x - ox) * 1.8095f); }
-    int Y (float y) const { return (int) std::lround ((y - oy) * 1.8095f); }
+    int X (float x) const { return (int) std::lround ((x - ox) * sc); }
+    int Y (float y) const { return (int) std::lround ((y - oy) * sc); }
 
     void text (float x, float y, const char* t, int size = 6) { a.text (X (x), Y (y), t, size); }
     void line (float x0, float y0, float x1, float y1) { a.poly ({ X (x0), Y (y0), X (x1), Y (y1) }); }
@@ -44,8 +46,8 @@ struct Unit : public Module
                const char* label, const char* unit = "", float skew = 0.0f)
     {
         const int i = addParam (ParamInfo::knob (id, name, lo, hi, def, unit, skew));
-        a.knob (id, X (x), Y (y), (int) (d * 1.81f), kCap, kPtr);
-        if (label != nullptr) text (x, y + d * 0.5f + 7.0f, label, 5);
+        a.knob (id, X (x), Y (y), (int) (d * sc), kCap, kPtr);
+        if (label != nullptr) text (x, y + d * 0.5f + 7.0f * lab, label, 5);
         return i;
     }
     /** Regler 0..1 */
@@ -61,36 +63,36 @@ struct Unit : public Module
     int lever (const char* id, const char* name, juce::StringArray items, int def, float x, float y, const char* label = nullptr)
     {
         const int i = addParam (ParamInfo::choice (id, name, items, def));
-        a.lever (id, X (x), Y (y - 11.0f), Y (y + 11.0f), true);
-        if (label != nullptr) text (x, y + 20.0f, label, 5);
+        a.lever (id, X (x), Y (y) - 20, Y (y) + 20, true);
+        if (label != nullptr) text (x, y + 20.0f * lab, label, 5);
         return i;
     }
     int rot (const char* id, const char* name, juce::StringArray items, int def, float x, float y, float d, const char* label = nullptr)
     {
         const int i = addParam (ParamInfo::choice (id, name, items, def));
-        a.rotary (id, X (x), Y (y), (int) (d * 1.81f), kCap);
-        if (label != nullptr) text (x, y + d * 0.5f + 8.0f, label, 5);
+        a.rotary (id, X (x), Y (y), (int) (d * sc), kCap);
+        if (label != nullptr) text (x, y + d * 0.5f + 8.0f * lab, label, 5);
         return i;
     }
-    int button (const char* id, const char* name, float x, float y, const char* label = nullptr, bool momentary = false)
+    int button (const char* id, const char* name, float x, float y, const char* label = nullptr, bool momentary = false, int def = 0)
     {
-        const int i = addParam (ParamInfo::choice (id, name, { "Off", "On" }, 0));
+        const int i = addParam (ParamInfo::choice (id, name, { "Off", "On" }, def));
         a.button (id, X (x), Y (y), 40, momentary, kBlack);
-        if (label != nullptr) text (x, y + 18.0f, label, 5);
+        if (label != nullptr) text (x, y + 18.0f * lab, label, 5);
         return i;
     }
     int in (const char* id, const char* label, float x, float y)
     {
         const int i = addInput (id, label[0] != 0 ? label : id);
         a.in (id, X (x), Y (y));
-        if (label[0] != 0) text (x, y - 19.0f, label, 5);
+        if (label[0] != 0) text (x, y - 19.0f * lab, label, 5);
         return i;
     }
     int out (const char* id, const char* label, float x, float y)
     {
         const int i = addOutput (id, label[0] != 0 ? label : id);
         a.out (id, X (x), Y (y));
-        if (label[0] != 0) text (x, y - 19.0f, label, 5);
+        if (label[0] != 0) text (x, y - 19.0f * lab, label, 5);
         return i;
     }
     void led (float x, float y, const char* param = "", int value = 0) { a.dot (X (x), Y (y), 16, kRed, param, value); }
@@ -177,5 +179,11 @@ struct Line
 inline void addUnit (std::vector<ModuleType>& list, const char* id, const char* name, std::function<std::unique_ptr<Module>()> f)
 {
     list.push_back ({ id, name, "Modular 100", std::move (f) });
+}
+
+/** Flache 1U-Module (Kategorie bestimmt die Bauhoehe). */
+inline void addTile (std::vector<ModuleType>& list, const char* id, const char* name, std::function<std::unique_ptr<Module>()> f)
+{
+    list.push_back ({ id, name, "1U Tiles", std::move (f) });
 }
 } // namespace mod::a100
