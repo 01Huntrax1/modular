@@ -74,7 +74,7 @@ public:
         addInput ("link", "Link Freq"); addInput ("wid", "Width");
         addOutput ("sine", "Sine"); addOutput ("tri", "Tri"); addOutput ("saw", "Saw"); addOutput ("rect", "Rect");
         addOutput ("linkout", "Link Thru"); addOutput ("widout", "Width Thru");
-        addParam (ParamInfo::knob ("freq", "Frequency", -12.0f, 12.0f, 0.0f, "st"));
+        addParam (ParamInfo::knob ("freq", "Frequency", -24.0f, 24.0f, 0.0f, "st"));
         addParam (ParamInfo::choice ("range", "Range", { "LO", "32'", "16'", "8'", "4'", "2'" }, 3));
         addParam (ParamInfo::choice ("synctype", "Sync", { "Weak", "Off", "Strong" }, 1));
         Abs a (panel, 8, 3);
@@ -111,9 +111,11 @@ public:
             bool s = false;
             if (sync.rising (in (0)[i]) && st != 1) s = st == 2 || v.ph > 0.7;
             lp += (in (1)[i] - lp) * hpK;
-            const float cv = base + (in (1)[i] - lp) + in (2)[i] + in (3)[i];
+            // Link folgt 1 V/Okt, AC und DC Modulate wirken linear auf die Frequenz
+            const float cv = base + in (3)[i];
+            const float lin = std::max (0.0f, 1.0f + (in (1)[i] - lp) + in (2)[i]);
             float si, tr, sw, sq;
-            v.tick (octToHz (cv), sampleRate, hasWidth ? in (4)[i] : 0.5f, s, si, tr, sw, sq);
+            v.tick (octToHz (cv) * lin, sampleRate, hasWidth ? in (4)[i] : 0.5f, s, si, tr, sw, sq);
             const float ph = (float) v.ph;
             si = waves::moogSine (ph);
             tr = waves::moogTriangle (tr, ph);
@@ -352,7 +354,7 @@ public:
                 const bool b = ed[k + 4].rising (p (k));
                 if (t || b) next = k;
             }
-            if (ed[3].rising (in (3)[i])) next = (pos + 1) % 3;
+            if (ed[3].rising (in (3)[i])) next = (pos + 1) % (isConnected (6) ? 3 : 2);
             if (next >= 0) { pos = next; pg[pos].trigger (sampleRate); }
             for (int k = 0; k < 3; ++k) out (k)[i] = pg[k].process() ? 1.0f : 0.0f;
             out (3)[i] = out (4)[i] = in (4 + pos)[i];
@@ -520,7 +522,7 @@ public:
 
     void process (int n) override
     {
-        const float baseHz = 0.25f * std::pow (3.0f, p (PRange)) * std::pow (2.0f, (p (PVern) - 5.0f) / 3.0f);
+        const float baseHz = 0.2f * std::pow (2500.0f, p (PRange) / 5.0f) * std::pow (2.0f, (p (PVern) - 5.0f) / 5.0f);
         const bool timing = p (PTiming) > 0.5f;
         const float mult[3] = { (float) (1 << (int) p (PMultA)), (float) (1 << (int) p (PMultA + 1)), (float) (1 << (int) p (PMultA + 2)) };
         for (int i = 0; i < n; ++i)
@@ -540,7 +542,7 @@ public:
             }
             if (step) advance();
 
-            out (0)[i] = running && phase < 0.5 ? 1.0f : 0.0f;
+            out (0)[i] = running && phase < 0.9 ? 1.0f : 0.0f;
             for (int r = 0; r < 3; ++r)
             {
                 const float v = pos < 8 ? p (PRow + r * 8 + pos) * mult[r] : 0.0f;

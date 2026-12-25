@@ -188,20 +188,23 @@ public:
         a.text (114, 712, "904B", 10);
     }
     const PanelLayout* customPanel() const override { return &panel; }
-    void reset() override { f.reset(); }
+    void reset() override { f.reset(); g.reset(); }
     void process (int n) override
     {
-        const float base = p (1) > 0.5f ? expMap (p (0) / 10.0f, 200.0f, 20000.0f) : expMap (p (0) / 10.0f, 20.0f, 2000.0f);
+        const float base = p (1) > 0.5f ? expMap (p (0) / 10.0f, 10.0f, 50000.0f) : expMap (p (0) / 10.0f, 4.0f, 20000.0f);
         for (int i = 0; i < n; ++i)
         {
             const float cv = in (1)[i] + in (2)[i] + in (3)[i];
             float lp, bp, hp;
-            f.process (in (0)[i], clampv (base * std::exp2 (cv), 10.0f, 0.45f * (float) sampleRate), 0.7f, sampleRate, lp, bp, hp);
+            const float fc = clampv (base * std::exp2 (cv), 4.0f, 0.45f * (float) sampleRate);
+            float hp1;                                       // zwei Stufen = 24 dB/Okt
+            f.process (in (0)[i], fc, 0.54f, sampleRate, lp, bp, hp1);
+            g.process (hp1, fc, 1.31f, sampleRate, lp, bp, hp);
             out (0)[i] = hp;
         }
     }
 private:
-    PanelLayout panel; Svf f;
+    PanelLayout panel; Svf f, g;
 };
 
 // ---------------------------------------------------------------- 902 VCA (8 HP)
@@ -235,9 +238,8 @@ public:
         const bool ex = p (0) > 0.5f;
         for (int i = 0; i < n; ++i)
         {
-            float g = p (1) / 10.0f + in (2)[i] + in (3)[i] + in (4)[i];
-            g = clampv (g, 0.0f, 2.0f);
-            if (ex) g *= g;
+            const float knob = p (1) / 10.0f, cv = std::max (0.0f, in (2)[i] + in (3)[i] + in (4)[i]);
+            const float g = std::min (3.0f, ex ? 2.0f * knob * knob + cv * cv : 2.0f * knob + cv);
             const float x = (in (0)[i] - in (1)[i]) * g;
             out (0)[i] = -x;
             out (1)[i] = x;
@@ -255,10 +257,10 @@ public:
     {
         addInput ("gate", "S-Trig In");
         addOutput ("env", "Out");
-        addParam (ParamInfo::knob ("t1", "T1", 0.001f, 10.0f, 0.01f, "s", 0.5f));
-        addParam (ParamInfo::knob ("t2", "T2", 0.005f, 10.0f, 0.3f, "s", 0.8f));
+        addParam (ParamInfo::knob ("t1", "T1", 0.002f, 10.0f, 0.01f, "s", 0.5f));
+        addParam (ParamInfo::knob ("t2", "T2", 0.002f, 10.0f, 0.3f, "s", 0.8f));
         addParam (ParamInfo::knob ("esus", "E Sus", 0.0f, 1.0f, 0.6f));
-        addParam (ParamInfo::knob ("t3", "T3", 0.005f, 10.0f, 0.3f, "s", 0.8f));
+        addParam (ParamInfo::knob ("t3", "T3", 0.002f, 10.0f, 0.3f, "s", 0.8f));
         Abs a (panel, 8, 3);
         panel.dials = 2;
         a.text (120, 48, "ENVELOPE GENERATOR", 8);
@@ -467,7 +469,7 @@ public:
         addOutput ("neg1", "Out -"); addOutput ("neg2", "Out -");
         for (int k = 1; k <= 3; ++k) addOutput ("ma" + juce::String (k), "Out");
         for (int k = 1; k <= 3; ++k) addOutput ("mb" + juce::String (k), "Out");
-        for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("g" + juce::String (k), "Gain " + juce::String (k), 0.0f, 1.5f, k == 1 ? 1.0f : 0.0f));
+        for (int k = 1; k <= 4; ++k) addParam (ParamInfo::knob ("g" + juce::String (k), "Gain " + juce::String (k), 0.0f, 2.0f, k == 1 ? 1.0f : 0.0f));
         addParam (ParamInfo::knob ("master", "Master", 0.0f, 1.5f, 1.0f));
         Abs a (panel, 14, 3);
         panel.dials = 2;
@@ -500,7 +502,7 @@ public:
         {
             float s = 0.0f;
             for (int k = 0; k < 4; ++k) s += in (k)[i] * p (k);
-            s *= p (4);
+            s = clampv (s * p (4), -10.0f, 10.0f);   // Aussteuerungsgrenze wie am Pult
             out (0)[i] = s; out (1)[i] = s; out (2)[i] = -s; out (3)[i] = -s;
             for (int k = 0; k < 3; ++k) { out (4 + k)[i] = in (4)[i]; out (7 + k)[i] = in (5)[i]; }
         }
