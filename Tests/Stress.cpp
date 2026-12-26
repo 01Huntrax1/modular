@@ -6,7 +6,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#ifndef _WIN32
 #include <unistd.h>
+#endif
 
 using namespace mod;
 
@@ -72,7 +74,9 @@ int main (int argc, char** argv)
         patch.prepare (sr);
         const int noise = patch.addModule ("noise");
         const int out = patch.addModule ("output");
+#ifndef _WIN32
         alarm (90);      // Haenger wird als Absturz gemeldet
+#endif
         auto report = [&patch]
         {
             for (auto& mm : patch.getModules())
