@@ -75,6 +75,9 @@ add_library(ModularEngine STATIC
     Source/Engine/A100Sources.cpp
     Source/Engine/A100Control.cpp
     Source/Engine/TwistedModule.cpp
+    Source/Engine/DeviceSpace.cpp
+    Source/Engine/DeviceDrive.cpp
+    Source/Engine/DeviceSynths.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)

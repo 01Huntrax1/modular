@@ -43,6 +43,9 @@ void registerA100Filters (std::vector<ModuleType>&);
 void registerA100Sources (std::vector<ModuleType>&);
 void registerA100Control (std::vector<ModuleType>&);
 void registerTwistedModule (std::vector<ModuleType>&);
+void registerDeviceSpace (std::vector<ModuleType>&);
+void registerDeviceDrive (std::vector<ModuleType>&);
+void registerDeviceSynths (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class SamplerModule : public Module

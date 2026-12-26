@@ -29,6 +29,9 @@ const std::vector<ModuleType>& moduleTypes()
         registerA100Sources (list);
         registerA100Control (list);
         registerTwistedModule (list);
+        registerDeviceSpace (list);
+        registerDeviceDrive (list);
+        registerDeviceSynths (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)
