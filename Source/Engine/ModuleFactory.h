@@ -46,6 +46,7 @@ void registerTwistedModule (std::vector<ModuleType>&);
 void registerDeviceSpace (std::vector<ModuleType>&);
 void registerDeviceDrive (std::vector<ModuleType>&);
 void registerDeviceSynths (std::vector<ModuleType>&);
+void registerDevicePro (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class SamplerModule : public Module

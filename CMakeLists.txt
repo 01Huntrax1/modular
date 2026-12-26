@@ -78,6 +78,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceSpace.cpp
     Source/Engine/DeviceDrive.cpp
     Source/Engine/DeviceSynths.cpp
+    Source/Engine/DevicePro.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)

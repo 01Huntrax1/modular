@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "DialScales.h"
 #include "ModuleComponent.h"
@@ -214,8 +215,10 @@ public:
             g.setColour (Colours::black.withAlpha (0.5f));
             g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
             g.setColour (Colour (0xffb8ff9a));
-            g.setFont (FontOptions (Font::getDefaultMonospacedFontName(), r.getHeight() * 0.62f, Font::bold));
-            g.drawFittedText (module.displayText(), r.reduced (4.0f, 2.0f).toNearestInt(), Justification::centred, 1, 0.5f);
+            const String shown = module.displayText();
+            const int rows = 1 + (int) std::count (shown.toRawUTF8(), shown.toRawUTF8() + shown.getNumBytesAsUTF8(), '\n');
+            g.setFont (FontOptions (Font::getDefaultMonospacedFontName(), r.getHeight() * (rows > 1 ? 0.8f : 0.62f) / (float) rows, Font::bold));
+            g.drawFittedText (shown, r.reduced (4.0f, 2.0f).toNearestInt(), Justification::centred, rows, 0.5f);
         }
     }
 
