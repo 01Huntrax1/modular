@@ -373,6 +373,9 @@ inline float Modulator::Xmod<ALGORITHM_FOLD>(
   sum += x_2;
   sum += x_1 * x_2 * 0.25f;
   sum *= 0.02f + parameter;
+  // Lokale Aenderung: Ueberschwinger der Filter duerfen nicht hinter die Tabelle lesen.
+  if (sum > 2.29f) sum = 2.29f;
+  if (sum < -2.29f) sum = -2.29f;
   const float kScale = 2048.0f / ((1.0f + 1.0f + 0.25f) * 1.02f);
   return Interpolate(lut_bipolar_fold + 2048, sum, kScale);
 }

@@ -308,6 +308,46 @@ void testFeedbackCycle()
     CHECK (peak (r.L) > 0.1f);
 }
 
+void testNoInput()
+{
+    std::printf ("No-Input-Mixing\n");
+    // Schleife ohne jede Quelle: muss aus dem Grundrauschen anschwingen und begrenzt bleiben
+    Rig r;
+    const int amp = r.patch.addModule ("x_pro_arena");
+    r.patch.connect (amp, "outl", amp, "in");
+    const int out = r.patch.addModule ("output");
+    r.patch.connect (amp, "outl", out, "l");
+    r.patch.setParam (out, "level", 1.5f);
+    r.patch.setParam (out, "softclip", 0.0f);
+    r.patch.setParam (amp, "amptype", 3.0f);
+    r.patch.setParam (amp, "ampamt", 1.0f);
+    CHECK (r.patch.hasFeedback());
+    r.render (96000);
+    CHECK (allFinite (r.L));
+    CHECK (peak (r.L) > 0.05f);
+    CHECK (peak (r.L) <= 0.9f);
+    CHECK (r.patch.getModule (amp)->getFaults() == 0);
+    r.patch.disconnect (r.patch.getCables().front().id);
+    CHECK (! r.patch.hasFeedback());
+
+    // Delay bei hoher Abtastrate mit Modulation: frueher Zugriff hinter den Puffer
+    Patch p;
+    p.prepare (192000.0);
+    const int noise = p.addModule ("noise");
+    const int dly = p.addModule ("delay");
+    p.connect (noise, "white", dly, "in");
+    p.connect (noise, "white", dly, "time");
+    p.setParam (dly, "time", 1.0f);
+    std::vector<float> l (512), rr (512);
+    for (int b = 0; b < 2000; ++b)
+    {
+        ProcessContext c;
+        c.outL = l.data(); c.outR = rr.data();
+        c.sampleRate = 192000.0;
+        CHECK (p.process (c, 512));
+    }
+}
+
 void testSerialization()
 {
     std::printf ("Serialisierung\n");
@@ -1555,6 +1595,7 @@ int main()
     testDelay();
     testSequencer();
     testFeedbackCycle();
+    testNoInput();
     testSerialization();
     testPresetsRender();
     testAllModulesRobust();

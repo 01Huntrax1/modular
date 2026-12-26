@@ -23,8 +23,10 @@
 
 namespace mod
 {
-/** Interne Blockgroesse. Rueckkopplungskabel haben 1 Block Latenz (= 64 Samples). */
+/** Interne Blockgroesse (groesster Block, den ein Modul je sieht). */
 constexpr int kBlock = 64;
+/** Verzoegerung einer Rueckkopplung in Samples; mit Schleife rechnet der Patch in Bloecken dieser Groesse. */
+constexpr int kFeedback = 8;
 constexpr int kNumMacros = 8;
 
 using Buffer = std::array<float, kBlock>;
@@ -173,6 +175,8 @@ public:
     int findInput (const juce::String& id) const;
     int findOutput (const juce::String& id) const;
     bool isConnected (int inputIndex) const { return ! links[(size_t) inputIndex].empty(); }
+    /** Wie oft das Modul ungueltige Werte geliefert hat (es wird dann zurueckgesetzt). */
+    int getFaults() const { return faults.load (std::memory_order_relaxed); }
     /** Letzter berechneter Block eines Ausgangs (fuer Tests und Anzeigen). */
     const Buffer& getOutputBuffer (int i) const { return outBuf[(size_t) i]; }
 
@@ -222,11 +226,14 @@ private:
     }
 
     bool snapParams = true;
+    std::atomic<int> faults { 0 };
+    int recoverWait = 0;        // Samples bis zum naechsten erlaubten Zuruecksetzen
     std::vector<Port> inPorts, outPorts;
     std::vector<std::unique_ptr<ParamSlot>> params;
     std::vector<Buffer> outBuf;
     std::vector<Buffer> inScratch;
     std::vector<const float*> inPtr;
-    std::vector<std::vector<std::pair<Module*, int>>> links;   // pro Eingang: (Quelle, Ausgangsindex)
+    struct Source { Module* module; int port; const float* data; };
+    std::vector<std::vector<Source>> links;   // pro Eingang
 };
 } // namespace mod

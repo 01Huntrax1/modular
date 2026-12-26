@@ -39,6 +39,9 @@ extern const float lut_pitch_ratio_low[257];
 
 inline float SemitonesToRatio(float semitones) {
   float pitch = semitones + 128.0f;
+  // Lokale Aenderung: ausserhalb der Tabelle (auch NaN) nicht daneben lesen.
+  if (!(pitch >= 0.0f)) pitch = 0.0f;
+  if (pitch > 255.99f) pitch = 255.99f;
   MAKE_INTEGRAL_FRACTIONAL(pitch)
 
   return lut_pitch_ratio_high[pitch_integral] * \

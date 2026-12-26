@@ -1635,7 +1635,7 @@ void DigitalOscillator::RenderWaveLine(
   uint16_t scan = smoothed_parameter_;
   const uint8_t* wave_0 = wt_waves + wave_line[previous_parameter_[0] >> 9] * 129;
   const uint8_t* wave_1 = wt_waves + wave_line[scan >> 10] * 129;
-  const uint8_t* wave_2 = wt_waves + wave_line[(scan >> 10) + 1] * 129;
+  const uint8_t* wave_2 = wt_waves + wave_line[(scan >> 10) < 63 ? (scan >> 10) + 1 : 63] * 129;  // lokal: Index begrenzt
 
   uint16_t smooth_xfade = scan << 6;
   uint16_t rough_xfade = 0;

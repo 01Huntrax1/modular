@@ -153,8 +153,8 @@ public:
 
         plaits::Modulations mods = {};
         mods.engine = modelCv * 5.0f / 5.0f;
-        mods.note = pitch * 12.0f;
-        mods.frequency = fmCv * 5.0f * 6.0f;
+        mods.note = juce::jlimit (-60.0f, 60.0f, pitch * 12.0f);
+        mods.frequency = juce::jlimit (-60.0f, 60.0f, fmCv * 5.0f * 6.0f);
         mods.harmonics = hCv * 5.0f / 5.0f;
         mods.timbre = tCv * 5.0f / 8.0f;
         mods.morph = mCv * 5.0f / 8.0f;
@@ -493,7 +493,7 @@ public:
 
         rings::PerformanceState perf;
         const bool pitchPatched = isConnected (InPitch);
-        perf.note = pitchPatched ? 12.0f * chunkMean (in (InPitch), n) : 0.0f;
+        perf.note = pitchPatched ? juce::jlimit (-48.0f, 60.0f, 12.0f * chunkMean (in (InPitch), n)) : 0.0f;
         float transpose = p (Freq);
         if (pitchPatched) transpose = std::round (transpose);
         perf.tonic = 12.0f + juce::jlimit (0.0f, 60.0f, transpose);
@@ -689,6 +689,9 @@ public:
             q->reverb = p (Reverb);
             float* tgt[4] = { &q->dry_wet, &q->stereo_spread, &q->feedback, &q->reverb };
             *tgt[juce::jlimit (0, 3, target)] = juce::jlimit (0.0f, 1.0f, *tgt[juce::jlimit (0, 3, target)] + blendCv * 5.0f / 5.0f);
+            // Die Tabellen enden bei 1.0; genau dort wuerde dahinter gelesen
+            for (float* v : { &q->position, &q->size, &q->density, &q->texture, &q->dry_wet, &q->stereo_spread, &q->feedback, &q->reverb })
+                *v = juce::jlimit (0.0f, 0.999f, *v);
 
             proc->Process (input, output, kBlockSize);
             for (int k = 0; k < kBlockSize; ++k)
@@ -855,8 +858,8 @@ public:
         pt->space = juce::jlimit (0.0f, 2.0f, p (Space) + p (SpaceMod) * chunkMean (in (InSpace), n));
 
         elements::PerformanceState perf;
-        perf.note = 12.0f * chunkMean (in (InNote), n) + std::round (p (Coarse)) + p (Fine) + 69.0f;
-        perf.modulation = 3.3f * quartBipolar (p (FmAtt)) * 49.5f * chunkMean (in (InFm), n);
+        perf.note = juce::jlimit (0.0f, 127.0f, 12.0f * chunkMean (in (InNote), n) + std::round (p (Coarse)) + p (Fine) + 69.0f);
+        perf.modulation = juce::jlimit (-60.0f, 60.0f, 3.3f * quartBipolar (p (FmAtt)) * 49.5f * chunkMean (in (InFm), n));
         perf.gate = p (Play) > 0.5f || chunkMax (in (InGate), n) > 0.2f;
         perf.strength = juce::jlimit (0.0f, 1.0f, 1.0f - chunkMean (in (InStrength), n));
 
@@ -865,7 +868,11 @@ public:
         adapter.run (n, ins, outs, [&] (float* const* i, float* const* o)
         {
             float blow[kBlockSize], strike[kBlockSize], mainOut[kBlockSize], aux[kBlockSize];
-            for (int k = 0; k < kBlockSize; ++k) { blow[k] = i[0][k]; strike[k] = i[1][k]; }
+            for (int k = 0; k < kBlockSize; ++k)
+            {
+                blow[k] = juce::jlimit (-1.0f, 1.0f, i[0][k]);        // dienen auch als FM, muessen begrenzt sein
+                strike[k] = juce::jlimit (-1.0f, 1.0f, i[1][k]);
+            }
             part->Process (perf, blow, strike, mainOut, aux, kBlockSize);
             for (int k = 0; k < kBlockSize; ++k) { o[0][k] = mainOut[k]; o[1][k] = aux[k]; }
         });
@@ -966,7 +973,7 @@ public:
                 q->channel_drive[0] = juce::jlimit (0.0f, 1.0f, p (Level1) + l1);
                 q->channel_drive[1] = juce::jlimit (0.0f, 1.0f, p (Level2) + l2);
                 q->modulation_algorithm = juce::jlimit (0.0f, 1.0f, p (Algorithm) / 8.0f + alg);
-                q->modulation_parameter = juce::jlimit (0.0f, 1.0f, p (Timbre) + tim);
+                q->modulation_parameter = juce::jlimit (0.0f, 0.999f, p (Timbre) + tim);     // 1.0 liest hinter der Tabelle
                 q->frequency_shift_pot = p (Algorithm) / 8.0f;
                 q->frequency_shift_cv = juce::jlimit (-1.0f, 1.0f, alg);
                 q->phase_shift = q->modulation_algorithm;

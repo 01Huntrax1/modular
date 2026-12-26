@@ -44,7 +44,8 @@ inline float Interpolate(const float* table, float index, float size) {
   index *= size;
   MAKE_INTEGRAL_FRACTIONAL(index)
   float a = table[index_integral];
-  float b = table[index_integral + 1];
+  // Lokale Aenderung: genau auf dem letzten Eintrag (Regler auf 1.0) nicht dahinter lesen.
+  float b = index_fractional != 0.0f ? table[index_integral + 1] : a;
   return a + (b - a) * index_fractional;
 }
 

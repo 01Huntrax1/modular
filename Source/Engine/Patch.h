@@ -59,16 +59,31 @@ public:
     bool fromJson (const juce::String& json);
 
     double getSampleRate() const { return sampleRate; }
+    /** true, wenn mindestens ein Kabel eine Rueckkopplung schliesst. */
+    bool hasFeedback() const { return ! taps.empty(); }
 
 private:
+    /** Verzoegerungsstrecke eines rueckgekoppelten Ausgangs. */
+    struct Tap
+    {
+        Module* source = nullptr;
+        int port = 0, pos = 0;
+        std::array<float, kFeedback> ring {};
+        Buffer out {};
+    };
+
     void rebuild();
     void visit (Module* m, std::vector<int>& state, std::vector<Module*>& result);
+    void protectOutput (float* left, float* right, int n);
 
     mutable juce::CriticalSection lock;
     rack::Config rackConfig;
     std::vector<std::unique_ptr<Module>> modules;
     std::vector<Cable> cables;
     std::vector<Module*> order;
+    std::vector<std::unique_ptr<Tap>> taps;
+    juce::Random floorNoise { 4711 };
+    float dcIn[2] = {}, dcOut[2] = {};
     double sampleRate = 44100.0;
     int nextModuleId = 1, nextCableId = 1;
 };

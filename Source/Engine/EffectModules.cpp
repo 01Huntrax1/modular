@@ -61,9 +61,9 @@ public:
 
             float rp = (float) write - d;
             if (rp < 0.0f) rp += (float) size;
-            const int i0 = (int) rp;
+            const float frac = rp - std::floor (rp);
+            const int i0 = (int) rp % size;          // rp + size kann auf genau size gerundet werden
             const int i1 = (i0 + 1) % size;
-            const float frac = rp - (float) i0;
             const float wet = buffer[(size_t) i0] * (1.0f - frac) + buffer[(size_t) i1] * frac;
 
             lp += lpCoef * (wet - lp);

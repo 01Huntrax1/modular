@@ -103,6 +103,9 @@ if(MODULAR_BUILD_TESTS)
     target_link_libraries(ModularTests PRIVATE ModularEngine juce::juce_recommended_config_flags)
     add_test(NAME EngineTests COMMAND ModularTests)
 
+    add_executable(ModularStress Tests/Stress.cpp)
+    target_link_libraries(ModularStress PRIVATE ModularEngine juce::juce_recommended_config_flags)
+
     add_executable(ModularAudit Tests/Audit.cpp)
     target_link_libraries(ModularAudit PRIVATE ModularEngine juce::juce_recommended_config_flags)
 endif()

@@ -17,7 +17,27 @@ void Patch::prepare (double sr)
         m->prepare (sr);
         m->reset();
         m->snapParams = true;
+        m->recoverWait = 0;
     }
+    for (auto& t : taps) { t->ring = {}; t->out = {}; t->pos = 0; }
+    dcIn[0] = dcIn[1] = dcOut[0] = dcOut[1] = 0.0f;
+}
+
+// Nur bei Rueckkopplungen: Gleichspannung entfernen und Spitzen weich begrenzen
+void Patch::protectOutput (float* left, float* right, int n)
+{
+    const float r = 1.0f - 31.4f / (float) sampleRate;          // Hochpass bei ca. 5 Hz
+    float* ch[2] = { left, right };
+    for (int c = 0; c < 2; ++c)
+        for (int s = 0; s < n; ++s)
+        {
+            const float x = std::isfinite (ch[c][s]) ? juce::jlimit (-24.0f, 24.0f, ch[c][s]) : 0.0f;
+            const float y = x - dcIn[c] + r * dcOut[c];
+            dcIn[c] = x;
+            dcOut[c] = y;
+            const float a = std::abs (y);
+            ch[c][s] = a <= 0.7f ? y : std::copysign (0.7f + 0.2f * std::tanh ((a - 0.7f) * 5.0f), y);
+        }
 }
 
 // ---------------------------------------------------------------------------
@@ -29,10 +49,11 @@ bool Patch::process (const ProcessContext& host, int numSamples)
     if (! sl.isLocked())
         return false;
 
+    const int chunk = taps.empty() ? kBlock : kFeedback;
     int done = 0;
     while (done < numSamples)
     {
-        const int n = std::min (kBlock, numSamples - done);
+        const int n = std::min (chunk, numSamples - done);
 
         ProcessContext c = host;
         c.blockStart = host.blockStart + done;
@@ -46,6 +67,12 @@ bool Patch::process (const ProcessContext& host, int numSamples)
         std::fill (c.outL, c.outL + n, 0.0f);
         std::fill (c.outR, c.outR + n, 0.0f);
 
+        // Rueckkopplungen: Werte von vor kFeedback Samples bereitstellen, dazu ein leises
+        // Grundrauschen wie in analogen Schaltungen (ohne das schwingt eine stille Schleife nie an)
+        for (auto& t : taps)
+            for (int s = 0; s < n; ++s)
+                t->out[(size_t) s] = t->ring[(size_t) ((t->pos + s) % kFeedback)] + (floorNoise.nextFloat() - 0.5f) * 2.0e-4f;
+
         for (auto* m : order)
         {
             m->ctx = &c;
@@ -57,13 +84,10 @@ bool Patch::process (const ProcessContext& host, int numSamples)
                 if (l.size() > 1)
                 {
                     float* dst = m->inScratch[i].data();
-                    const float* first = l[0].first->outBuf[(size_t) l[0].second].data();
-                    for (int s = 0; s < n; ++s) dst[s] = first[s];
+                    for (int s = 0; s < n; ++s) dst[s] = l[0].data[s];
                     for (size_t k = 1; k < l.size(); ++k)
-                    {
-                        const float* src = l[k].first->outBuf[(size_t) l[k].second].data();
-                        for (int s = 0; s < n; ++s) dst[s] += src[s];
-                    }
+                        for (int s = 0; s < n; ++s) dst[s] += l[k].data[s];
+                    for (int s = 0; s < n; ++s) dst[s] = juce::jlimit (-12.0f, 12.0f, dst[s]);
                 }
             }
 
@@ -71,12 +95,39 @@ bool Patch::process (const ProcessContext& host, int numSamples)
             m->process (n);
 
             // Ausgaenge wie an den Versorgungsschienen begrenzen und ungueltige Werte verwerfen
+            bool fault = false;
             for (auto& buf : m->outBuf)
                 for (int s = 0; s < n; ++s)
                 {
                     const float v = buf[(size_t) s];
-                    buf[(size_t) s] = std::isfinite (v) ? juce::jlimit (-12.0f, 12.0f, v) : 0.0f;
+                    if (std::isfinite (v))
+                        buf[(size_t) s] = juce::jlimit (-12.0f, 12.0f, v);
+                    else
+                    {
+                        buf[(size_t) s] = 0.0f;
+                        fault = true;
+                    }
                 }
+
+            // Ungueltige Werte bleiben sonst in Filtern und Verzoegerungen haengen: Modul neu starten
+            m->recoverWait = std::max (0, m->recoverWait - n);
+            if (fault)
+            {
+                m->faults.fetch_add (1, std::memory_order_relaxed);
+                if (m->recoverWait == 0)
+                {
+                    m->reset();
+                    m->recoverWait = (int) (0.25 * sampleRate);
+                }
+            }
+        }
+
+        for (auto& t : taps)
+        {
+            const auto& src = t->source->outBuf[(size_t) t->port];
+            for (int s = 0; s < n; ++s)
+                t->ring[(size_t) ((t->pos + s) % kFeedback)] = src[(size_t) s];
+            t->pos = (t->pos + n) % kFeedback;
         }
 
         // Schutz vor NaN/Inf, die sonst Lautsprecher und Hoerer gefaehrden
@@ -85,6 +136,8 @@ bool Patch::process (const ProcessContext& host, int numSamples)
             if (! std::isfinite (c.outL[s])) c.outL[s] = 0.0f;
             if (! std::isfinite (c.outR[s])) c.outR[s] = 0.0f;
         }
+        if (! taps.empty())
+            protectOutput (c.outL, c.outR, n);
 
         done += n;
     }
@@ -180,6 +233,7 @@ void Patch::clear()
     cables.clear();
     modules.clear();
     order.clear();
+    taps.clear();
     nextModuleId = 1;
     nextCableId = 1;
     rackConfig = {};
@@ -215,12 +269,33 @@ void Patch::visit (Module* m, std::vector<int>& state, std::vector<Module*>& res
     while (modules[idx].get() != m) ++idx;
 
     if (state[idx] != 0)
-        return;            // bereits besucht oder gerade im Besuch (Rueckkopplung)
+        return;
 
     state[idx] = 1;
     for (auto& l : m->links)
         for (auto& src : l)
-            visit (src.first, state, result);
+        {
+            size_t from = 0;
+            while (modules[from].get() != src.module) ++from;
+
+            if (state[from] != 1)
+            {
+                visit (src.module, state, result);
+                continue;
+            }
+            // Quelle ist gerade selbst im Besuch: dieses Kabel schliesst eine Schleife
+            Tap* tap = nullptr;
+            for (auto& t : taps)
+                if (t->source == src.module && t->port == src.port) tap = t.get();
+            if (tap == nullptr)
+            {
+                taps.push_back (std::make_unique<Tap>());
+                tap = taps.back().get();
+                tap->source = src.module;
+                tap->port = src.port;
+            }
+            src.data = tap->out.data();
+        }
     state[idx] = 2;
     result.push_back (m);
 }
@@ -242,20 +317,21 @@ void Patch::rebuild()
         auto* s = getModule (c.srcModule);
         auto* d = getModule (c.dstModule);
         if (s != nullptr && d != nullptr)
-            d->links[(size_t) c.dstPort].push_back ({ s, c.srcPort });
+            d->links[(size_t) c.dstPort].push_back ({ s, c.srcPort, s->outBuf[(size_t) c.srcPort].data() });
     }
 
-    for (auto& m : modules)
-        for (size_t i = 0; i < m->inPorts.size(); ++i)
-            if (m->links[i].size() == 1)
-                m->inPtr[i] = m->links[i][0].first->outBuf[(size_t) m->links[i][0].second].data();
-
+    taps.clear();
     std::vector<int> state (modules.size(), 0);
     std::vector<Module*> result;
     result.reserve (modules.size());
     for (auto& m : modules)
         visit (m.get(), state, result);
     order = std::move (result);
+
+    for (auto& m : modules)
+        for (size_t i = 0; i < m->inPorts.size(); ++i)
+            if (m->links[i].size() == 1)
+                m->inPtr[i] = m->links[i][0].data;
 }
 
 // ---------------------------------------------------------------------------

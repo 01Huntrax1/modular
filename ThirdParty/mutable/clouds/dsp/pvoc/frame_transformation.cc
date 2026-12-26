@@ -123,8 +123,9 @@ void FrameTransformation::SetPhases(
   uint32_t* synthesis_phase = (uint32_t*) &destination[fft_size_ >> 1];
   for (int32_t i = 0; i < size_; ++i) {
     synthesis_phase[i] = phases_[i];
-    phases_[i] += static_cast<uint16_t>(
-        static_cast<float>(phases_delta_[i]) * pitch_ratio);
+    // Lokale Aenderung: Phase ueber uint32 wandeln (Ueberlauf ist hier gewollt).
+    phases_[i] += static_cast<uint16_t>(static_cast<uint32_t>(
+        static_cast<float>(phases_delta_[i]) * pitch_ratio));
   }
   float r = phase_randomization;
   r = (r - 0.05f) * 1.06f;

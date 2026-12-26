@@ -152,7 +152,8 @@ class FmOscillator {
   }
   
   inline float SineFm(uint32_t phase, float fm) const {
-    phase += static_cast<uint32_t>(fm * 2147483648.0f);
+    // Lokale Aenderung: negative Werte ueber int64 wandeln (sonst undefiniert, auf ARM abweichend).
+    phase += static_cast<uint32_t>(static_cast<int64_t>(fm * 2147483648.0f));
     uint32_t integral = phase >> 20;
     float fractional = static_cast<float>(phase << 12) / 4294967296.0f;
     float a = lut_sine[integral];
