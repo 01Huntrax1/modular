@@ -460,7 +460,7 @@ private:
 void NeutronModule::buildPanel()
 {
     // Koordinaten im Raster 1462 x 464, Anordnung wie beim Vorbild
-    constexpr float sc = 760.0f / 464.0f;
+    static constexpr float sc = 760.0f / 464.0f;
     auto X = [] (float v) { return (int) std::lround (v * sc); };
     panels::Abs a (panel, (int) std::lround (1462.0f * sc / 30.0f), 3);
     panel.light = false;
