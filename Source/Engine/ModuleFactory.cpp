@@ -34,6 +34,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerDeviceSynths (list);
         registerDevicePro (list);
         registerDeviceSeq (list);
+        registerDeviceKeys (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)

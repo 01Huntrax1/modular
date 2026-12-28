@@ -80,6 +80,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceSynths.cpp
     Source/Engine/DevicePro.cpp
     Source/Engine/DeviceSeq.cpp
+    Source/Engine/DeviceKeys.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)

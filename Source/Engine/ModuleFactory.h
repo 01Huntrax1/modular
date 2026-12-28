@@ -48,6 +48,7 @@ void registerDeviceDrive (std::vector<ModuleType>&);
 void registerDeviceSynths (std::vector<ModuleType>&);
 void registerDevicePro (std::vector<ModuleType>&);
 void registerDeviceSeq (std::vector<ModuleType>&);
+void registerDeviceKeys (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class SamplerModule : public Module
