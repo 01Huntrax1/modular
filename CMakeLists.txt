@@ -88,6 +88,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceGrand.cpp
     Source/Engine/DeviceCoast.cpp
     Source/Engine/DeviceBeast.cpp
+    Source/Engine/DeviceFlight.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
