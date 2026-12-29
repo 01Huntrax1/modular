@@ -51,6 +51,7 @@ void registerDeviceSeq (std::vector<ModuleType>&);
 void registerDeviceKeys (std::vector<ModuleType>&);
 void registerDeviceFxStr (std::vector<ModuleType>&);
 void registerDeviceEuro (std::vector<ModuleType>&);
+void registerDeviceDice (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class SamplerModule : public Module
