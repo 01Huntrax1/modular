@@ -85,6 +85,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceEuro.cpp
     Source/Engine/DeviceDice.cpp
     Source/Engine/DeviceCoins.cpp
+    Source/Engine/DeviceGrand.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
