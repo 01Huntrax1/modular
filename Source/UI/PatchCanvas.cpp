@@ -97,7 +97,7 @@ mod::rack::Config PatchCanvas::rackConfig() const { return processor.getPatch().
 int PatchCanvas::rowWidth() const
 {
     const int hp = rackConfig().hp;
-    return hp > 0 ? hp * ModuleComponent::hp : jmax (minW, 1500);
+    return hp > 0 ? hp * ModuleComponent::hp : jmax (minW, 252 * ModuleComponent::hp);
 }
 
 int PatchCanvas::rowAtPoint (int y) const
@@ -269,7 +269,7 @@ PopupMenu PatchCanvas::rackMenu (int row)
 
     PopupMenu width;
     width.addItem ("Automatisch", true, config.hp == 0, act ([] (PatchCanvas& c) { c.setRackWidth (0); }));
-    for (int hp : { 84, 104, 126, 168, 208 })
+    for (int hp : { 84, 104, 126, 168, 208, 252, 336, 420, 504 })
         width.addItem (String (hp) + " HP", true, config.hp == hp, act ([hp] (PatchCanvas& c) { c.setRackWidth (hp); }));
     menu.addSubMenu ("Rack-Breite", width);
     return menu;

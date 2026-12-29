@@ -345,7 +345,7 @@ rack::Config readRack (const juce::var& v)
     const auto r = v.getProperty ("rack", {});
     if (auto* rows = r.getProperty ("rows", {}).getArray())
     {
-        c.hp = juce::jlimit (0, 400, (int) r.getProperty ("hp", 0));
+        c.hp = juce::jlimit (0, 600, (int) r.getProperty ("hp", 0));
         for (auto& u : *rows)
             if (c.rows.size() < 32)
                 c.rows.push_back ((int) u <= 1 ? 1 : ((int) u >= 5 ? 5 : 3));
