@@ -41,6 +41,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerDeviceCoins (list);
         registerDeviceGrand (list);
         registerDeviceCoast (list);
+        registerDeviceBeast (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)

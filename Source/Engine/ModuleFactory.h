@@ -55,6 +55,7 @@ void registerDeviceDice (std::vector<ModuleType>&);
 void registerDeviceCoins (std::vector<ModuleType>&);
 void registerDeviceGrand (std::vector<ModuleType>&);
 void registerDeviceCoast (std::vector<ModuleType>&);
+void registerDeviceBeast (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class SamplerModule : public Module
