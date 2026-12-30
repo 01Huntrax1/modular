@@ -103,6 +103,8 @@ add_library(ModularEngine STATIC
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
+# MSVC kennt M_PI sonst nicht (Valley, Surge)
+target_compile_definitions(ModularEngine PRIVATE _USE_MATH_DEFINES)
 target_link_libraries(ModularEngine
     PUBLIC
         juce::juce_core
