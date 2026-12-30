@@ -90,6 +90,8 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceBeast.cpp
     Source/Engine/DeviceFlight.cpp
     Source/Engine/DeviceStudio500.cpp
+    Source/Engine/DeviceStomp.cpp
+    Source/Engine/DeviceAcid.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
