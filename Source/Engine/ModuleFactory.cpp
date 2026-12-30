@@ -47,6 +47,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerDeviceStudio500 (list);
         registerDeviceStomp (list);
         registerDeviceAcid (list);
+        registerDeviceVcvOpen (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)

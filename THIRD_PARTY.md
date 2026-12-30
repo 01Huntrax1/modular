@@ -17,3 +17,11 @@ table (undefined behaviour in the original that crashes with `-O2`); the extra v
 
 "Mutable Instruments" is a registered trademark of its owner. As requested by the author's guidelines for derivative
 works, the modules carry generic names here.
+
+## Valley Plateau (ThirdParty/valley)
+Quelle: https://github.com/ValleyAudio/ValleyRackFree (Commit 86f02e43), GPL-3.0-or-later, (c) Dale Johnson.
+Unveraendert uebernommen (nur DSP, keine Grafik).
+
+## Befaco
+Even VCO, Rampage, A x B + C, Mixer, Slew Limiter und Dual Attenuverter sind nach https://github.com/VCVRack/Befaco
+(GPL-3.0-or-later) in Source/Engine/DeviceVcvOpen.cpp neu geschrieben. Keine Grafik uebernommen.

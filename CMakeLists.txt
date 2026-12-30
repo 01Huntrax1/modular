@@ -92,6 +92,10 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceStudio500.cpp
     Source/Engine/DeviceStomp.cpp
     Source/Engine/DeviceAcid.cpp
+    Source/Engine/DeviceVcvOpen.cpp
+    ThirdParty/valley/Plateau/Dattorro.cpp
+    ThirdParty/valley/dsp/filters/OnePoleFilters.cpp
+    ThirdParty/valley/utilities/Utilities.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)

@@ -60,6 +60,7 @@ void registerDeviceFlight (std::vector<ModuleType>&);
 void registerDeviceStudio500 (std::vector<ModuleType>&);
 void registerDeviceStomp (std::vector<ModuleType>&);
 void registerDeviceAcid (std::vector<ModuleType>&);
+void registerDeviceVcvOpen (std::vector<ModuleType>&);
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
 class SamplerModule : public Module
