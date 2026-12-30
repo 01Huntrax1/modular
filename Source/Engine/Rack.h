@@ -5,10 +5,13 @@
 #include <vector>
 
 /*  Gehaeuse-Geometrie: Reihen mit 1U, 3U oder 5U Hoehe. Ein Modul passt nur in eine Reihe seiner Hoehe.
+    Reihenart 4 ist der 500er-Rahmen fuer Kassetten.
     Alle Masse in Rack-Pixeln (3 Pixel je Millimeter, 1 HP = 15 px). */
 namespace mod::rack
 {
 inline constexpr int railH = 16;
+inline constexpr int k500 = 4;          // Reihenart "500er-Rahmen": so hoch wie 3U, feste Steckplaetze
+inline constexpr int slot500 = 120;     // ein Steckplatz = 8 HP (38 mm)
 
 inline int moduleHeight (int units) { return units <= 1 ? 127 : (units >= 5 ? 633 : 380); }
 inline int pitch (int units) { return moduleHeight (units) + 2 * railH; }

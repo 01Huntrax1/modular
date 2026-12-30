@@ -131,7 +131,9 @@ Point<int> PatchCanvas::findSpot (ModuleComponent* moving, Point<int> desired, c
     const int w = moving->rackWidth();
     const bool tooWide = w > rowWidth();   // passt in keine Reihe: links beginnen und ueberstehen
     const int maxX = tooWide ? 0 : ((rowWidth() - w) / MC::hp) * MC::hp;
-    const int x0 = jlimit (0, maxX, (int) std::lround ((double) desired.x / MC::hp) * MC::hp);
+    // 500er-Kassetten rasten nur in ganze Steckplaetze ein
+    const int grid = moving->getModule().rackUnits == mod::rack::k500 ? mod::rack::slot500 : MC::hp;
+    const int x0 = jlimit (0, maxX, (int) std::lround ((double) desired.x / grid) * grid);
 
     for (int row : mod::rack::rowsNear (rows, moving->getModule().rackUnits, (float) desired.y))
     {
@@ -146,7 +148,7 @@ Point<int> PatchCanvas::findSpot (ModuleComponent* moving, Point<int> desired, c
 
         // 5U-Breiten liegen nicht immer im HP-Raster: auch direkt an die Nachbarn anlegen
         std::vector<int> candidates;
-        for (int x = 0; x <= maxX; x += MC::hp) candidates.push_back (x);
+        for (int x = 0; x <= maxX; x += grid) candidates.push_back (x);
         for (auto* o : obstacles)
             if (o != moving && o->rackPosition().y == y)
                 for (int x : { o->rackBounds().getRight(), o->rackPosition().x - w })
@@ -245,9 +247,9 @@ PopupMenu PatchCanvas::rackMenu (int row)
     if (row >= 0 && row < count)
     {
         PopupMenu height, above, below;
-        for (int u : { 1, 3, 5 })
+        for (int u : { 1, 3, mod::rack::k500, 5 })
         {
-            const String name = String (u) + "U";
+            const String name = u == mod::rack::k500 ? String (CharPointer_UTF8 ("500er-Rahmen")) : String (u) + "U";
             height.addItem (name, true, config.rows[(size_t) row] == u, act ([row, u] (PatchCanvas& c) { c.setRackRowUnits (row, u); }));
             above.addItem (name, act ([row, u] (PatchCanvas& c) { c.addRackRow (u, row); }));
             below.addItem (name, act ([row, u] (PatchCanvas& c) { c.addRackRow (u, row + 1); }));
@@ -261,8 +263,8 @@ PopupMenu PatchCanvas::rackMenu (int row)
     }
     else
     {
-        for (int u : { 1, 3, 5 })
-            menu.addItem (String (u) + "U-Reihe anbauen", act ([count, u] (PatchCanvas& c) { c.addRackRow (u, count); }));
+        for (int u : { 1, 3, mod::rack::k500, 5 })
+            menu.addItem ((u == mod::rack::k500 ? String (CharPointer_UTF8 ("500er-Rahmen anbauen")) : String (u) + "U-Reihe anbauen"), act ([count, u] (PatchCanvas& c) { c.addRackRow (u, count); }));
         menu.addItem ("Unterste Reihe entfernen", count > 1, false, act ([count] (PatchCanvas& c) { c.removeRackRow (count - 1); }));
         menu.addSeparator();
     }
@@ -459,12 +461,24 @@ void PatchCanvas::paint (Graphics& g)
                 g.fillEllipse ((float) x - 3.5f, (float) rail + 4.5f, 7.0f, 7.0f);
             }
         }
+        // 500er-Rahmen: Steckplaetze mit Fuehrungen, Steckleiste und Nummer
+        if (units == mod::rack::k500)
+            for (int x = 0, slot = 1; x + mod::rack::slot500 <= width; x += mod::rack::slot500, ++slot)
+            {
+                g.setColour (Colour (0xff121214));
+                g.fillRect (x + 2, top + MC::railH + 4, mod::rack::slot500 - 4, height - 2 * MC::railH - 8);
+                g.setColour (Colour (0xff6d5a2a));
+                g.fillRect (x + 42, top + height - MC::railH - 40, 36, 12);
+                g.setColour (Colour (0xff55555c));
+                g.setFont (FontOptions (22.0f, Font::bold));
+                g.drawText (String (slot), x, top + height / 2 - 14, mod::rack::slot500, 28, Justification::centred);
+            }
         // Reihenhoehe am rechten Ende der oberen Schiene
         g.setColour (Colour (0xff26262a));
         g.fillRoundedRectangle ((float) width - 36.0f, (float) top + 1.0f, 30.0f, (float) MC::railH - 3.0f, 3.0f);
         g.setColour (Colour (0xffeeeef2));
         g.setFont (FontOptions (11.0f, Font::bold));
-        g.drawText (String (units) + "U", width - 36, top, 30, MC::railH - 1, Justification::centred);
+        g.drawText (units == mod::rack::k500 ? String ("500") : String (units) + "U", width - 36, top, 30, MC::railH - 1, Justification::centred);
         top += height;
     }
 }

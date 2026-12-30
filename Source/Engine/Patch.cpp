@@ -348,7 +348,7 @@ rack::Config readRack (const juce::var& v)
         c.hp = juce::jlimit (0, 600, (int) r.getProperty ("hp", 0));
         for (auto& u : *rows)
             if (c.rows.size() < 32)
-                c.rows.push_back ((int) u <= 1 ? 1 : ((int) u >= 5 ? 5 : 3));
+                c.rows.push_back ((int) u <= 1 ? 1 : ((int) u >= 5 ? 5 : ((int) u == rack::k500 ? rack::k500 : 3)));
     }
     return c;
 }
