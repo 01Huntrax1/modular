@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.22)
 
 project(ModularSynth VERSION 0.1.0 LANGUAGES C CXX)
 
+# Surge baut mit statischer MSVC-Laufzeit; alle Teile muessen dieselbe benutzen.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -105,6 +108,9 @@ add_library(ModularEngine STATIC
 target_include_directories(ModularEngine PUBLIC Source)
 # MSVC kennt M_PI sonst nicht (Valley, Surge)
 target_compile_definitions(ModularEngine PRIVATE _USE_MATH_DEFINES)
+if(MSVC)
+    target_compile_options(ModularEngine PRIVATE /Zc:__cplusplus /bigobj)
+endif()
 target_link_libraries(ModularEngine
     PUBLIC
         juce::juce_core
