@@ -56,7 +56,10 @@ set(SURGE_SKIP_STANDALONE TRUE CACHE BOOL "" FORCE)
 set(SURGE_COMPILE_BLOCK_SIZE 8 CACHE STRING "" FORCE)
 set(SURGE_JUCE_PATH ${SHIM} CACHE PATH "" FORCE)
 
+# CMake 4 lehnt die alte Mindestversion von libsamplerate sonst ab.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 add_subdirectory(${SURGE_DIR} surge EXCLUDE_FROM_ALL)
+unset(CMAKE_POLICY_VERSION_MINIMUM)
 if(MSVC)
     target_compile_options(surge-common PRIVATE /w /bigobj)
 else()
