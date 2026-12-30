@@ -100,6 +100,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceAcid.cpp
     Source/Engine/DeviceVcvOpen.cpp
     Source/Engine/DeviceSurge.cpp
+    Source/Engine/DeviceConsole.cpp
     ThirdParty/valley/Plateau/Dattorro.cpp
     ThirdParty/valley/dsp/filters/OnePoleFilters.cpp
     ThirdParty/valley/utilities/Utilities.cpp

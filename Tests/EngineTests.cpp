@@ -1150,6 +1150,40 @@ void testStudio()
     }
 }
 
+void testDesk32()
+{
+    std::printf ("Mischpult 32x8\n");
+    Rig r;
+    const int src = r.patch.addModule ("atten");
+    r.patch.setParam (src, "off1", 0.25f);
+    const int d = r.patch.addModule ("x_desk32");
+    r.patch.setParam (d, "eqin1", 0.0f);
+    r.patch.connect (src, "out1", d, "in1");
+
+    // Trim und Fader auf 0 dB: Gleichspannung kommt mit Mittenpan (-3 dB) auf L-R an
+    r.render (4800);
+    CHECK (std::abs (lastOut (r, d, "outl") - 0.25f * 0.7071f) < 1e-3f);
+    CHECK (std::abs (lastOut (r, d, "direct1") - 0.25f) < 1e-3f);
+    CHECK (std::abs (lastOut (r, d, "sub_out1")) < 1e-5f);
+
+    // nur auf Subgruppe 1 (Pan ganz links) statt L-R
+    r.patch.setParam (d, "to4_1", 0.0f);
+    r.patch.setParam (d, "to0_1", 1.0f);
+    r.patch.setParam (d, "pan1", 0.0f);
+    r.render (4800);
+    CHECK (std::abs (lastOut (r, d, "sub_out1") - 0.25f) < 1e-3f);
+    CHECK (std::abs (lastOut (r, d, "outl") - 0.25f) < 1e-3f);    // Subgruppe 1 liegt links auf L-R
+    CHECK (std::abs (lastOut (r, d, "outr")) < 1e-4f);
+
+    // Mute nimmt auch den Direct Out weg; Aux pre-Fader bleibt
+    r.patch.setParam (d, "pre1", 1.0f);
+    r.patch.setParam (d, "auxa1", 0.7f);
+    r.patch.setParam (d, "mute1", 1.0f);
+    r.render (4800);
+    CHECK (std::abs (lastOut (r, d, "direct1")) < 1e-4f);
+    CHECK (std::abs (lastOut (r, d, "aux1send") - 0.25f) < 2e-3f);
+}
+
 void testFaceModules()
 {
     std::printf ("Creme-, schwarze und silberne Module\n");
@@ -1613,6 +1647,7 @@ int main()
     testWaveShapes();
     testStarve();
     testStudio();
+    testDesk32();
     testRack();
     testFaceModules();
     testRetiredModules();
