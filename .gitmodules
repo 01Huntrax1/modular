@@ -1,0 +1,3 @@
+[submodule "ThirdParty/surge"]
+	path = ThirdParty/surge
+	url = https://github.com/surge-synthesizer/surge.git

@@ -25,3 +25,11 @@ Unveraendert uebernommen (nur DSP, keine Grafik).
 ## Befaco
 Even VCO, Rampage, A x B + C, Mixer, Slew Limiter und Dual Attenuverter sind nach https://github.com/VCVRack/Befaco
 (GPL-3.0-or-later) in Source/Engine/DeviceVcvOpen.cpp neu geschrieben. Keine Grafik uebernommen.
+
+## Surge XT
+Quelle: https://github.com/surge-synthesizer/surge (Submodul ThirdParty/surge), GPL-3.0-or-later, (c) Surge Synth Team.
+Original-Engine fuer die Module der Kategorie "Surge XT" samt einigen Wavetables; die Frontplatten sind eigene.
+Die Module entsprechen denen aus https://github.com/surge-synthesizer/surge-rack.
+cmake/Surge.cmake aendert beim Konfigurieren wenige Zeilen im Submodul (zweiter juce_dsp-Alias, CLAP,
+Konsolenmeldung, Tabellengrenze im BBD-Modell). Surge bringt weitere Bibliotheken unter eigenen Lizenzen mit
+(siehe deren Verzeichnisse).

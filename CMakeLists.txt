@@ -43,6 +43,9 @@ endif()
 # ---------------------------------------------------------------------------
 # Engine: Modul-System, Patch-Graph und DSP-Module (ohne GUI)
 # ---------------------------------------------------------------------------
+include(cmake/Surge.cmake)
+include(cmake/SurgeWt.cmake)
+
 add_library(ModularEngine STATIC
     Source/Engine/Module.cpp
     Source/Engine/Patch.cpp
@@ -93,6 +96,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceStomp.cpp
     Source/Engine/DeviceAcid.cpp
     Source/Engine/DeviceVcvOpen.cpp
+    Source/Engine/DeviceSurge.cpp
     ThirdParty/valley/Plateau/Dattorro.cpp
     ThirdParty/valley/dsp/filters/OnePoleFilters.cpp
     ThirdParty/valley/utilities/Utilities.cpp
@@ -105,6 +109,10 @@ target_link_libraries(ModularEngine
         juce::juce_audio_basics
         MutableDsp
     PRIVATE
+        surge-common
+        SurgeWavetables
+        juce::juce_dsp
+        juce::juce_audio_formats
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 target_compile_definitions(ModularEngine PUBLIC

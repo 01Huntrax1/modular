@@ -41,6 +41,8 @@ sudo apt install libasound2-dev libx11-dev libxext-dev libxrandr-dev libxinerama
 ```
 
 ```
+# einmalig: Surge XT samt Unterbibliotheken holen
+git submodule update --init --recursive
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ctest --test-dir build        # Engine-Tests
