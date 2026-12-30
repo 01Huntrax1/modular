@@ -502,6 +502,245 @@ private:
     Bq split;
     float env = 0.0f, pk = 0.0f;
 };
+/** Vierbandiger Konsolen-EQ mit zwei Kennlinien ("Braun" weicher, +-15 dB; "Schwarz" enger, +-18 dB). */
+class ConsoleEq : public Cassette
+{
+public:
+    ConsoleEq() : Cassette ("x500_eeq", "K-EQ 611", "4 BAND CONSOLE", kSil)
+    {
+        static const char* id[4] = { "hf", "hmf", "lmf", "lf" };
+        static const char* nm[4] = { "HF", "HMF", "LMF", "LF" };
+        static const uint32_t col[4] = { kRd, kGn, kBl, kOr };
+        for (int b = 0; b < 4; ++b)
+        {
+            const float y = 122.0f + 118.0f * (float) b;
+            const juce::String i (id[b]), n (nm[b]);
+            pG[b] = kn ((i + "_gain").toRawUTF8(), (n + " Gain").toRawUTF8(), 0.5f, 62, y + 24, nm[b], col[b], 44);
+            pF[b] = kn ((i + "_freq").toRawUTF8(), (n + " Frequency").toRawUTF8(), 0.5f, 178, y + 24, "FREQ", kSil, 44);
+            if (b == 1 || b == 2)
+                pQ[b] = kn ((i + "_q").toRawUTF8(), (n + " Q").toRawUTF8(), 0.4f, 120, y + 66, "Q", col[b], 40);
+            else
+            {
+                pQ[b] = btn ((i + "_bell").toRawUTF8(), (n + " Bell").toRawUTF8(), 120, y + 66, 32, kWht, false);
+                text (120, y + 92, "BELL", 3);
+            }
+        }
+        pBlk = btn ("black", "Black (Schwarz/Braun)", 200, 580, 32, kBlk, false); text (200, 605, "BLK", 3);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { for (auto& f : bq) f.reset(); pk = 0.0f; }
+    void process (int n) override
+    {
+        const bool black = on (pBlk);
+        const float range = black ? 36.0f : 30.0f;
+        static const float lo[4] = { 1500.0f, 600.0f, 200.0f, 30.0f }, span[4] = { 16000.0f / 1500.0f, 7000.0f / 600.0f, 2500.0f / 200.0f, 450.0f / 30.0f };
+        for (int b = 0; b < 4; ++b)
+        {
+            const float g = (p (pG[b]) - 0.5f) * range;
+            const float f = lo[b] * std::pow (span[b], p (pF[b]));
+            if (b == 1 || b == 2)
+            {
+                float q = 0.4f * std::pow (10.0f, p (pQ[b]));
+                if (black) q *= 1.0f + std::abs (g) / 18.0f;       // bei grossem Hub schmaler
+                bq[b].peak (f, q, g, sampleRate);
+            }
+            else if (on (pQ[b]))
+                bq[b].peak (f, black ? 1.3f : 0.9f, g, sampleRate);
+            else
+                bq[b].shelf (f, g, b == 0, sampleRate);
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            const float dry = sig (iIn, i);
+            float x = dry;
+            for (auto& f : bq) x = f.process (x);
+            emit (i, dry, x, pk);
+        }
+        shownPeak.store (pk);
+    }
+private:
+    int pG[4], pF[4], pQ[4], pBlk;
+    Bq bq[4];
+    float pk = 0.0f;
+};
+
+/** Vorverstaerker mit mischbarer zweiter/dritter Harmonischer und 18-dB-Hochpass. */
+class DrivePre : public Cassette
+{
+public:
+    DrivePre() : Cassette ("x500_vhd", "D-PRE 512", "VARIABLE DRIVE", kRd)
+    {
+        pGain = kn ("gain", "Input Gain", 0.15f, 170, 160, "GAIN", kRd, 70);
+        pDrv = kn ("drive", "Drive (2. - 3. Harmonische)", 0.5f, 66, 250, "2nd  3rd", kBlk, 62);
+        pTrim = kn ("trim", "Trim", 0.5f, 66, 350, "TRIM", kSil, 62);
+        pHp = kn ("hpf", "High Pass Frequenz", 0.25f, 170, 345, "HPF Hz", kBlk, 70);
+        const char* id[6] = { "vhd", "hpf_in", "hiz", "phantom", "phase", "pad" };
+        const char* nm[6] = { "VHD IN", "HPF IN", "Hi-Z", "+48V", "PHASE", "PAD" };
+        static const float x[6] = { 170, 66, 66, 170, 66, 170 }, y[6] = { 250, 440, 505, 505, 570, 570 };
+        for (int k_ = 0; k_ < 6; ++k_)
+        {
+            pSw[k_] = btn (id[k_], nm[k_], x[k_], y[k_], 36, k_ == 3 ? kRd : kWht, false);
+            text (x[k_], y[k_] + 27, nm[k_], 3);
+        }
+        led (150, 440, 16, kGn, "@sig", 1); led (185, 440, 16, kRd, "@clip", 1); text (168, 464, "SIGNAL", 3);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { hp.reset(); z = 0.0f; dcIn = dcOut = lpz = 0.0f; pk = 0.0f; }
+    void process (int n) override
+    {
+        const float f = 15.0f * std::pow (500.0f / 15.0f, p (pHp));
+        highpass (hp, f, sampleRate);
+        const float k1 = onePole (f, sampleRate), kDc = onePole (10.0f, sampleRate), kLoad = onePole (9000.0f, sampleRate);
+        // 20 dB Mikrofonverstaerkung entsprechen hier Pegel 1 : 1
+        const float g = db2lin (p (pGain) * 55.0f - (on (pSw[5]) ? 20.0f : 0.0f));
+        const float trim = db2lin ((p (pTrim) - 0.5f) * 40.0f);
+        const float mix = p (pDrv), amt = 0.1f + 0.6f * p (pGain);
+        for (int i = 0; i < n; ++i)
+        {
+            const float dry = sig (iIn, i);
+            float x = dry * g * (on (pSw[4]) ? -1.0f : 1.0f);
+            if (on (pSw[2])) x *= 1.12f;                                  // Hi-Z: etwas mehr Pegel, volle Hoehen
+            else { lpz += (x - lpz) * std::min (1.0f, kLoad * 2.5f); x = lpz; }
+            if (on (pSw[1]))
+            {
+                x = hp.process (x);
+                z += (x - z) * k1; x -= z;                                // dritte Flanke
+            }
+            if (on (pSw[0]))
+            {
+                const float c = clampv (x, -1.5f, 1.5f);
+                const float second = c * c * 0.5f, third = -(c * c * c) * 0.33f;
+                x += amt * ((1.0f - mix) * second + mix * third);
+                const float y = x - dcIn + (1.0f - kDc) * dcOut;
+                dcIn = x; dcOut = y; x = y;
+            }
+            x = std::tanh (x * 0.8f) * 1.25f;                             // Aussteuerungsgrenze
+            emit (i, dry, x * trim, pk);
+        }
+        shownPeak.store (pk);
+    }
+private:
+    int pGain, pDrv, pTrim, pHp, pSw[6];
+    Bq hp;
+    float z = 0.0f, dcIn = 0.0f, dcOut = 0.0f, lpz = 0.0f, pk = 0.0f;
+};
+
+/** Kompakter Kanalzug: Vorverstaerker, Hochpass 75 Hz, Zweiband-EQ, Ein-Knopf-Kompressor. */
+class MiniStrip : public Cassette
+{
+public:
+    MiniStrip() : Cassette ("x500_six", "KANAL 6", "PRE - EQ - COMP", kGn)
+    {
+        pGain = kn ("gain", "Input Gain", 0.05f, 176, 138, "GAIN", kRd, 52);
+        const char* id[3] = { "phantom", "phase", "hpf" };
+        const char* nm[3] = { "48V", "PHASE", "HPF 75" };
+        for (int k_ = 0; k_ < 3; ++k_)
+        {
+            pIn[k_] = btn (id[k_], nm[k_], 42.0f + 52.0f * (float) k_, 204, 28, k_ == 0 ? kRd : kWht, false);
+            text (42.0f + 52.0f * (float) k_, 228, nm[k_], 3);
+        }
+        static const uint32_t mc[5] = { kRd, kYl, kGn, kGn, kGn };
+        for (int k_ = 0; k_ < 5; ++k_) led (40, 118.0f + 14.0f * (float) k_, 10, mc[k_], ("@m" + juce::String (4 - k_)).toRawUTF8(), 1);
+        pHf = kn ("hf", "HF Gain", 0.5f, 66, 275, "HF", kBl, 52); pHfB = btn ("hf_bell", "HF Bell", 170, 275, 28, kWht, false); text (170, 298, "BELL", 3);
+        pLf = kn ("lf", "LF Gain", 0.5f, 66, 350, "LF", kBl, 52); pLfB = btn ("lf_bell", "LF Bell", 170, 350, 28, kWht, false); text (170, 373, "BELL", 3);
+        pEq = btn ("eq_in", "EQ IN", 120, 395, 28, kOr, false); text (162, 397, "EQ IN", 3);
+        pThr = kn ("threshold", "Threshold", 0.6f, 66, 460, "THRESH", kGn, 60);
+        pComp = btn ("comp_in", "COMP IN", 170, 440, 28, kGn, false); text (170, 463, "CMP IN", 3);
+        for (int k_ = 0; k_ < 3; ++k_) led (146.0f + 24.0f * (float) k_, 490, 11, kYl, ("@gr" + juce::String (2 + 4 * k_)).toRawUTF8(), 1);
+        text (170, 508, "GR", 3);
+        iLine = ji ("line", "Line In (Front)", 70, 560, "LINE", -30);
+        pHiz = btn ("hiz", "Hi-Z", 170, 560, 28, kWht, false); text (170, 583, "Hi-Z", 3);
+    }
+    int panelState (const juce::String& key) const override
+    {
+        if (key.startsWith ("@m"))
+        {
+            static const float limit[5] = { -36.0f, -24.0f, -12.0f, -6.0f, -1.0f };
+            return lin2db (shownPeak.load()) > limit[juce::jlimit (0, 4, key.substring (2).getIntValue())] ? 1 : 0;
+        }
+        return Cassette::panelState (key);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { hp.reset(); hf.reset(); lf.reset(); env = 0.0f; pk = 0.0f; }
+    void process (int n) override
+    {
+        highpass (hp, 75.0f, sampleRate);
+        const float gh = (p (pHf) - 0.5f) * 30.0f, gl = (p (pLf) - 0.5f) * 30.0f;
+        if (on (pHfB)) hf.peak (5000.0f, 0.8f, gh, sampleRate); else hf.shelf (3500.0f, gh, true, sampleRate);
+        if (on (pLfB)) lf.peak (200.0f, 0.8f, gl, sampleRate); else lf.shelf (90.0f, gl, false, sampleRate);
+        const float g = db2lin (-3.0f + p (pGain) * 66.0f);
+        const float thr = -30.0f + 30.0f * p (pThr);            // entspricht -20 ... +10 dBu am Geraet
+        const float att = onePole (20.0f, sampleRate), rel = onePole (2.0f, sampleRate);
+        float most = 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            const float dry = sig (iIn, i);
+            float x = isConnected (iLine) ? sig (iLine, i) * (on (pHiz) ? 1.12f : 1.0f) : dry;
+            x = std::tanh (x * g * (on (pIn[1]) ? -1.0f : 1.0f) * 0.8f) * 1.25f;
+            if (on (pIn[2])) x = hp.process (x);
+            if (on (pEq)) x = lf.process (hf.process (x));
+            if (on (pComp))
+            {
+                const float lvl = std::abs (x);
+                env += (lvl - env) * (lvl > env ? att : rel);
+                const float over = std::max (0.0f, lin2db (env) - thr);
+                const float gr = over * 0.66f;                               // etwa 3 : 1
+                most = std::max (most, gr);
+                x *= db2lin (-gr + std::max (0.0f, -thr) * 0.33f);           // Aufholverstaerkung
+            }
+            emit (i, dry, x, pk);
+        }
+        shownPeak.store (pk);
+        shownGr.store (most);
+    }
+private:
+    int pGain, pIn[3], pHf, pHfB, pLf, pLfB, pEq, pThr, pComp, iLine, pHiz;
+    Bq hp, hf, lf;
+    float env = 0.0f, pk = 0.0f;
+};
+
+/** Pegelunabhaengiger Transientenformer: Differenz je zweier Huellkurven. */
+class Transient : public Cassette
+{
+public:
+    Transient() : Cassette ("x500_tdx", "TRANSIENT 1502", "SHAPER", kWht)
+    {
+        pAtt = kn ("attack", "Attack", 0.5f, 120, 172, "ATTACK", kBlk, 90);
+        pSus = kn ("sustain", "Sustain", 0.5f, 120, 290, "SUSTAIN", kBlk, 90);
+        pMix = kn ("mix", "Mix", 1.0f, 120, 408, "MIX", kBlk, 90);
+        pOut = kn ("output", "Output", 1.0f, 120, 526, "OUTPUT", kBlk, 90);
+        led (206, 610, 15, kGn, "@sig", 1); text (206, 634, "SIG", 3);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { af = as = sf = ss = 0.0f; gain = 1.0f; pk = 0.0f; }
+    void process (int n) override
+    {
+        const float up = onePole (1000.0f, sampleRate), slowUp = onePole (12.0f, sampleRate), down = onePole (5.0f, sampleRate);
+        const float fastDown = onePole (30.0f, sampleRate), slowDown = onePole (1.5f, sampleRate), smooth = onePole (600.0f, sampleRate);
+        const float att = (p (pAtt) - 0.5f) * 30.0f, sus = (p (pSus) - 0.5f) * 48.0f;
+        const float outG = db2lin (-24.0f * (1.0f - p (pOut))), mix = p (pMix);
+        for (int i = 0; i < n; ++i)
+        {
+            const float dry = sig (iIn, i);
+            const float x = std::abs (dry);
+            // Attack: schneller gegen traegen Anstieg bei gleichem Abfall
+            af += (x - af) * (x > af ? up : down);
+            as += (x - as) * (x > as ? slowUp : down);
+            // Sustain: langsamer gegen schnellen Abfall bei gleichem Anstieg
+            sf += (x - sf) * (x > sf ? up : fastDown);
+            ss += (x - ss) * (x > ss ? up : slowDown);
+            const float dAtt = x > 1e-4f ? clampv (lin2db (af) - lin2db (as), 0.0f, 12.0f) / 12.0f : 0.0f;
+            const float dSus = ss > 1e-3f ? clampv (lin2db (ss) - lin2db (sf), 0.0f, 12.0f) / 12.0f : 0.0f;
+            gain += (db2lin (att * dAtt + sus * dSus) - gain) * smooth;
+            const float wet = sat (dry * gain);
+            emit (i, dry, (dry + (wet - dry) * mix) * outG, pk);
+        }
+        shownPeak.store (pk);
+    }
+private:
+    int pAtt, pSus, pMix, pOut;
+    float af = 0.0f, as = 0.0f, sf = 0.0f, ss = 0.0f, gain = 1.0f, pk = 0.0f;
+};
 } // namespace
 
 void registerDeviceStudio500 (std::vector<ModuleType>& list)
@@ -514,5 +753,9 @@ void registerDeviceStudio500 (std::vector<ModuleType>& list)
     more::addType<Gate> (list, "x500_gate", "500 Gate GATE 505", "500er");
     more::addType<Saturator> (list, "x500_sat", "500 Saettigung SAT 506", "500er");
     more::addType<DeEsser> (list, "x500_dess", "500 De-Esser DESS 507", "500er");
+    more::addType<ConsoleEq> (list, "x500_eeq", "K-EQ 611 Konsolen-EQ", "500er");
+    more::addType<DrivePre> (list, "x500_vhd", "D-PRE 512 Drive-Preamp", "500er");
+    more::addType<MiniStrip> (list, "x500_six", "Kanal 6 Kanalzug", "500er");
+    more::addType<Transient> (list, "x500_tdx", "Transient 1502 Shaper", "500er");
 }
 } // namespace mod
