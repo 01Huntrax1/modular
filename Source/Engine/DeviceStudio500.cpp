@@ -590,7 +590,7 @@ public:
     {
         const float f = 15.0f * std::pow (500.0f / 15.0f, p (pHp));
         highpass (hp, f, sampleRate);
-        const float k1 = onePole (f, sampleRate), kDc = onePole (10.0f, sampleRate), kLoad = onePole (9000.0f, sampleRate);
+        const float k1 = onePole (1000.0f / (kTwoPi * f), sampleRate), kDc = onePole (16.0f, sampleRate), kLoad = onePole (0.012f, sampleRate);
         // 20 dB Mikrofonverstaerkung entsprechen hier Pegel 1 : 1
         const float g = db2lin (p (pGain) * 55.0f - (on (pSw[5]) ? 20.0f : 0.0f));
         const float trim = db2lin ((p (pTrim) - 0.5f) * 40.0f);
@@ -600,7 +600,7 @@ public:
             const float dry = sig (iIn, i);
             float x = dry * g * (on (pSw[4]) ? -1.0f : 1.0f);
             if (on (pSw[2])) x *= 1.12f;                                  // Hi-Z: etwas mehr Pegel, volle Hoehen
-            else { lpz += (x - lpz) * std::min (1.0f, kLoad * 2.5f); x = lpz; }
+            else { lpz += (x - lpz) * kLoad; x = lpz; }
             if (on (pSw[1]))
             {
                 x = hp.process (x);
@@ -670,7 +670,7 @@ public:
         if (on (pLfB)) lf.peak (200.0f, 0.8f, gl, sampleRate); else lf.shelf (90.0f, gl, false, sampleRate);
         const float g = db2lin (-3.0f + p (pGain) * 66.0f);
         const float thr = -30.0f + 30.0f * p (pThr);            // entspricht -20 ... +10 dBu am Geraet
-        const float att = onePole (20.0f, sampleRate), rel = onePole (2.0f, sampleRate);
+        const float att = onePole (8.0f, sampleRate), rel = onePole (150.0f, sampleRate);          // Zeiten in ms
         float most = 0.0f;
         for (int i = 0; i < n; ++i)
         {
@@ -715,8 +715,9 @@ public:
     void reset() override { af = as = sf = ss = 0.0f; gain = 1.0f; pk = 0.0f; }
     void process (int n) override
     {
-        const float up = onePole (1000.0f, sampleRate), slowUp = onePole (12.0f, sampleRate), down = onePole (5.0f, sampleRate);
-        const float fastDown = onePole (30.0f, sampleRate), slowDown = onePole (1.5f, sampleRate), smooth = onePole (600.0f, sampleRate);
+        // Zeiten in ms
+        const float up = onePole (0.2f, sampleRate), slowUp = onePole (15.0f, sampleRate), down = onePole (80.0f, sampleRate);
+        const float fastDown = onePole (15.0f, sampleRate), slowDown = onePole (250.0f, sampleRate), smooth = onePole (0.5f, sampleRate);
         const float att = (p (pAtt) - 0.5f) * 30.0f, sus = (p (pSus) - 0.5f) * 48.0f;
         const float outG = db2lin (-24.0f * (1.0f - p (pOut))), mix = p (pMix);
         for (int i = 0; i < n; ++i)
