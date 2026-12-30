@@ -388,7 +388,8 @@ void testPresetsRender()
         CHECK (finite);
         CHECK (pk < 4.0f);
 
-        const bool needsAudio = preset.name != "Empty (Output only)" && preset.name != "Audio FX Chain";
+        const bool needsAudio = preset.name != "Empty (Output only)" && preset.name != "Audio FX Chain"
+                             && preset.name != "Effekt: Audio durchschleifen";   // ohne Eingang still
         if (needsAudio)
             CHECK (pk > 0.01f);
     }
@@ -1184,6 +1185,33 @@ void testDesk32()
     CHECK (std::abs (lastOut (r, d, "aux1send") - 0.25f) < 2e-3f);
 }
 
+void testDeskParts()
+{
+    std::printf ("Pult in Einzelteilen\n");
+    Rig r;
+    const int src = r.patch.addModule ("atten");
+    r.patch.setParam (src, "off1", 0.25f);
+    const int a = r.patch.addModule ("x_ds_strip");
+    const int b = r.patch.addModule ("x_ds_strip");
+    const int m = r.patch.addModule ("x_ds_master");
+    for (int strip : { a, b })
+    {
+        r.patch.setParam (strip, "eqin", 0.0f);
+        r.patch.connect (src, "out1", strip, "in");
+    }
+    r.patch.connect (a, "l", b, "c_l");      // Kette: zwei Zuege summieren
+    r.patch.connect (b, "l", m, "l");
+    r.render (4800);
+    CHECK (std::abs (lastOut (r, m, "outl") - 0.5f * 0.7071f) < 2e-3f);
+
+    // Solo am zweiten Zug: die Abhoere bekommt nur diesen
+    r.patch.setParam (b, "solo", 1.0f);
+    for (auto* port : { "sl", "sr", "sg" }) r.patch.connect (b, port, m, port);
+    r.patch.setParam (m, "room", 0.7f);
+    r.render (4800);
+    CHECK (std::abs (lastOut (r, m, "monl") - 0.25f * 0.7071f) < 2e-3f);
+}
+
 void testFaceModules()
 {
     std::printf ("Creme-, schwarze und silberne Module\n");
@@ -1648,6 +1676,7 @@ int main()
     testStarve();
     testStudio();
     testDesk32();
+    testDeskParts();
     testRack();
     testFaceModules();
     testRetiredModules();

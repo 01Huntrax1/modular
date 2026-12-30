@@ -5,14 +5,17 @@ using namespace juce;
 
 ModularProcessor::ModularProcessor()
     : AudioProcessor (BusesProperties()
-                          .withInput ("Input", AudioChannelSet::stereo(), false)
+                          .withInput ("Input", AudioChannelSet::stereo(), JucePlugin_IsSynth == 0)
                           .withOutput ("Output", AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "STATE", createLayout())
 {
     for (int i = 0; i < mod::kNumMacros; ++i)
         macroParams[(size_t) i] = apvts.getRawParameterValue ("macro" + String (i + 1));
 
-    // Startpatch
+    // Startpatch; das Effekt-Plugin beginnt mit durchgeschleiftem Eingang (letztes Preset)
+   #if ! JucePlugin_IsSynth
+    currentProgram = getNumPrograms() - 1;
+   #endif
     mod::factoryPresets()[(size_t) currentProgram].build (patch);
     compactNext = true;
 }

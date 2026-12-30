@@ -49,3 +49,11 @@ jobs:
         with:
           name: ModularSynth-Standalone-${{ runner.os }}
           path: build/ModularSynth_artefacts/Release/Standalone/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModularFX-VST3-${{ runner.os }}
+          path: build/ModularFX_artefacts/Release/VST3/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ModularFX-Standalone-${{ runner.os }}
+          path: build/ModularFX_artefacts/Release/Standalone/

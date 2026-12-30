@@ -27,6 +27,17 @@ void buildEmpty (Patch& p)
     b.add ("output", c4, r0);
 }
 
+/** Startpatch des Effekt-Plugins: Eingang direkt auf den Ausgang. */
+void buildEffect (Patch& p)
+{
+    p.clear();
+    Builder b { p };
+    const int in = b.add ("audioin", c0, r0);
+    const int out = b.add ("output", c4, r0);
+    b.wire (in, "l", out, "l");
+    b.wire (in, "r", out, "r");
+}
+
 void buildWestCoast (Patch& p)
 {
     p.clear();
@@ -140,6 +151,7 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Subharmonix Polyrhythm", buildSubharmonix },
         { "Labyrinx Generative", buildLabyrinx },
         { "Spectravoice Filter Bank", buildSpectravoice },
+        { "Effekt: Audio durchschleifen", buildEffect }
     };
     return presets;
 }

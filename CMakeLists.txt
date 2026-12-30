@@ -157,38 +157,44 @@ if(MODULAR_BUILD_PLUGIN)
         list(APPEND MODULAR_FORMATS Standalone)
     endif()
 
-    juce_add_plugin(ModularSynth
-        COMPANY_NAME "01Huntrax1"
-        PLUGIN_MANUFACTURER_CODE Hntx
-        PLUGIN_CODE Mdlr
-        IS_SYNTH TRUE
-        NEEDS_MIDI_INPUT TRUE
-        NEEDS_MIDI_OUTPUT FALSE
-        EDITOR_WANTS_KEYBOARD_FOCUS TRUE
-        COPY_PLUGIN_AFTER_BUILD FALSE
-        VST3_CATEGORIES Instrument Synth
-        FORMATS ${MODULAR_FORMATS}
-        PRODUCT_NAME "Modular Synth")
+    # Zwei Plugins aus denselben Quellen: das Instrument und ein Effekt mit Audioeingang.
+    function(modular_add_plugin target code synth category product)
+        juce_add_plugin(${target}
+            COMPANY_NAME "01Huntrax1"
+            PLUGIN_MANUFACTURER_CODE Hntx
+            PLUGIN_CODE ${code}
+            IS_SYNTH ${synth}
+            NEEDS_MIDI_INPUT TRUE
+            NEEDS_MIDI_OUTPUT FALSE
+            EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+            COPY_PLUGIN_AFTER_BUILD FALSE
+            VST3_CATEGORIES ${category}
+            FORMATS ${MODULAR_FORMATS}
+            PRODUCT_NAME "${product}")
 
-    target_sources(ModularSynth PRIVATE
-        Source/Plugin/PluginProcessor.cpp
-        Source/UI/ModularEditor.cpp
-        Source/UI/PatchCanvas.cpp
-        Source/UI/ModuleComponent.cpp
-        Source/UI/ModuleBrowser.cpp)
+        target_sources(${target} PRIVATE
+            Source/Plugin/PluginProcessor.cpp
+            Source/UI/ModularEditor.cpp
+            Source/UI/PatchCanvas.cpp
+            Source/UI/ModuleComponent.cpp
+            Source/UI/ModuleBrowser.cpp)
 
-    target_compile_definitions(ModularSynth PUBLIC
-        JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
-        JUCE_VST3_CAN_REPLACE_VST2=0)
+        target_compile_definitions(${target} PUBLIC
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+            JUCE_VST3_CAN_REPLACE_VST2=0)
 
-    target_link_libraries(ModularSynth
-        PRIVATE
-            ModularEngine
-            juce::juce_audio_utils
-        PUBLIC
-            juce::juce_recommended_config_flags
-            juce::juce_recommended_warning_flags)
+        target_link_libraries(${target}
+            PRIVATE
+                ModularEngine
+                juce::juce_audio_utils
+            PUBLIC
+                juce::juce_recommended_config_flags
+                juce::juce_recommended_warning_flags)
+    endfunction()
+
+    modular_add_plugin(ModularSynth Mdlr TRUE "Instrument;Synth" "Modular Synth")
+    modular_add_plugin(ModularFX Mdfx FALSE "Fx" "Modular FX")
 
     if(MODULAR_BUILD_TESTS)
         add_executable(ModularRender Tests/Render.cpp)
