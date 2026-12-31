@@ -74,8 +74,6 @@ inline juce::String dialScale (const juce::String& type, const juce::String& par
     if (type.startsWith ("x_sweep"))
     {
         const auto tail = param.startsWithChar ('c') && param != "cutf" ? param.substring (2) : param;
-        if (tail == "sat") return "CLAS|NEUR|CIRC";
-        if (tail == "quality") return "ECO|NORM|HIGH";
         if (tail == "hmg" || tail == "lmg" || tail == "lo" || tail == "hi") return "-15|U|+15";
         if (tail == "hmf") return "500|1k|3k|5k|18k";
         if (tail == "lmf") return "45|220|250|350|3k";

@@ -73,6 +73,9 @@ public:
     SweepBase (const char* id, int channels, float viewW) : Panel (id, viewW, 760, 3), count (channels), strip ((size_t) channels)
     {
         face (0xff2c2d31, 0xff1a1b1e, true);
+        a.plate (4, 4, X (viewW) - 4, 64);             // Titelleiste
+        panel.plateTop = 0xff55565c;
+        panel.plateBottom = 0xff36373c;
     }
 
     int panelState (const juce::String& key) const override
@@ -230,38 +233,58 @@ protected:
 
     int kn (const juce::String& id, const juce::String& name, float def, float x, float y, float d, uint32_t cap)
     { return k (id.toRawUTF8(), name.toRawUTF8(), def, u (x), v (y), u (d), nullptr, cap); }
-    int key_ (const juce::String& id, const juce::String& name, const char* label, float x, float y, uint32_t cap, int def = 0)
+    /** Eckige Taste (w/h in Bildschirmpunkten). */
+    int key_ (const juce::String& id, const juce::String& name, const char* label, float x, float y, uint32_t cap, int def = 0,
+              int w = 22, int h = 13)
     {
-        const int i = push (id.toRawUTF8(), name.toRawUTF8(), { "Off", "On" }, def, u (x), v (y), 30.0f, cap, 6);
-        text (u (x), v (y) - 24.0f, label, 5);
+        const int i = addParam (ParamInfo::choice (id, name, { "Off", "On" }, def));
+        place (id, x, y, w, h, 11, cap);
+        if (label[0] != 0) text (u (x), v (y) - (float) h - 8.0f, label, 7);
         return i;
     }
-    void label (float x, float y, const char* t, int size = 5) { text (u (x), v (y), t, size); }
+    int stepper (const juce::String& id, const juce::String& name, juce::StringArray items, float x, float y, int w, uint32_t colour)
+    {
+        const int i = addParam (ParamInfo::choice (id, name, items, 0));
+        place (id, x, y, w, 13, 12, colour);
+        return i;
+    }
+    void place (const juce::String& id, float x, float y, int w, int h, int style, uint32_t cap)
+    {
+        a.add (Abs::K::Param, id, X (u (x)) / 2 - w / 2, X (v (y)) / 2 - h / 2, w, h, style, cap);
+    }
+    void label (float x, float y, const char* t, int size = 7) { text (u (x), v (y), t, size); }
     void rule (float x0, float y0, float x1, float y1) { line (u (x0), v (y0), u (x1), v (y1)); }
 
     int scaleFader (const juce::String& id, const juce::String& name, float x)
     {
         static const char* mark[] = { "10", "5", "U", "5", "10", "20", "30", "40", "60", "oo" };
         static const float at[] = { 233, 263, 293, 323, 353, 383, 413, 443, 460, 487 };
-        for (int i = 0; i < 10; ++i) label (x - 18.0f, at[i], mark[i], 3);
+        for (int i = 0; i < 10; ++i)
+        {
+            label (x - 21.0f, at[i], mark[i], 6);
+            rule (x - 13.0f, at[i], x - 8.0f, at[i]);
+            rule (x + 8.0f, at[i], x + 15.0f, at[i]);
+        }
+        for (float y = 243.0f; y < 480.0f; y += 10.0f) rule (x + 8.0f, y, x + 12.0f, y);
+        label (x - 21.0f, 220, "dB", 6);
         return fader (id.toRawUTF8(), name.toRawUTF8(), 0.75f, u (x), v (225), v (505), kSil);
     }
 
     void globals (float o)
     {
-        label (o + 46, 126, "TRIM");
+        label (o + 46, 124, "TRIM");
         pTrim = kn ("trim", "Trim", 0.5f, o + 46, 150, 30, kSil);
         label (o + 46, 212, "CONSOLE"); label (o + 46, 221, "NOISE");
         pNoise = kn ("noise", "Console Noise", 0.0f, o + 46, 245, 30, kBlk);
         label (o + 46, 320, "CONSOLE"); label (o + 46, 329, "AGE");
         pAge = kn ("age", "Console Age", 0.0f, o + 46, 353, 30, kBlk);
-        pGain2 = key_ ("gain2", "Gain x2", "GAIN X2", o + 48, 440, kOr);
-        pFreq2 = key_ ("freq2", "Freq x2", "FREQ X2", o + 48, 547, kOr);
+        pGain2 = key_ ("gain2", "Gain x2", "GAIN X2", o + 48, 442, kOr, 0, 26, 14);
+        pFreq2 = key_ ("freq2", "Freq x2", "FREQ X2", o + 48, 549, kOr, 0, 26, 14);
         rule (o + 14, 585, o + 76, 585);
         label (o + 46, 601, "LOWCUT"); label (o + 46, 610, "FREQ");
         pCutF = kn ("cutf", "Low Cut Frequenz", 0.683f, o + 46, 637, 30, kBlk);
-        label (o + 46, 663, "QUALITY", 3);
-        pQuality = rot ("quality", "Quality", { "ECO", "NORM", "HIGH" }, 0, u (o + 46), v (692), u (20), kBlk);
+        label (o + 46, 663, "QUALITY", 7);
+        pQuality = stepper ("quality", "Quality", { "ECO", "NORM", "HIGH" }, o + 46, 677, 46, 0xff7ee8a0);
     }
 
     void channel (int i, float o, const juce::String& pre, const juce::String& nm)
@@ -269,21 +292,32 @@ protected:
         auto& s = strip[(size_t) i];
         static const char* num[] = { "1", "2", "3" };
         rule (o, 105, o, 700);
-        label (o + 10, 114, num[i], 8);
+        label (o + 10, 114, num[i], 13);
         s.pGain = kn (pre + "gain", nm + "Mic/Line Gain", 0.0f, o + 36, 150, 36, kCrm);
-        label (o + 62, 133, "MIC/LINE", 3); label (o + 22, 180, "U", 3); label (o + 58, 180, "40dB", 3);
-        s.bypass = key_ (pre + "bypass", nm + "Bypass", "BYPASS", o + 146, 141, kRd);
-        s.flip = key_ (pre + "flip", nm + "EQ Flip", "EQ FLIP", o + 81, 197, kWht);
+        for (int k_ = 0; k_ < 20; ++k_)      // Bogen um den Gain-Regler
+        {
+            const auto at = [o] (int n) { const float g = -2.36f + 0.2f * (float) n; return std::pair<float, float> (o + 36 + 27.0f * std::sin (g), 150 - 27.0f * std::cos (g)); };
+            rule (at (k_).first, at (k_).second, at (k_ + 1).first, at (k_ + 1).second);
+        }
+        label (o + 82, 128, "MIC/LINE", 6); label (o + 82, 137, "GAIN", 6); label (o + 17, 180, "U"); label (o + 55, 177, "40dB");
+        s.bypass = key_ (pre + "bypass", nm + "Bypass", "BYPASS", o + 146, 143, kRd, 0, 28, 14);
+        label (o + 92, 188, "EQ FLIP");
+        s.flip = key_ (pre + "flip", nm + "EQ Flip", "", o + 92, 200, kWht, 0, 22, 8);
         led (u (o + 148), v (193), 9, kRd, ("@c" + juce::String (i)).toRawUTF8(), 1);
 
         const auto band = [&] (const char* title, int& g, int& f, int& w, const char* id, float top, float fDef)
         {
             g = kn (pre + id + "g", nm + title + " Gain", 0.5f, o + 37, top, 33, kBl);
-            label (o + 82, top - 2, title);
+            label (o + 82, top - 2, title, 8);
+            // Klammer und Raststellung "Normal" wie auf der Vorlage
+            rule (o + 98, top, o + 103, top); rule (o + 103, top, o + 103, top + 127);
+            rule (o + 100, top + 63, o + 103, top + 63); rule (o + 98, top + 127, o + 103, top + 127);
+            rule (o + 37, top + 97, o + 58, top + 97); rule (o + 37, top + 97, o + 37, top + 101);
+            label (o + 80, top + 97, "NORMAL", 6);
             f = kn (pre + id + "f", nm + title + " Frequenz", fDef, o + 37, top + 63, 28, kBlk);
-            label (o + 82, top + 63, "FREQ", 3);
+            label (o + 82, top + 63, "FREQ");
             w = kn (pre + id + "w", nm + title + " Bandbreite", 0.5f, o + 37, top + 127, 28, kBlk);
-            label (o + 84, top + 122, "BAND", 3); label (o + 84, top + 130, "WIDTH", 3);
+            label (o + 82, top + 116, "BAND", 6); label (o + 82, top + 125, "WIDTH", 6); label (o + 82, top + 134, "OCTAVES", 6);
         };
         band ("HI MID", s.hmG, s.hmF, s.hmW, "hm", 231, 0.5f);
         rule (o + 6, 392, o + 76, 392);
@@ -293,8 +327,11 @@ protected:
         s.loG = kn (pre + "lo", nm + "Low 80 Hz", 0.5f, o + 37, 634, 36, kBl);
         label (o + 146, 593, "HI 12k");
         s.hiG = kn (pre + "hi", nm + "High 12 kHz", 0.5f, o + 146, 634, 36, kBl);
-        s.cut = key_ (pre + "lowcut", nm + "Low Cut", "LOW CUT", o + 79, 693, kOr);
-        s.eqIn = key_ (pre + "eqin", nm + "EQ In", "EQ IN", o + 146, 693, kBl, 1);
+        s.cut = key_ (pre + "lowcut", nm + "Low Cut", "", o + 79, 678, kOr, 0, 26, 14);
+        label (o + 38, 674, "HPF", 6); label (o + 38, 683, "18dB/oct", 6);
+        label (o + 79, 696, "LOW CUT");
+        s.eqIn = key_ (pre + "eqin", nm + "EQ In", "", o + 146, 678, kBl, 1, 26, 14);
+        label (o + 146, 696, "EQ IN");
         s.fader = scaleFader (pre + "fader", nm + "Fader", o + 148);
     }
 
@@ -304,7 +341,7 @@ protected:
         iR = ji ("inr", "In R", u (left + 34), v (93), "IN R", -23.0f);
         oL = jo ("outl", "Out L", u (right - 34), v (93), "OUT L", -23.0f);
         oR = jo ("outr", "Out R", u (right), v (93), "OUT R", -23.0f);
-        label (title, 90, name, 8);
+        label (title, 90, name, 13);
     }
 
     int count;
@@ -326,10 +363,10 @@ public:
         for (int i = 0; i < 3; ++i)
             channel (i, 119.0f + 187.0f * (float) i, "c" + juce::String (i + 1), "Ch " + juce::String (i + 1) + " ");
         rule (654, 105, 654, 700);
-        label (710, 112, "OUTPUT", 6); label (710, 126, "SATURATION", 3);
-        pSat = rot ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 0, u (710), v (166), u (24), kBlk);
+        label (710, 114, "OUTPUT", 9); label (710, 131, "SATURATION", 6);
+        pSat = stepper ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 710, 146, 56, 0xffe29cf0);
         pOut = scaleFader ("out", "Output Fader", 711);
-        label (710, 544, "PARALLEL", 3); label (710, 556, "<> DAISY", 3);
+        label (710, 540, "PARALLEL", 7); label (710, 552, "<> DAISY", 7);
         pBlend = kn ("blend", "Parallel / Daisy", 0.0f, 710, 591, 30, kSil);
         label (710, 633, "MIX");
         pMix = kn ("mix", "Mix", 1.0f, 710, 665, 30, kSil);
@@ -343,7 +380,7 @@ public:
     {
         sockets (32, 258, 145, "SWEEP-ZUG");
         globals (0);
-        pSat = rot ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 0, u (46), v (192), u (20), kBlk);
+        pSat = stepper ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 46, 181, 46, 0xffe29cf0);
         channel (0, 89.0f, "c1", "");
         label (236, 522, "MIX");
         pMix = kn ("mix", "Mix", 1.0f, 236, 555, 30, kSil);

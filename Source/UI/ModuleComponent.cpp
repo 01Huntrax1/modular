@@ -435,6 +435,8 @@ public:
         if (style == 5) { paintSelector (g, n, sel); return; }
         if (style == 6 || style == 7) { paintButton (g, sel); return; }
         if (style == 10) { paintButton (g, 0); return; }
+        if (style == 11) { paintTile (g, sel > 0); return; }
+        if (style == 12) { paintStepper (g); return; }
         if (n > 4) { paintRotary (g, n, sel); return; }
 
         const float slotW = slotWidth (n), x0 = leftEdge (n);
@@ -479,7 +481,11 @@ public:
         {
             if (n > 0) select ((dragStart + (e.mods.isPopupMenu() ? n - 1 : 1)) % n);
         }
-        else if (style == 6) select (dragStart > 0 ? 0 : 1);
+        else if (style == 6 || style == 11) select (dragStart > 0 ? 0 : 1);
+        else if (style == 12)   // Wahlfeld: linke Haelfte zurueck, rechte weiter
+        {
+            if (n > 0) select ((dragStart + (e.x < getWidth() / 2 ? n - 1 : 1)) % n);
+        }
         else if (style == 7) select (1);
         else if (style == 2 || style == 3 || style == 4) pickLever (e);
         else if (style == 0 && n <= 4) pick (e);
@@ -487,7 +493,7 @@ public:
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (ignore || style == 6 || style == 7 || style == 10) return;
+        if (ignore || style == 6 || style == 7 || style >= 10) return;
         if (style == 2 || style == 3 || style == 4) { pickLever (e); return; }
         if (style == 0 && combo.getNumItems() <= 4) { pick (e); return; }
         const int steps = (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 12;
@@ -541,6 +547,38 @@ private:
         g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
         g.drawFittedText (combo.getItemText (sel).toUpperCase(), 26, 0, getWidth() - 27, getHeight(),
                           juce::Justification::centredLeft, 1, 0.6f);
+    }
+
+    /** Eckige Taste; eingerastet leuchtet sie in ihrer Farbe. */
+    void paintTile (juce::Graphics& g, bool on)
+    {
+        const auto r = getLocalBounds().toFloat().reduced (1.0f);
+        const auto lit = cap != 0 ? juce::Colour (cap) : juce::Colour (0xff4f9dff);
+        const auto face = on ? lit : juce::Colour (0xff55565c);
+        if (on)
+        {
+            g.setColour (lit.withAlpha (0.3f));
+            g.fillRoundedRectangle (r.expanded (1.0f), 3.0f);
+        }
+        g.setColour (juce::Colour (0xff08080a));
+        g.fillRoundedRectangle (r, 2.0f);
+        const auto top = r.reduced (1.0f).translated (0.0f, on ? 0.4f : 0.0f);
+        g.setGradientFill (juce::ColourGradient (face.brighter (on ? 0.6f : 0.25f), 0.0f, top.getY(), face.darker (0.2f), 0.0f, top.getBottom(), false));
+        g.fillRoundedRectangle (top, 1.5f);
+        g.setColour (juce::Colours::white.withAlpha (0.22f));
+        g.fillRect (top.getX() + 1.0f, top.getY() + 0.5f, top.getWidth() - 2.0f, 0.8f);
+    }
+
+    /** Wahlfeld "< NAME >". */
+    void paintStepper (juce::Graphics& g)
+    {
+        const auto b = getLocalBounds();
+        g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
+        g.setColour (ink.withAlpha (0.55f));
+        g.drawText ("<", b.withWidth (8), juce::Justification::centred, false);
+        g.drawText (">", b.withLeft (b.getRight() - 8), juce::Justification::centred, false);
+        g.setColour (cap != 0 ? juce::Colour (cap) : ink);
+        g.drawFittedText (combo.getItemText (combo.getSelectedItemIndex()), b.reduced (8, 0), juce::Justification::centred, 1, 0.7f);
     }
 
     bool vertical() const { return style == 2 || style == 3; }
