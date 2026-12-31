@@ -241,24 +241,28 @@ public:
         {
             if (d.param.isNotEmpty() && stateOf (d.param) == d.value)
             {
-                g.setColour (Colour (d.colour).withAlpha (0.3f));
-                g.fillEllipse (d.x - d.r * 1.6f, d.y - d.r * 1.6f, d.r * 3.2f, d.r * 3.2f);
-                g.setColour (Colour (d.colour));
-                g.fillEllipse (d.x - d.r, d.y - d.r, d.r * 2.0f, d.r * 2.0f);
+                ui::drawLed (g, { d.x, d.y }, d.r, Colour (d.colour), 1.0f);
             }
         }
         for (const auto& s : layout.displays)
         {
             const Rectangle<float> r ((float) s.x, (float) s.y, (float) s.w, (float) s.h);
-            g.setColour (Colour (0xff3c403c));
-            g.fillRoundedRectangle (r, 4.0f);
-            g.setColour (Colours::black.withAlpha (0.5f));
-            g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
+            g.setGradientFill (ColourGradient (Colour (0xff1b1c1f), r.getX(), r.getY(), Colour (0xffb6b8bd), r.getX(), r.getBottom(), false));
+            g.fillRoundedRectangle (r.expanded (2.0f), 5.0f);
+            g.setGradientFill (ColourGradient (Colour (0xff1e241e), r.getX(), r.getY(), Colour (0xff343b34), r.getX(), r.getBottom(), false));
+            g.fillRoundedRectangle (r, 3.0f);
             g.setColour (Colour (0xffb8ff9a));
             const String shown = module.displayText();
             const int rows = 1 + (int) std::count (shown.toRawUTF8(), shown.toRawUTF8() + shown.getNumBytesAsUTF8(), '\n');
             g.setFont (FontOptions (Font::getDefaultMonospacedFontName(), r.getHeight() * (rows > 1 ? 0.8f : 0.62f) / (float) rows, Font::bold));
             g.drawFittedText (shown, r.reduced (4.0f, 2.0f).toNearestInt(), Justification::centred, rows, 0.5f);
+            g.setColour (Colours::black.withAlpha (0.14f));               // Zeilenraster
+            for (float y = r.getY() + 1.0f; y < r.getBottom(); y += 2.0f) g.fillRect (r.getX(), y, r.getWidth(), 0.6f);
+            Path glare;                                                  // Spiegelung im Glas
+            glare.addQuadrilateral (r.getX(), r.getY(), r.getX() + r.getWidth() * 0.6f, r.getY(),
+                                    r.getX() + r.getWidth() * 0.3f, r.getBottom(), r.getX(), r.getBottom());
+            g.setColour (Colours::white.withAlpha (0.06f));
+            g.fillPath (glare);
         }
     }
 
@@ -307,13 +311,7 @@ public:
             const auto r = ledArea (i);
             const int v = state[i];
             const auto colour = v > 0 ? Colour (0xff48e060) : Colour (0xffff5040);
-            g.setColour (Colour (0xff141416));
-            g.fillEllipse (r);
-            if (v != 0)
-            {
-                g.setColour (colour.withAlpha (0.25f + 0.25f * (float) std::abs (v)));
-                g.fillEllipse (r.reduced (0.8f));
-            }
+            ui::drawLed (g, r.getCentre(), r.getWidth() * 0.5f, colour, v != 0 ? jmin (1.0f, 0.35f + 0.33f * (float) std::abs (v)) : 0.0f);
         }
     }
 
@@ -377,6 +375,7 @@ private:
 ModuleComponent::ModuleComponent (PatchCanvas& owner, mod::Module& m)
     : canvas (owner), module (m)
 {
+    setBufferedToImage (true);   // die Werkstoffe nur neu zeichnen, wenn sich etwas aendert
     buildControls();
 
     custom = module.customPanel();
@@ -556,46 +555,72 @@ private:
         select (style == 3 ? n - 1 - idx : idx);
     }
 
+    /** Kippschalter: Sechskantmutter, Gummidichtung und Knebel, der zur gewaehlten Stellung zeigt. */
     void paintLever (juce::Graphics& g, int n, int sel, bool vert)
     {
         const auto b = getLocalBounds().toFloat();
-        const float len = vert ? b.getHeight() : b.getWidth();
-        const auto slot = vert ? juce::Rectangle<float> (b.getCentreX() - 4.0f, 0.0f, 8.0f, len)
-                               : juce::Rectangle<float> (0.0f, b.getCentreY() - 4.0f, len, 8.0f);
-        g.setColour (juce::Colour (0xff050506));
-        g.fillRoundedRectangle (slot.expanded (vert ? 2.0f : 0.0f, vert ? 0.0f : 1.0f), 3.0f);
-        g.setColour (juce::Colours::white.withAlpha (light ? 0.45f : 0.2f));
-        g.drawRoundedRectangle (slot.expanded (vert ? 2.0f : 0.0f, vert ? 0.0f : 1.0f).reduced (0.5f), 3.0f, 1.0f);
-
+        const auto c = b.getCentre();
+        const float nutR = juce::jlimit (6.0f, 9.5f, (vert ? b.getWidth() : b.getHeight()) * 0.55f);
         const int idx = style == 3 ? n - 1 - sel : sel;
-        const float pos = 6.0f + (len - 12.0f) * (float) idx / (float) juce::jmax (1, n - 1);
-        const auto knob = vert ? juce::Rectangle<float> (b.getCentreX() - 6.0f, pos - 5.0f, 12.0f, 10.0f)
-                               : juce::Rectangle<float> (pos - 5.0f, b.getCentreY() - 6.0f, 10.0f, 12.0f);
-        const auto base = cap != 0 ? juce::Colour (cap) : juce::Colour (0xff2b2b30);
+        const float t = (float) idx / (float) juce::jmax (1, n - 1) * 2.0f - 1.0f;   // -1 .. 1
+        const float reach = juce::jlimit (6.0f, 11.0f, (vert ? b.getHeight() : b.getWidth()) * 0.34f);
+        const juce::Point<float> tip = vert ? juce::Point<float> (c.x, c.y + t * reach) : juce::Point<float> (c.x + t * reach, c.y);
+
+        ui::softShadow (g, c, nutR, 1.4f);
+        juce::Path nut;
+        nut.addPolygon (c, 6, nutR, juce::MathConstants<float>::pi / 6.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffeef0f3), c.x - nutR, c.y - nutR,
+                                                 juce::Colour (0xff66686f), c.x + nutR, c.y + nutR, false));
+        g.fillPath (nut);
         g.setColour (juce::Colours::black.withAlpha (0.5f));
-        g.fillRoundedRectangle (knob.translated (1.0f, 1.5f), 2.0f);
-        g.setGradientFill (juce::ColourGradient (base.brighter (0.5f), knob.getX(), knob.getY(), base.darker (0.3f), knob.getX(), knob.getBottom(), false));
-        g.fillRoundedRectangle (knob, 2.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.45f));
-        g.drawRoundedRectangle (knob.reduced (0.5f), 2.0f, 1.0f);
+        g.strokePath (nut, juce::PathStrokeType (0.7f));
+        ui::metalDisc (g, c, nutR * 0.66f, 0xff55575e, 0xffcfd1d6);
+        g.setColour (juce::Colour (0xff101013));
+        g.fillEllipse (c.x - nutR * 0.48f, c.y - nutR * 0.48f, nutR * 0.96f, nutR * 0.96f);
+
+        const auto base = cap != 0 ? juce::Colour (cap) : juce::Colour (0xffc9ccd2);
+        g.setColour (juce::Colours::black.withAlpha (0.4f));
+        g.drawLine (c.x + 1.5f, c.y + 2.5f, tip.x + 2.0f, tip.y + 3.0f, nutR * 0.6f);
+        g.setGradientFill (juce::ColourGradient (base.brighter (0.6f), tip.x - 3.0f, tip.y - 3.0f, base.darker (0.45f), tip.x + 4.0f, tip.y + 4.0f, false));
+        g.drawLine (c.x, c.y, tip.x, tip.y, nutR * 0.55f);
+        const float kr = nutR * 0.55f;
+        g.fillEllipse (tip.x - kr, tip.y - kr, kr * 2.0f, kr * 2.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.4f));
+        g.drawEllipse (tip.x - kr, tip.y - kr, kr * 2.0f, kr * 2.0f, 0.6f);
+        g.setColour (juce::Colours::white.withAlpha (0.8f));
+        g.fillEllipse (tip.x - kr * 0.5f, tip.y - kr * 0.6f, kr * 0.55f, kr * 0.45f);
     }
 
     void paintSelector (juce::Graphics& g, int n, int sel)
     {
         const auto c = getLocalBounds().toFloat().getCentre();
-        const float r = (float) juce::jmin (getWidth(), getHeight()) * 0.5f - 2.0f;
+        const float r = (float) juce::jmin (getWidth(), getHeight()) * 0.5f - 2.5f;
         const float step = juce::jmin (juce::MathConstants<float>::pi * 1.5f / (float) juce::jmax (1, n - 1), juce::MathConstants<float>::pi * 0.25f);
         const float a = step * ((float) sel - (float) (n - 1) * 0.5f);
-        g.setColour (juce::Colours::black.withAlpha (0.35f));
-        g.fillEllipse (c.x - r + 1.0f, c.y - r + 2.0f, r * 2.0f, r * 2.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4a4a52), c.x - r, c.y - r, juce::Colour (0xff08080a), c.x + r, c.y + r, false));
-        g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+        ui::softShadow (g, c, r, 1.6f);
+        ui::metalDisc (g, c, r, 0xff5a5b63, 0xff060608);
+        // geriffelter Rand, dreht sich mit
+        for (int i = 0; i < 28; ++i)
+        {
+            const float ra = a + juce::MathConstants<float>::twoPi * (float) i / 28.0f;
+            const juce::Point<float> u (std::sin (ra), -std::cos (ra));
+            g.setColour (juce::Colours::black.withAlpha (0.65f));
+            g.drawLine (c.x + u.x * r * 0.84f, c.y + u.y * r * 0.84f, c.x + u.x * r * 0.98f, c.y + u.y * r * 0.98f, juce::jmax (0.6f, r * 0.05f));
+        }
+        ui::metalDisc (g, c, r * 0.82f, 0xff45464d, 0xff121215);
         const float ir = r * 0.55f;
-        const auto top = cap != 0 ? juce::Colour (cap) : juce::Colour (0xff2e2e34);
-        g.setGradientFill (juce::ColourGradient (top.brighter (0.3f), c.x - ir, c.y - ir, top.darker (0.3f), c.x + ir, c.y + ir, false));
+        const auto top = cap != 0 ? juce::Colour (cap) : juce::Colour (0xffb9bcc3);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.fillEllipse (c.x - ir - 0.8f, c.y - ir - 0.4f, (ir + 0.8f) * 2.0f, (ir + 0.8f) * 2.0f);
+        g.setGradientFill (juce::ColourGradient (top.brighter (0.45f), c.x - ir, c.y - ir, top.darker (0.45f), c.x + ir, c.y + ir, false));
         g.fillEllipse (c.x - ir, c.y - ir, ir * 2.0f, ir * 2.0f);
-        g.setColour (cap != 0 ? juce::Colour (0xff101014) : juce::Colour (0xfff4f4f8));
-        g.drawLine (c.x, c.y, c.x + std::sin (a) * r, c.y - std::cos (a) * r, 2.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        for (float rr = ir * 0.3f; rr < ir * 0.95f; rr += 2.0f) g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 0.5f);
+        // Zeiger: auf der Kappe dunkel, auf dem Rand hell
+        g.setColour (juce::Colour (0xff101014));
+        g.drawLine (c.x, c.y, c.x + std::sin (a) * ir, c.y - std::cos (a) * ir, 2.0f);
+        g.setColour (juce::Colour (0xfff4f4f8));
+        g.drawLine (c.x + std::sin (a) * ir, c.y - std::cos (a) * ir, c.x + std::sin (a) * r, c.y - std::cos (a) * r, 2.0f);
         // ein Punkt je Stellung
         for (int i = 0; i < n && n <= 12; ++i)
         {
@@ -608,18 +633,34 @@ private:
     void paintButton (juce::Graphics& g, int sel)
     {
         const auto c = getLocalBounds().toFloat().getCentre();
-        const float r = (float) juce::jmin (getWidth(), getHeight()) * 0.5f - 1.5f;
+        const float r = (float) juce::jmin (getWidth(), getHeight()) * 0.5f - 2.3f;
         const bool on = sel > 0;
         const auto base = cap != 0 ? juce::Colour (cap) : juce::Colour (0xffd8303c);
         const bool square = base.getBrightness() > 0.85f && base.getSaturation() < 0.2f;
         const auto colour = on ? base.brighter (0.25f) : base.darker (square ? 0.12f : 0.35f);
-        g.setColour (juce::Colour (0xff111114));
-        if (square) g.fillRoundedRectangle (c.x - r - 1.0f, c.y - r - 1.0f, r * 2.0f + 2.0f, r * 2.0f + 2.0f, 2.0f);
-        else        g.fillEllipse (c.x - r - 1.0f, c.y - r - 1.0f, r * 2.0f + 2.0f, r * 2.0f + 2.0f);
-        const float ir = r - (square ? 3.0f : 2.0f);
-        g.setGradientFill (juce::ColourGradient (colour.brighter (0.4f), c.x - ir, c.y - ir, colour, c.x + ir, c.y + ir, false));
-        if (square) g.fillRect (c.x - ir, c.y - ir, ir * 2.0f, ir * 2.0f);
-        else        g.fillEllipse (c.x - ir, c.y - ir, ir * 2.0f, ir * 2.0f);
+        // Metallrahmen, Spalt, dann die gewoelbte Kappe; gedrueckt sitzt sie tiefer
+        auto shape = [&] (float radius, juce::Point<float> at)
+        {
+            juce::Path path;
+            if (square) path.addRoundedRectangle (at.x - radius, at.y - radius, radius * 2.0f, radius * 2.0f, radius * 0.28f);
+            else        path.addEllipse (at.x - radius, at.y - radius, radius * 2.0f, radius * 2.0f);
+            return path;
+        };
+        const float outer = r + 1.2f;
+        g.setColour (juce::Colours::black.withAlpha (0.3f));
+        g.fillPath (shape (outer, c.translated (0.8f, 1.6f)));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffd9dbe0), c.x - outer, c.y - outer,
+                                                 juce::Colour (0xff4b4d53), c.x + outer, c.y + outer, false));
+        g.fillPath (shape (outer, c));
+        g.setColour (juce::Colour (0xff0b0b0d));
+        g.fillPath (shape (r - 0.6f, c));
+        const float ir = r - 2.0f;
+        const auto at = c.translated (0.0f, on ? 0.5f : -0.3f);
+        g.setGradientFill (juce::ColourGradient (colour.brighter (0.55f), at.x - ir * 0.6f, at.y - ir * 0.7f,
+                                                 colour.darker (0.3f), at.x + ir * 0.9f, at.y + ir, true));
+        g.fillPath (shape (ir, at));
+        g.setColour (juce::Colours::white.withAlpha (0.3f));
+        g.fillEllipse (at.x - ir * 0.6f, at.y - ir * 0.75f, ir * 0.85f, ir * 0.45f);
     }
 
     void pick (const juce::MouseEvent& e)
@@ -1116,6 +1157,59 @@ void ModuleComponent::paintDials (Graphics& g)
     }
 }
 
+/** Gebuerstetes Aluminium mit Kornstruktur; einmal erzeugt und gekachelt. */
+static const Image& brushedTexture()
+{
+    static const Image image = []
+    {
+        Image img (Image::ARGB, 512, 256, true);
+        Image::BitmapData px (img, Image::BitmapData::writeOnly);
+        Random rnd (4711);
+        for (int y = 0; y < img.getHeight(); ++y)
+        {
+            float streak = 0.0f;
+            const float row = rnd.nextFloat() - 0.5f;
+            for (int x = 0; x < img.getWidth(); ++x)
+            {
+                streak = 0.93f * streak + 0.07f * (rnd.nextFloat() - 0.5f) * 4.0f;
+                const float v = row * 0.6f + streak + (rnd.nextFloat() - 0.5f) * 0.5f;
+                px.setPixelColour (x, y, (v > 0.0f ? Colours::white : Colours::black).withAlpha (jmin (0.075f, std::abs (v) * 0.085f)));
+            }
+        }
+        return img;
+    }();
+    return image;
+}
+
+/** Oberflaeche einer Frontplatte: Buerstung, Lichteinfall, Randabschattung und gefaste Kanten. */
+void ModuleComponent::paintMaterial (Graphics& g, bool light)
+{
+    const auto full = getLocalBounds().toFloat();
+    const float w = full.getWidth(), h = full.getHeight();
+    g.setTiledImageFill (brushedTexture(), 0, 0, 1.0f);
+    g.fillRect (full);
+
+    ColourGradient sheen (Colours::white.withAlpha (light ? 0.16f : 0.07f), 0.0f, 0.0f, Colours::black.withAlpha (light ? 0.07f : 0.16f), w, h, false);
+    sheen.addColour (0.45, Colours::white.withAlpha (0.0f));
+    g.setGradientFill (sheen);
+    g.fillRect (full);
+
+    const float edge = jmin (14.0f, w * 0.12f);
+    g.setGradientFill (ColourGradient (Colours::black.withAlpha (0.16f), 0.0f, 0.0f, Colours::transparentBlack, edge, 0.0f, false));
+    g.fillRect (0.0f, 0.0f, edge, h);
+    g.setGradientFill (ColourGradient (Colours::black.withAlpha (0.2f), w, 0.0f, Colours::transparentBlack, w - edge, 0.0f, false));
+    g.fillRect (w - edge, 0.0f, edge, h);
+
+    g.setColour (Colours::black.withAlpha (0.92f));
+    g.drawRect (full, 1.0f);
+    g.setColour (Colours::white.withAlpha (light ? 0.75f : 0.24f));
+    g.fillRect (1.0f, 1.0f, w - 2.0f, 1.2f);
+    g.fillRect (1.0f, 1.0f, 1.2f, h - 2.0f);
+    g.setColour (Colours::black.withAlpha (0.45f));
+    g.fillRect (1.0f, h - 2.4f, w - 2.0f, 1.4f);
+    g.fillRect (w - 2.4f, 1.0f, 1.4f, h - 2.0f);
+}
+
 void ModuleComponent::paintCustom (Graphics& g)
 {
     const int w = getWidth(), h = getHeight();
@@ -1126,12 +1220,7 @@ void ModuleComponent::paintCustom (Graphics& g)
     // Gebuerstetes Metall: warmes Anthrazit mit feinen Linien
     g.setGradientFill (ColourGradient (Colour (custom->top), 0.0f, 0.0f, Colour (custom->bottom), 0.0f, (float) h, false));
     g.fillRect (full);
-    g.setColour ((custom->light ? Colours::black : Colours::white).withAlpha (0.018f));
-    for (int y = 0; y < h; y += 3) g.fillRect (0, y, w, 1);
-    g.setColour (Colours::black.withAlpha (0.9f));
-    g.drawRect (full, 1.0f);
-    g.setColour (Colour (custom->line));
-    g.drawRect (full.reduced (1.0f), 1.0f);
+    paintMaterial (g, custom->light);
 
     // Kopfzeile
     if (custom->autoLabels)
@@ -1192,8 +1281,13 @@ void ModuleComponent::paintCustom (Graphics& g)
     for (const auto& d : custom->dots)
     {
         const Rectangle<float> r (d.x - d.r, d.y - d.r, d.r * 2.0f, d.r * 2.0f);
-        g.setColour (d.param.isEmpty() ? Colour (d.colour) : Colour (d.colour).withMultipliedSaturation (0.35f).withAlpha (0.3f));
-        g.fillEllipse (r);
+        if (d.param.isNotEmpty() || d.r >= 3.0f)
+            ui::drawLed (g, { d.x, d.y }, d.r, Colour (d.colour), 0.0f);
+        else
+        {
+            g.setColour (Colour (d.colour));
+            g.fillEllipse (r);
+        }
     }
     for (const auto& t : custom->texts)
     {
@@ -1244,24 +1338,7 @@ void ModuleComponent::paint (Graphics& g)
     g.setGradientFill (ColourGradient (Colour (0xff23242e), 0.0f, 0.0f, Colour (0xff09090c), 0.0f, (float) h, false));
     g.fillRect (full);
 
-    {
-        Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (getLocalBounds());
-        for (int k = -1; k < 4; ++k)
-        {
-            Path band;
-            const float x = (float) k * (float) w * 0.55f;
-            band.addQuadrilateral (x, 0.0f, x + 26.0f, 0.0f, x + 26.0f + (float) h * 0.45f, (float) h,
-                                   x + (float) h * 0.45f, (float) h);
-            g.setColour (Colours::white.withAlpha (0.022f));
-            g.fillPath (band);
-        }
-    }
-
-    g.setColour (Colour (0xff000000));
-    g.drawRect (full, 1.0f);
-    g.setColour (Colour (0xff3a3b48));
-    g.drawRect (full.reduced (1.0f), 1.0f);
+    paintMaterial (g, false);
 
     // Grosser Titel mit Trennlinie
     const String title = module.displayName.toUpperCase();

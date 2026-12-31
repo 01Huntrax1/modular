@@ -46,35 +46,83 @@ inline juce::Colour forCategory (const juce::String& cat)
 }
 } // namespace colours
 
-/** Montageschraube mit Pluszeichen (dunkel, wie bei Cardinal). */
-inline void drawScrew (juce::Graphics& g, juce::Point<float> c, int)
+// Gemeinsame Werkstoffe: Licht kommt ueberall von links oben.
+inline void metalDisc (juce::Graphics& g, juce::Point<float> c, float r, juce::uint32 lightArgb, juce::uint32 darkArgb)
 {
-    const float r = 5.2f;
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3b46), c.x - r * 0.5f, c.y - r * 0.7f,
-                                             juce::Colour (0xff17171c), c.x + r, c.y + r, false));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (lightArgb), c.x - r * 0.7f, c.y - r * 0.7f,
+                                             juce::Colour (darkArgb), c.x + r * 0.7f, c.y + r * 0.7f, false));
     g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
-    g.setColour (juce::Colour (0xff55565f));
-    g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.8f);
-    g.setColour (juce::Colour (0xffa6a6b2));
-    g.drawLine (c.x - 3.0f, c.y, c.x + 3.0f, c.y, 1.4f);
-    g.drawLine (c.x, c.y - 3.0f, c.x, c.y + 3.0f, 1.4f);
 }
 
-/** Klinkenbuchse: Silberring mit dunkler Oeffnung. */
+inline void softShadow (juce::Graphics& g, juce::Point<float> c, float r, float depth)
+{
+    for (int i = 3; i >= 1; --i)
+    {
+        const float e = (float) i * depth * 0.45f;
+        g.setColour (juce::Colours::black.withAlpha (0.09f));
+        g.fillEllipse (c.x - r - e + depth * 0.5f, c.y - r - e + depth, (r + e) * 2.0f, (r + e) * 2.0f);
+    }
+}
+
+/** Glaslinse einer Leuchtdiode mit Fassung; lit > 0 strahlt ab. */
+inline void drawLed (juce::Graphics& g, juce::Point<float> c, float r, juce::Colour colour, float lit)
+{
+    metalDisc (g, c, r + 1.3f, 0xff2c2d31, 0xffb9bbc0);       // versenkte Fassung: unten heller
+    if (lit > 0.0f)
+    {
+        g.setGradientFill (juce::ColourGradient (colour.withAlpha (0.5f * lit), c.x, c.y,
+                                                 colour.withAlpha (0.0f), c.x + r * 3.2f, c.y, true));
+        g.fillEllipse (c.x - r * 3.2f, c.y - r * 3.2f, r * 6.4f, r * 6.4f);
+    }
+    const auto body = colour.withMultipliedSaturation (0.45f + 0.55f * lit).withMultipliedBrightness (0.35f + 0.65f * lit);
+    g.setGradientFill (juce::ColourGradient (body.brighter (0.5f * lit + 0.15f), c.x - r * 0.3f, c.y - r * 0.3f,
+                                             body.darker (0.5f), c.x + r, c.y + r, true));
+    g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.25f + 0.35f * lit));
+    g.fillEllipse (c.x - r * 0.55f, c.y - r * 0.65f, r * 0.6f, r * 0.45f);
+}
+
+/** Vernickelte Kreuzschlitzschraube mit Unterlegscheibe; jede sitzt etwas anders verdreht. */
+inline void drawScrew (juce::Graphics& g, juce::Point<float> c, int)
+{
+    softShadow (g, c, 6.0f, 1.2f);
+    metalDisc (g, c, 6.4f, 0xffc9cbd0, 0xff55575d);        // Scheibe
+    metalDisc (g, c, 4.9f, 0xffeceef2, 0xff6d6f76);        // Linsenkopf
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.drawEllipse (c.x - 4.9f, c.y - 4.9f, 9.8f, 9.8f, 0.6f);
+
+    const float angle = (float) (((int) (c.x * 7.0f + c.y * 13.0f)) % 90) * juce::MathConstants<float>::pi / 180.0f;
+    juce::Path cross;
+    cross.addRoundedRectangle (-3.2f, -0.75f, 6.4f, 1.5f, 0.6f);
+    cross.addRoundedRectangle (-0.75f, -3.2f, 1.5f, 6.4f, 0.6f);
+    g.setColour (juce::Colours::white.withAlpha (0.55f));
+    g.fillPath (cross, juce::AffineTransform::rotation (angle).translated (c.x + 0.5f, c.y + 0.6f));
+    g.setColour (juce::Colour (0xff33343a));
+    g.fillPath (cross, juce::AffineTransform::rotation (angle).translated (c.x, c.y));
+}
+
+/** Klinkenbuchse: Sechskantmutter, Gewindehuelse und Kontaktfeder in der Oeffnung. */
 inline void drawJack (juce::Graphics& g, juce::Point<float> c, bool /*isOutput*/)
 {
-    g.setColour (juce::Colours::black.withAlpha (0.25f));
-    g.fillEllipse (c.x - 9.0f + 0.5f, c.y - 9.0f + 1.0f, 18.0f, 18.0f);
+    softShadow (g, c, 9.0f, 1.6f);
+    metalDisc (g, c, 10.2f, 0xffb4b6bb, 0xff57595f);       // Scheibe
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xffd9d9d9), c.x - 6.0f, c.y - 7.0f,
-                                             juce::Colour (0xff767676), c.x + 6.0f, c.y + 7.0f, false));
-    g.fillEllipse (c.x - 9.0f, c.y - 9.0f, 18.0f, 18.0f);
+    juce::Path nut;
+    nut.addPolygon (c, 6, 9.6f, juce::MathConstants<float>::pi / 12.0f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff1f2f5), c.x - 6.0f, c.y - 8.0f,
+                                             juce::Colour (0xff6c6e75), c.x + 6.0f, c.y + 8.0f, false));
+    g.fillPath (nut);
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.strokePath (nut, juce::PathStrokeType (0.7f));
 
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a2a2a), c.x - 4.0f, c.y - 4.0f,
-                                             juce::Colour (0xff6a6a6a), c.x + 5.0f, c.y + 5.0f, false));
-    g.fillEllipse (c.x - 6.2f, c.y - 6.2f, 12.4f, 12.4f);
-    g.setColour (juce::Colour (0xff0a0a0a));
-    g.fillEllipse (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f);
+    metalDisc (g, c, 6.6f, 0xff5c5e64, 0xffd8dadf);        // Fase
+    metalDisc (g, c, 5.8f, 0xffe4e6ea, 0xff70727a);        // Huelse
+    g.setColour (juce::Colour (0xff060607));
+    g.fillEllipse (c.x - 4.1f, c.y - 4.1f, 8.2f, 8.2f);
+    juce::Path spring;
+    spring.addCentredArc (c.x, c.y, 2.7f, 2.7f, 0.0f, 1.7f, 3.6f, true);
+    g.setColour (juce::Colour (0xffc9a85a).withAlpha (0.8f));
+    g.strokePath (spring, juce::PathStrokeType (1.0f));
 }
 
 /** Stecker (Blick von vorn) am Ende eines Kabels. */
@@ -144,30 +192,58 @@ public:
         const float angle = startAngle + pos * (endAngle - startAngle);
         const juce::Point<float> d (std::sin (angle), -std::cos (angle));
 
-        // weicher Schlagschatten
-        for (int i = 3; i >= 1; --i)
+        softShadow (g, c, radius, juce::jlimit (1.0f, 3.5f, radius * 0.14f));
+
+        // Sockel: gefraester Rand
+        g.setColour (juce::Colour (0xff060607));
+        g.fillEllipse (c.x - radius, c.y - radius, radius * 2.0f, radius * 2.0f);
+        metalDisc (g, c, radius * 0.97f, 0xff55565e, 0xff0c0c0f);
+
+        // Griffmulden drehen sich mit dem Knopf
+        if (radius > 7.0f)
         {
-            g.setColour (juce::Colours::black.withAlpha (0.07f));
-            const float e = (float) i * 1.1f;
-            g.fillEllipse (c.x - radius - e + 1.0f, c.y - radius - e + 2.5f, (radius + e) * 2.0f, (radius + e) * 2.0f);
+            const int ridges = juce::jlimit (16, 40, (int) (radius * 1.5f));
+            const float w = juce::jmax (0.6f, radius * 0.045f);
+            for (int i = 0; i < ridges; ++i)
+            {
+                const float a = angle + juce::MathConstants<float>::twoPi * (float) i / (float) ridges;
+                const juce::Point<float> u (std::sin (a), -std::cos (a));
+                const float light = juce::jlimit (0.0f, 1.0f, 0.5f - 0.5f * (u.x + u.y) * 0.707f);
+                g.setColour (juce::Colours::black.withAlpha (0.7f));
+                g.drawLine (c.x + u.x * radius * 0.82f, c.y + u.y * radius * 0.82f, c.x + u.x * radius * 0.96f, c.y + u.y * radius * 0.96f, w);
+                g.setColour (juce::Colours::white.withAlpha (0.04f + 0.2f * light));
+                g.drawLine (c.x + u.x * radius * 0.83f + w, c.y + u.y * radius * 0.83f + w * 0.4f,
+                            c.x + u.x * radius * 0.95f + w, c.y + u.y * radius * 0.95f + w * 0.4f, w * 0.7f);
+            }
         }
 
-        // schwarzer Koerper mit heller Kante
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4a4a52), c.x - radius * 0.6f, c.y - radius * 0.8f,
-                                                 juce::Colour (0xff08080a), c.x + radius * 0.7f, c.y + radius * 0.9f, false));
-        g.fillEllipse (c.x - radius, c.y - radius, radius * 2.0f, radius * 2.0f);
-
-        const float topR = radius * 0.86f;
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3a3a), c.x - topR * 0.4f, c.y - topR * 0.5f,
-                                                 juce::Colour (0xff111111), c.x + topR * 0.8f, c.y + topR * 0.9f, true));
-        g.fillEllipse (c.x - topR, c.y - topR, topR * 2.0f, topR * 2.0f);
+        const float topR = radius * 0.80f;
+        metalDisc (g, c, topR + radius * 0.035f, 0xff6b6c75, 0xff050506);      // Fase
+        metalDisc (g, c, topR - radius * 0.02f, 0xff3b3c42, 0xff141417);
 
         if (capArgb != 0)
         {
-            const float cr = radius * 0.72f;
+            const float cr = radius * 0.68f;
             const juce::Colour capColour (capArgb);
-            g.setGradientFill (juce::ColourGradient (capColour.brighter (0.5f), c.x - cr, c.y - cr, capColour.darker (0.25f), c.x + cr, c.y + cr, false));
+            g.setColour (juce::Colours::black.withAlpha (0.5f));
+            g.fillEllipse (c.x - cr - 0.8f, c.y - cr - 0.4f, (cr + 0.8f) * 2.0f, (cr + 0.8f) * 2.0f);
+            g.setGradientFill (juce::ColourGradient (capColour.brighter (0.55f), c.x - cr * 0.7f, c.y - cr * 0.7f,
+                                                     capColour.darker (0.35f), c.x + cr * 0.7f, c.y + cr * 0.7f, false));
             g.fillEllipse (c.x - cr, c.y - cr, cr * 2.0f, cr * 2.0f);
+        }
+
+        // Drehriefen und Glanzlicht auf der Oberseite
+        if (radius > 10.0f)
+        {
+            const float faceR = capArgb != 0 ? radius * 0.68f : topR;
+            g.setColour (juce::Colours::white.withAlpha (0.035f));
+            for (float rr = faceR * 0.3f; rr < faceR * 0.95f; rr += 2.2f)
+                g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 0.6f);
+            juce::Path gloss;
+            gloss.addCentredArc (c.x, c.y, faceR * 0.82f, faceR * 0.82f, 0.0f, -1.5f, -0.1f, true);
+            g.setColour (juce::Colours::white.withAlpha (0.18f));
+            g.strokePath (gloss, juce::PathStrokeType (juce::jmax (1.0f, faceR * 0.09f), juce::PathStrokeType::curved,
+                                                       juce::PathStrokeType::rounded));
         }
 
         // Wertbogen am Rand (nicht bei nachgebauten Frontplatten, dort steht die aufgedruckte Skala)
@@ -241,7 +317,10 @@ public:
         g.setColour (juce::Colours::white.withAlpha (0.25f));
         g.drawRoundedRectangle (cx - 3.5f, top - 3.5f, 7.0f, bot - top + 7.0f, 3.5f, 1.0f);
         // Kappe
-        const float cw = 22.0f, ch = 15.0f;
+        const float cw = 22.0f, ch = 17.0f;
+        // Schatten im Schlitz und Raststrich in der Mitte
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.fillRect (cx + 0.8f, top, 1.0f, bot - top);
         const juce::Rectangle<float> cap (cx - cw * 0.5f, pos - ch * 0.5f, cw, ch);
         g.setColour (juce::Colours::black.withAlpha (0.45f));
         g.fillRoundedRectangle (cap.translated (1.0f, 2.0f), 2.5f);
@@ -252,7 +331,15 @@ public:
         g.drawRoundedRectangle (cap.reduced (0.5f), 2.5f, 1.0f);
         const auto mark = (uint32_t) (juce::int64) s.getProperties().getWithDefault ("cap", 0);
         g.setColour (mark != 0 ? juce::Colour (mark) : juce::Colour (0xfff2f2f6));
-        g.fillRect (cap.getX() + 3.0f, pos - 2.0f, cap.getWidth() - 6.0f, 4.0f);
+        g.fillRect (cap.getX() + 3.0f, pos - 1.5f, cap.getWidth() - 6.0f, 3.0f);
+        // Griffrillen
+        for (const float dy : { -6.0f, -3.8f, 3.8f, 6.0f })
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.65f));
+            g.fillRect (cap.getX() + 2.0f, pos + dy - 0.5f, cap.getWidth() - 4.0f, 1.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.16f));
+            g.fillRect (cap.getX() + 2.0f, pos + dy + 0.5f, cap.getWidth() - 4.0f, 0.8f);
+        }
     }
 
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& t, bool, bool) override

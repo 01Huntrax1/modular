@@ -105,6 +105,7 @@ private:
     } refresher;
     int shownRevision = -1;
     void refreshValues();
+    void paintMaterial (juce::Graphics&, bool light);
     int inputsTop = 0, outputsTop = 0, totalHeight = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModuleComponent)
