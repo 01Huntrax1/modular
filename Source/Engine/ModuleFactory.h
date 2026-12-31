@@ -65,12 +65,21 @@ void registerDeviceSurge (std::vector<ModuleType>&);
 void registerDeviceConsole (std::vector<ModuleType>&);
 void registerDeviceDrum909 (std::vector<ModuleType>&);
 void registerDeviceRack500 (std::vector<ModuleType>&);
+void registerDevicePocket (std::vector<ModuleType>&);
+
+/** Module, die Audiodateien annehmen (Ziehen und Ablegen); index = wievielte Datei des Wurfs. */
+struct SampleTarget
+{
+    virtual ~SampleTarget() = default;
+    virtual void dropSample (const juce::AudioBuffer<float>& data, double rate, int index) = 0;
+};
 
 /** Oszilloskop-Modul, der Editor liest die Anzeigedaten. */
-class SamplerModule : public Module
+class SamplerModule : public Module, public SampleTarget
 {
 public:
     using Module::Module;
+    void dropSample (const juce::AudioBuffer<float>& data, double rate, int index) override { if (index == 0) setSample (data, rate); }
     static constexpr int kMaxFrames = 1 << 20;   // gut 21 s bei 48 kHz
 
     virtual void setSample (const juce::AudioBuffer<float>& data, double rate) = 0;

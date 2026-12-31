@@ -976,6 +976,210 @@ private:
     Bq sc;
     float env = 0.0f, power = 0.0f, last = 0.0f;
 };
+// ================================================================ Roehre, Preamps, Air-Band
+/** 12AX7-Stufe mit waehlbarer Anodenspannung, Filtern vor oder nach der Roehre. */
+class TubeDrive : public Slot
+{
+public:
+    TubeDrive() : Slot ("y5_sheat", 1, 0xffd2352c, 0xff9c1f1a, true, "SPACE WARMER", "ROEHREN-DRIVE")
+    {
+        drive = kn ("drive", "Drive", 0.35f, 120, 125, 80, "DRIVE", kBlk);
+        heat = tog ("heat", "Heat", { "35V", "70V", "140V" }, 1, 60, 235, "HEAT 35/70/140");
+        level = kn ("level", "Level", 0.6f, 150, 330, 80, "LEVEL", kRd);
+        hicut = kn ("hicut", "Hi Cut", 1.0f, 120, 465, 66, "HI-CUT", kBlk);
+        eq = tog ("eq", "EQ", { "Post", "Off", "Pre" }, 1, 60, 575, "POST/OFF/PRE");
+        locut = kn ("locut", "Lo Cut", 0.0f, 120, 690, 66, "LO-CUT", kBlk);
+        bIn = key ("in", "In", 1, 120, 805, "IN", kWht);
+        lamp (190, 805, kGn);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { lp.reset(); hp.reset(); dc.z = 0.0f; clearMeters(); }
+    void process (int n) override
+    {
+        lopass (lp, expo (1000.0f, 20000.0f, p (hicut)), 0.707f, sampleRate);
+        hipass (hp, expo (20.0f, 500.0f, p (locut)), 0.707f, sampleRate);
+        // weniger Spannung: fruehere und schiefere Verzerrung, weniger Verstaerkung
+        static const float head[3] = { 0.25f, 0.6f, 1.3f }, asym[3] = { 0.6f, 0.35f, 0.15f }, gain[3] = { 4.5f, 22.0f, 40.0f };
+        const int h = juce::jlimit (0, 2, sel (heat)), mode = sel (eq);
+        const float in_ = expo (0.06f, 1.0f, p (drive)) * gain[h], out_ = p (level) * p (level) * 2.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = sig (iIn, i);
+            float y = x;
+            if (mode == 2) y = hp.process (lp.process (y));
+            y = dc.high (shape (y * in_ / head[h], 1.0f, asym[h]) * head[h], 0.001f);
+            if (mode == 0) y = hp.process (lp.process (y));
+            send (oOut, i, on (bIn) ? y * out_ : x);
+        }
+        publish();
+    }
+private:
+    int drive, heat, level, hicut, eq, locut, bIn;
+    Bq lp, hp;
+    OnePole dc;
+};
+
+/** Konsolen-Vorverstaerker im 73er-Stil; die Schalter unterscheiden sich je nach Kassette. */
+class Pre73 : public Slot
+{
+protected:
+    using Slot::Slot;
+    Bq hp, bass, air;
+    OnePole dc;
+    int gain = -1, outK = -1, loZ = -1, pad = -1, phase = -1, hpf = -1, lineSel = -1;
+
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { hp.reset(); bass.reset(); air.reset(); dc.z = 0.0f; clearMeters(); }
+    void process (int n) override
+    {
+        const bool low = loZ >= 0 && on (loZ);
+        bass.shelf (90.0f, low ? 0.6f : 1.8f, false, sampleRate);
+        air.shelf (14000.0f, low ? -0.5f : 1.0f, true, sampleRate);
+        const float f = hpf >= 0 ? p (hpf) : 0.0f;
+        if (hpf >= 0) hipass (hp, expo (20.0f, 300.0f, f), 0.9f, sampleRate);
+        const float g = dbl (p (gain) * 45.0f - 15.0f - (pad >= 0 && on (pad) ? 20.0f : 0.0f) - (lineSel >= 0 && on (lineSel) ? 20.0f : 0.0f));
+        const float o = outK >= 0 ? p (outK) * p (outK) * 1.6f : 1.0f;
+        const float sign = phase >= 0 && on (phase) ? -1.0f : 1.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            float y = air.process (bass.process (sig (iIn, i) * g));
+            y = dc.high (shape (y, 0.9f, 0.22f), 0.001f);
+            if (f > 0.01f) y = hp.process (y);
+            send (oOut, i, y * o * sign);
+        }
+        publish();
+    }
+};
+
+class Pre73Mp : public Pre73
+{
+public:
+    Pre73Mp() : Pre73 ("y5_73mp", 1, 0xff52708c, 0xff3b546b, true, "73 MP", "MIC/LINE-PREAMP")
+    {
+        gain = kn ("gain", "Gain", 0.4f, 120, 170, 130, "GAIN", kRd);
+        key ("ln", "Line/Mic (Kennzeichnung)", 0, 105, 310, "LN", kWht);
+        loZ = key ("z", "Impedanz 300 Ohm", 0, 105, 385, "Z", kWht);
+        phase = key ("phase", "Phase", 0, 105, 460, "PHASE", kWht);
+        key ("p48", "48V", 0, 105, 535, "48V", kWht);
+        outK = kn ("output", "Output", 0.75f, 120, 670, 76, "OUTPUT", kSil);
+        lamp (190, 535, kRd);
+    }
+};
+
+class Pre73Ez : public Pre73
+{
+public:
+    Pre73Ez() : Pre73 ("y5_ez73", 1, 0xff24406a, 0xff162a4a, true, "EZ-73", "PREAMP")
+    {
+        gain = kn ("gain", "Gain", 0.4f, 120, 240, 130, "GAIN 20...65", kRd);
+        outK = kn ("trim", "Trim", 0.75f, 165, 405, 36, "TRIM", kOr);
+        key ("p48", "48V", 0, 120, 540, "48V", kSil);
+        loZ = key ("z", "Impedanz 300 Ohm", 0, 120, 665, "300/1200", kSil);
+        phase = key ("phase", "Phase", 0, 120, 790, "-/+ PHASE", kSil);
+        lamp (60, 540, kRd);
+    }
+};
+
+class Pre73Jr : public Pre73
+{
+public:
+    Pre73Jr() : Pre73 ("y5_73jr", 1, 0xff30353c, 0xff1d2126, true, "73 JUNIOR", "MIC/LINE/DI")
+    {
+        gain = kn ("gain", "Gain", 0.4f, 120, 165, 130, "GAIN", kRd);
+        loZ = key ("loz", "Lo Z", 0, 70, 325, "LO-Z", kWht);
+        pad = key ("pad", "Pad -20 dB", 0, 170, 325, "PAD", kRd);
+        lineSel = key ("line", "Line", 0, 70, 405, "LINE", kBl);
+        key ("p48", "48V", 0, 170, 405, "48V", kWht);
+        phase = key ("phase", "Phase", 0, 70, 485, "PHASE", kWht);
+        hpf = kn ("hpf", "High Pass", 0.0f, 120, 600, 80, "HPF", kSil);
+        outK = kn ("output", "Output Trim", 0.75f, 70, 750, 60, "OUT", kBlk);
+        lamp (175, 750, kGn);
+    }
+};
+
+/** Sauberer Vorverstaerker mit sanftem Air-Band (2,5 bis 40 kHz). */
+class AirPre : public Slot
+{
+public:
+    AirPre() : Slot ("y5_preq4", 1, 0xff1f9be0, 0xff1273b4, true, "PREQ-4", "PREAMP + AIR BAND")
+    {
+        freq = stp ("air_freq", "Air Band kHz", { "2.5", "5", "10", "20", "40" }, 2, 120, 115, 76, "VARI AIR", kBl);
+        airG = kn ("air_gain", "Air Gain", 0.0f, 120, 275, 76, "AIR GAIN", kYl);
+        gain = kn ("gain", "Gain", 0.25f, 120, 415, 90, "GAIN", kRd);
+        g28 = key ("plus28", "Gain +28", 0, 70, 545, "+28", kWht);
+        airIn = key ("air_in", "Air Band In", 1, 170, 545, "AIR BAND", kBl);
+        pad = key ("pad", "Pad -20 dB", 0, 70, 660, "PAD -20", kWht);
+        hpf = key ("hpf", "70 Hz High Pass", 0, 170, 660, "70 HZ", kWht);
+        key ("p48", "48V", 0, 70, 775, "48V", kRd);
+        phase = key ("phase", "Phase", 0, 170, 775, "PHASE", kWht);
+        chain ("@lv", 205, 370, 470, { -18, -1 });
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { air.reset(); hp.reset(); clearMeters(); }
+    void process (int n) override
+    {
+        static const float hz[5] = { 2500, 5000, 10000, 20000, 40000 };
+        // sehr flache Kurve: Eckfrequenz bei halber Hoehe des Regals
+        const int f = juce::jlimit (0, 4, sel (freq));
+        air.shelf (std::min (hz[f], 0.4f * (float) sampleRate), p (airG) * 12.0f, true, sampleRate);
+        hipass (hp, 70.0f, 0.707f, sampleRate);
+        const float g = dbl (p (gain) * 37.0f - 10.0f + (on (g28) ? 28.0f : 0.0f) - (on (pad) ? 20.0f : 0.0f));
+        const float sign = on (phase) ? -1.0f : 1.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            float y = sig (iIn, i) * g;
+            if (on (hpf)) y = hp.process (y);
+            if (on (airIn)) y = air.process (y);
+            send (oOut, i, y * sign);
+        }
+        publish();
+    }
+private:
+    int freq, airG, gain, g28, airIn, pad, hpf, phase;
+    Bq air, hp;
+};
+
+/** Roehren-Vorverstaerker mit Aussteuerungsanzeige und gerastetem Ausgang. */
+class RedStripe : public Slot
+{
+public:
+    RedStripe() : Slot ("y5_572", 1, 0xffe4e4e6, 0xffc3c4c8, false, "572 RED LINE", "ROEHREN-PREAMP/DI")
+    {
+        chain ("@lv", 45, 80, 190, { -30, -20, -14, -9, -5, -1 });
+        lamp (170, 130, kRd);
+        outK = stp ("output", "Output", { "-12", "-10", "-8", "-6", "-4", "-2", "0", "+2", "+4", "+6", "+8" }, 6, 120, 360, 90, "OUTPUT", kBlk);
+        hpf = key ("hpf", "High Pass", 0, 60, 525, "HPF", kWht);
+        key ("p48", "48V", 0, 140, 525, "+48V", kWht);
+        pad = key ("pad", "Pad -20 dB", 0, 60, 615, "-20DB", kWht);
+        phase = key ("phase", "Phase", 0, 140, 615, "PHASE", kWht);
+        di = key ("di", "DI (hochohmig)", 0, 200, 570, "DI", kRd);
+        gain = kn ("gain", "Gain", 0.4f, 120, 745, 90, "GAIN", kBlk);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { hp.reset(); top.reset(); dc.z = 0.0f; sag = 0.0f; clearMeters(); }
+    void process (int n) override
+    {
+        hipass (hp, 80.0f, 0.707f, sampleRate);
+        top.shelf (9000.0f, on (di) ? -1.5f : 0.8f, true, sampleRate);
+        const float g = dbl (p (gain) * 48.0f - 14.0f - (on (pad) ? 20.0f : 0.0f));
+        const float o = dbl (-12.0f + 2.0f * (float) sel (outK)) * (on (phase) ? -1.0f : 1.0f);
+        const float k = coef (60.0f, sampleRate);
+        for (int i = 0; i < n; ++i)
+        {
+            float y = top.process (sig (iIn, i) * g);
+            if (on (hpf)) y = hp.process (y);
+            sag += k * (std::abs (y) - sag);                      // Netzteil gibt bei Pegel leicht nach
+            y = dc.high (shape (y, 0.8f + 0.3f * sag, 0.3f), 0.001f) / (1.0f + 0.15f * sag);
+            send (oOut, i, y * o);
+        }
+        publish();
+    }
+private:
+    int outK, hpf, pad, phase, di, gain;
+    Bq hp, top;
+    OnePole dc;
+    float sag = 0.0f;
+};
 } // namespace
 
 void registerDeviceRack500 (std::vector<ModuleType>& list)
@@ -996,5 +1200,11 @@ void registerDeviceRack500 (std::vector<ModuleType>& list)
     more::addType<Tape> (list, "y5_542", "500 Band-Emulator 542", "500er");
     more::addType<PreSilk> (list, "y5_511", "500 Mic-Preamp 511", "500er");
     more::addType<VcaComp> (list, "y5_543", "500 Kompressor 543", "500er");
+    more::addType<TubeDrive> (list, "y5_sheat", "500 Roehren-Drive Space Warmer", "500er");
+    more::addType<Pre73Mp> (list, "y5_73mp", "500 Mic-Preamp 73 MP", "500er");
+    more::addType<Pre73Ez> (list, "y5_ez73", "500 Mic-Preamp EZ-73", "500er");
+    more::addType<Pre73Jr> (list, "y5_73jr", "500 Mic-Preamp 73 Junior", "500er");
+    more::addType<AirPre> (list, "y5_preq4", "500 Preamp mit Air-Band PreQ-4", "500er");
+    more::addType<RedStripe> (list, "y5_572", "500 Roehren-Preamp 572 Red Line", "500er");
 }
 } // namespace mod

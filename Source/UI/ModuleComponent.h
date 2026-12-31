@@ -8,7 +8,8 @@
 class PatchCanvas;
 
 /** Grafische Darstellung eines Moduls: Kopfzeile, Regler, Buchsen. */
-class ModuleComponent : public juce::Component
+class ModuleComponent : public juce::Component,
+                        public juce::FileDragAndDropTarget
 {
 public:
     ModuleComponent (PatchCanvas& owner, mod::Module& m);
@@ -33,6 +34,13 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
+    // Audiodateien auf Sampler ziehen
+    bool isInterestedInFileDrag (const juce::StringArray& files) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override { dropHover = true; repaint(); }
+    void fileDragExit (const juce::StringArray&) override { dropHover = false; repaint(); }
+    void filesDropped (const juce::StringArray& files, int, int) override;
+    void paintOverChildren (juce::Graphics&) override;
+    void chooseSample();
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
@@ -87,6 +95,16 @@ private:
 
     enum class Mode { None, MoveModule, DragCable, Pan };
     Mode mode = Mode::None;
+    bool dropHover = false;
+    std::unique_ptr<juce::FileChooser> sampleChooser;
+    /** Liest Regler neu ein, wenn das Modul sie selbst umgestellt hat. */
+    struct Refresher : public juce::Timer
+    {
+        std::function<void()> tick;
+        void timerCallback() override { if (tick) tick(); }
+    } refresher;
+    int shownRevision = -1;
+    void refreshValues();
     int inputsTop = 0, outputsTop = 0, totalHeight = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModuleComponent)

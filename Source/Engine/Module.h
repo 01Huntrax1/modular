@@ -153,6 +153,8 @@ public:
     virtual void setExtraState (const juce::String&) {}
     /** Aendert sich, sobald sich der Zusatzzustand aendert (fuer Rueckgaengig). */
     virtual int getStateVersion() const { return 0; }
+    /** Aendert sich, wenn das Modul selbst Regler umstellt (z. B. Part-Wahl); der Editor liest dann neu. */
+    virtual int getParamRevision() const { return -1; }
     /** Spalten des Regler-Rasters im Editor. */
     virtual int uiColumns() const { return 3; }
     /** Eigenes Frontplatten-Layout; nullptr = automatisches Raster. */

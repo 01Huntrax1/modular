@@ -709,12 +709,21 @@ void ModuleComponent::buildControls()
         controls.push_back (std::move (pc));
     }
 
+    if (module.getParamRevision() >= 0)
+    {
+        refresher.tick = [this]
+        {
+            if (module.getParamRevision() != shownRevision) { shownRevision = module.getParamRevision(); refreshValues(); }
+        };
+        refresher.startTimerHz (15);
+    }
+
     if (auto* scope = dynamic_cast<mod::ScopeModule*> (&module))
     {
         scopeView = std::make_unique<ScopeView> (*scope);
         addAndMakeVisible (*scopeView);
     }
-    if (auto* sampler = dynamic_cast<mod::SamplerModule*> (&module))
+    if (auto* sampler = dynamic_cast<mod::SamplerModule*> (&module); sampler != nullptr && module.typeId == "x_sampler")
     {
         samplerView = std::make_unique<SamplerView> (*sampler, canvas);
         addAndMakeVisible (*samplerView);
@@ -1320,6 +1329,80 @@ void ModuleComponent::paint (Graphics& g)
     }
 }
 
+// ---------------------------------------------------------------------------
+// Audiodateien fuer Sampler
+// ---------------------------------------------------------------------------
+static bool isAudioFile (const String& path) { return File (path).hasFileExtension ("wav;aif;aiff;flac;ogg"); }
+
+static bool loadIntoSampler (mod::Module& module, const File& file, int index)
+{
+    auto* target = dynamic_cast<mod::SampleTarget*> (&module);
+    if (target == nullptr) return false;
+    AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<AudioFormatReader> reader (formats.createReaderFor (file));
+    if (reader == nullptr || reader->lengthInSamples <= 0) return false;
+    const int n = (int) jmin (reader->lengthInSamples, (int64) mod::SamplerModule::kMaxFrames);
+    AudioBuffer<float> data (2, n);
+    reader->read (&data, 0, n, 0, true, true);
+    target->dropSample (data, reader->sampleRate, index);
+    return true;
+}
+
+bool ModuleComponent::isInterestedInFileDrag (const StringArray& files)
+{
+    if (dynamic_cast<mod::SampleTarget*> (&module) == nullptr) return false;
+    for (auto& f : files)
+        if (isAudioFile (f)) return true;
+    return false;
+}
+
+void ModuleComponent::filesDropped (const StringArray& files, int, int)
+{
+    dropHover = false;
+    int index = 0;
+    bool failed = false;
+    for (auto& f : files)
+        if (isAudioFile (f))
+            failed = ! loadIntoSampler (module, File (f), index++) || failed;
+    repaint();
+    if (failed)
+        NativeMessageBox::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Sample laden", "Mindestens eine Datei konnte nicht gelesen werden.");
+}
+
+void ModuleComponent::chooseSample()
+{
+    sampleChooser = std::make_unique<FileChooser> ("Sample laden", File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+    Component::SafePointer<ModuleComponent> safe (this);
+    sampleChooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
+                                [safe] (const FileChooser& fc)
+    {
+        if (safe != nullptr && fc.getResult().existsAsFile())
+            safe->filesDropped ({ fc.getResult().getFullPathName() }, 0, 0);
+    });
+}
+
+void ModuleComponent::paintOverChildren (Graphics& g)
+{
+    if (! dropHover) return;
+    g.setColour (ui::colours::accent.withAlpha (0.18f));
+    g.fillAll();
+    g.setColour (ui::colours::accent);
+    g.drawRect (getLocalBounds(), 4);
+}
+
+void ModuleComponent::refreshValues()
+{
+    for (auto& c : controls)
+    {
+        const float v = module.getParam (c.paramIndex);
+        if (c.slider) c.slider->setValue (v, dontSendNotification);
+        if (c.combo) c.combo->setSelectedItemIndex (roundToInt (v), dontSendNotification);
+        if (c.toggle) c.toggle->setToggleState (v > 0.5f, dontSendNotification);
+        if (c.sw) c.sw->repaint();
+    }
+}
+
 void ModuleComponent::mouseDown (const MouseEvent& e)
 {
     if (e.mods.isMiddleButtonDown())
@@ -1348,6 +1431,8 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
         m.addItem (1, "Modul loeschen (Entf)");
         m.addItem (2, "Parameter zuruecksetzen");
         m.addItem (3, "Duplizieren (Strg+D)");
+        if (dynamic_cast<mod::SampleTarget*> (&module) != nullptr)
+            m.addItem ("Sample laden...", [safe = Component::SafePointer<ModuleComponent> (this)] { if (safe != nullptr) safe->chooseSample(); });
         auto* mp = &module;
         m.showMenuAsync (PopupMenu::Options(), [safeCanvas, id, mp] (int result)
         {
