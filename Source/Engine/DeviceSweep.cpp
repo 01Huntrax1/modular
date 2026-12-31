@@ -356,20 +356,20 @@ protected:
 class Sweep3 : public SweepBase
 {
 public:
-    Sweep3() : SweepBase ("x_sweep3", 3, 870)
+    Sweep3() : SweepBase ("x_sweep3", 3, 900)
     {
-        sockets (48, 700, 374, "SWEEP-PULT 3");
+        sockets (48, 730, 389, "SWEEP-PULT 3");
         globals (0);
         for (int i = 0; i < 3; ++i)
             channel (i, 119.0f + 187.0f * (float) i, "c" + juce::String (i + 1), "Ch " + juce::String (i + 1) + " ");
-        rule (654, 105, 654, 700);
-        label (710, 114, "OUTPUT", 9); label (710, 131, "SATURATION", 6);
-        pSat = stepper ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 710, 146, 56, 0xffe29cf0);
-        pOut = scaleFader ("out", "Output Fader", 711);
-        label (710, 540, "PARALLEL", 7); label (710, 552, "<> DAISY", 7);
-        pBlend = kn ("blend", "Parallel / Daisy", 0.0f, 710, 591, 30, kSil);
-        label (710, 633, "MIX");
-        pMix = kn ("mix", "Mix", 1.0f, 710, 665, 30, kSil);
+        rule (680, 105, 680, 700);
+        label (736, 114, "OUTPUT", 9); label (736, 131, "SATURATION", 6);
+        pSat = stepper ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 736, 146, 56, 0xffe29cf0);
+        pOut = scaleFader ("out", "Output Fader", 737);
+        label (736, 522, "PARALLEL", 7); label (736, 533, "<> DAISY", 7);
+        pBlend = kn ("blend", "Parallel / Daisy", 0.0f, 736, 573, 30, kSil);
+        label (736, 609, "MIX");
+        pMix = kn ("mix", "Mix", 1.0f, 736, 649, 30, kSil);
     }
 };
 
