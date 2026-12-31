@@ -110,6 +110,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceDrum909.cpp
     Source/Engine/DeviceRack500.cpp
     Source/Engine/DevicePocket.cpp
+    Source/Engine/DeviceSweep.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)

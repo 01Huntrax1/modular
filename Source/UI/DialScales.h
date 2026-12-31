@@ -70,6 +70,18 @@ inline juce::String dialScale (const juce::String& type, const juce::String& par
         { "s2500_resonator", "q", "=5" },
         { "s2500_resonator", "notchf", "-2|-1|0|1|2" },
     };
+    // Sweep-Pult: die Skalen wiederholen sich je Kanal
+    if (type.startsWith ("x_sweep"))
+    {
+        const auto tail = param.startsWithChar ('c') && param != "cutf" ? param.substring (2) : param;
+        if (tail == "sat") return "CLAS|NEUR|CIRC";
+        if (tail == "quality") return "ECO|NORM|HIGH";
+        if (tail == "hmg" || tail == "lmg" || tail == "lo" || tail == "hi") return "-15|U|+15";
+        if (tail == "hmf") return "500|1k|3k|5k|18k";
+        if (tail == "lmf") return "45|220|250|350|3k";
+        if (tail == "hmw" || tail == "lmw") return "3|2|1/12";
+        if (tail == "blend" || tail == "mix") return "0|25|50|75|100";
+    }
     for (const auto& e : table)
         if (type == e.type && param == e.param) return e.spec;
     return {};

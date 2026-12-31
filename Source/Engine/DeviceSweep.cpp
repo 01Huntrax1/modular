@@ -1,0 +1,359 @@
+/*
+    Sweep-Pult: dreistufiger Konsolen-EQ nach Art der 8-Bus-Pulte der 90er, dazu eine Einzelkanal-Fassung.
+    Eckwerte nach Handbuch und Produktangaben eines Software-Vorbilds: HI MID 500 Hz-18 kHz, LO MID 45 Hz-3 kHz,
+    Bandbreite 3 bis 1/12 Oktave, +-15 dB (x2: +-30 dB), Kuhschwaenze 12 kHz / 80 Hz, Low Cut 25-125 Hz mit
+    18 dB/Oktave, Parallel/Daisy-Mischung. Saettigung, Rauschen und Alterung sind eigene Naeherungen,
+    Frontplatte selbst gezeichnet.
+*/
+#include "DeviceMore.h"
+#include "ModuleFactory.h"
+
+#include <atomic>
+
+namespace mod
+{
+namespace
+{
+using namespace more;
+
+/** 0,75 = 0 dB, ganz oben +10 dB, unten stumm. */
+inline float sweepFader (float x) { return x >= 0.75f ? std::pow (10.0f, (x - 0.75f) * 2.0f) : std::pow (x / 0.75f, 3.0f); }
+
+/** Kennlinien: 0 Classic (Tanh), 1 Neural (weich, mit geraden Obertoenen), 2 Circuit (OpAmp, hart). */
+inline float drive (float x, int mode)
+{
+    const float u = x * 0.5f;
+    if (mode == 1)
+    {
+        const float v = u + 0.12f * u * u / (1.0f + u * u);
+        return 2.0f * v / std::sqrt (1.0f + v * v * 0.8f);
+    }
+    if (mode == 2) return 2.0f * sat (u);
+    return 2.0f * std::tanh (u);
+}
+
+/** Nichtlinearitaet mit linear interpolierter Ueberabtastung (1, 2 oder 4 fach). */
+struct Shaper
+{
+    float prev = 0, slew = 0;
+    void reset() { prev = slew = 0.0f; }
+    float process (float x, int mode, float age, int os, float maxStep)
+    {
+        float sum = 0.0f;
+        for (int k = 1; k <= os; ++k)
+        {
+            float v = prev + (x - prev) * (float) k / (float) os;
+            // gealterte Bauteile: unsymmetrische Verzerrung, die Halbwellen ungleich staucht
+            if (age > 0.0f) { const float c = clampv (v, -2.0f, 2.0f); v += age * 0.18f * c * c - age * 0.02f * c * c * c; }
+            v = drive (v, mode);
+            if (mode == 2) { slew += clampv (v - slew, -maxStep / (float) os, maxStep / (float) os); v = slew; }
+            sum += v;
+        }
+        prev = x;
+        return sum / (float) os;
+    }
+};
+
+struct Side
+{
+    Bq hp2, hi, hm, lm, lo;
+    float hpx = 0, hpy = 0, dc = 0, dcIn = 0;
+    Shaper in, amp;
+    void reset()
+    {
+        for (auto* q : { &hp2, &hi, &hm, &lm, &lo }) q->reset();
+        in.reset(); amp.reset();
+        hpx = hpy = dc = dcIn = 0.0f;
+    }
+};
+
+class SweepBase : public Panel
+{
+public:
+    SweepBase (const char* id, int channels, float viewW) : Panel (id, viewW, 760, 3), count (channels), strip ((size_t) channels)
+    {
+        face (0xff2c2d31, 0xff1a1b1e, true);
+    }
+
+    int panelState (const juce::String& key) const override
+    {
+        if (! key.startsWith ("@c")) return -1;
+        const int i = key.substring (2).getIntValue();
+        return juce::isPositiveAndBelow (i, count) && strip[(size_t) i].lit.load() ? 1 : 0;
+    }
+
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override
+    {
+        for (auto& s : strip) { for (auto& d : s.side) d.reset(); s.g = 0.0f; s.peak = 0.0f; s.lit.store (false); }
+        outG = 0.0f;
+        hum = 0.0;
+        drift = driftTo = 0.0f;
+        for (auto& v : pink) v = 0.0f;
+    }
+
+    void process (int n) override
+    {
+        const double sr = sampleRate;
+        const int mode = sel (pSat), os = 1 << sel (pQuality);
+        const float age = p (pAge), noise = p (pNoise), trim = std::pow (10.0f, (p (pTrim) - 0.5f) * 4.0f);
+        const float range = on (pGain2) ? 60.0f : 30.0f, top = on (pFreq2) ? 2.0f : 1.0f;
+        const float cut = 25.0f * std::pow (5.0f, p (pCutF));
+        const float maxStep = 60000.0f / (float) sr;
+        const float smooth = 1.0f - std::exp (-1.0f / (0.005f * (float) sr));
+        const float fall = std::exp (-1.0f / (0.3f * (float) sr));
+        const float hpA = std::exp (-kTwoPi * cut / (float) sr);
+        const float w = kTwoPi * cut / (float) sr, c = std::cos (w), al = std::sin (w) * 0.5f;
+        const float dcA = 1.0f - kTwoPi * 8.0f / (float) sr;
+
+        for (auto& s : strip)
+        {
+            const auto q = [] (float v) { const float r = std::pow (2.0f, 3.0f * std::pow (1.0f / 36.0f, v)); return std::sqrt (r) / (r - 1.0f); };
+            const float hmF = 500.0f * std::pow (36.0f * top, p (s.hmF)), lmF = 45.0f * std::pow (3000.0f * top / 45.0f, p (s.lmF));
+            s.gain = std::pow (10.0f, p (s.pGain) * 2.0f);
+            for (auto& d : s.side)
+            {
+                d.hp2.set ((1 + c) * 0.5f, -(1 + c), (1 + c) * 0.5f, 1 + al, -2 * c, 1 - al);
+                d.hm.peak (hmF, q (p (s.hmW)), (p (s.hmG) - 0.5f) * range, sr);
+                d.lm.peak (lmF, q (p (s.lmW)), (p (s.lmG) - 0.5f) * range, sr);
+                d.hi.shelf (12000.0f, (p (s.hiG) - 0.5f) * range, true, sr);
+                d.lo.shelf (80.0f, (p (s.loG) - 0.5f) * range, false, sr);
+            }
+        }
+
+        const float blend = count > 1 ? p (pBlend) : 0.0f, mix = p (pMix);
+        const float outTarget = pOut >= 0 ? sweepFader (p (pOut)) : 1.0f;
+
+        for (int i = 0; i < n; ++i)
+        {
+            const float dryL = sig (iL, i), dryR = sig (iR, i, dryL);
+            const float src[2] = { dryL * trim, dryR * trim };
+            float chain[2] = { src[0], src[1] }, sum[2] = { 0, 0 };
+
+            // Rauschen mit 50-Hz-Brummen und langsamem Wandern
+            float hiss = 0.0f;
+            if (noise > 0.0f)
+            {
+                const float white = rnd.next();
+                pink[0] = 0.99765f * pink[0] + white * 0.0990460f;
+                pink[1] = 0.96300f * pink[1] + white * 0.2965164f;
+                pink[2] = 0.57000f * pink[2] + white * 1.0526913f;
+                hum += 50.0 / sr;
+                hum -= std::floor (hum);
+                if (std::abs (rnd.next()) < 4.0f / (float) sr) driftTo = rnd.next();
+                drift += (driftTo - drift) * (2.0f / (float) sr);
+                hiss = noise * noise * (0.0025f * (pink[0] + pink[1] + pink[2] + white * 0.1848f) * (1.0f + 0.5f * drift)
+                                        + 0.0015f * sine ((float) hum));
+            }
+
+            for (auto& s : strip)
+            {
+                const bool bypass = on (s.bypass), eqIn = on (s.eqIn), flip = on (s.flip), lowCut = on (s.cut);
+                s.g += (sweepFader (p (s.fader)) - s.g) * smooth;
+                float peak = 0.0f;
+                for (int c2 = 0; c2 < 2; ++c2)
+                {
+                    auto& d = s.side[c2];
+                    const float par = chainStep (s, d, src[c2], bypass, eqIn, flip, lowCut, hiss, hpA, dcA, mode, age, os, maxStep);
+                    float ser = par;
+                    // Daisy: jede Stufe bekommt den Ausgang der vorigen (eigene Filterzustaende)
+                    if (count > 1)
+                    {
+                        auto& d2 = s.chained[c2];
+                        d2.copyCoefficients (d);
+                        ser = chainStep (s, d2, chain[c2], bypass, eqIn, flip, lowCut, hiss, hpA, dcA, mode, age, os, maxStep);
+                        chain[c2] = ser;
+                    }
+                    sum[c2] += par;
+                    peak = std::max (peak, std::abs (par));
+                }
+                s.peak = std::max (peak, s.peak * fall);
+            }
+
+            outG += (outTarget - outG) * smooth;
+            float res[2];
+            for (int c2 = 0; c2 < 2; ++c2)
+            {
+                const float wet = (count > 1 ? sum[c2] / (float) count * (1.0f - blend) + chain[c2] * blend : sum[c2]) * outG;
+                const float dry = c2 == 0 ? dryL : dryR;
+                res[c2] = clampv (dry + (wet - dry) * mix, -4.0f, 4.0f);
+            }
+            out (oL)[i] = res[0];
+            out (oR)[i] = res[1];
+        }
+        for (auto& s : strip) s.lit.store (s.peak > 1.0f);
+    }
+
+protected:
+    struct Chained : public Side
+    {
+        void copyCoefficients (const Side& o)
+        {
+            const auto copy = [] (Bq& to, const Bq& from) { to.b0 = from.b0; to.b1 = from.b1; to.b2 = from.b2; to.a1 = from.a1; to.a2 = from.a2; };
+            copy (hp2, o.hp2); copy (hi, o.hi); copy (hm, o.hm); copy (lm, o.lm); copy (lo, o.lo);
+        }
+    };
+    struct Strip
+    {
+        int pGain = 0, bypass = 0, flip = 0, hmG = 0, hmF = 0, hmW = 0, lmG = 0, lmF = 0, lmW = 0, loG = 0, hiG = 0, cut = 0,
+            eqIn = 0, fader = 0;
+        Side side[2];
+        Chained chained[2];
+        float g = 0, gain = 1, peak = 0;
+        std::atomic<bool> lit { false };
+    };
+
+    float chainStep (const Strip& s, Side& d, float x, bool bypass, bool eqIn, bool flip, bool lowCut, float hiss, float hpA,
+                     float dcA, int mode, float age, int os, float maxStep)
+    {
+        if (bypass) return x;
+        if (lowCut)
+        {
+            x = d.hp2.process (x);
+            d.hpy = hpA * (d.hpy + x - d.hpx);
+            d.hpx = x;
+            x = d.hpy;
+        }
+        x = d.in.process (x * s.gain, mode, age, os, maxStep);
+        const auto eq = [&d] (float v) { return d.lo.process (d.hi.process (d.lm.process (d.hm.process (v)))); };
+        if (eqIn && ! flip) x = eq (x);
+        x = d.amp.process (x, mode, 0.0f, os, maxStep);
+        if (eqIn && flip) x = eq (x);
+        d.dc = x - d.dcIn + dcA * d.dc;
+        d.dcIn = x;
+        return (d.dc + (flip ? hiss * 0.3f : hiss)) * s.g;
+    }
+
+    // ------------------------------------------------------------------ Frontplatte (Koordinaten der Vorlage)
+    static float u (float x) { return x * 1.166f; }
+    static float v (float y) { return (y - 60.0f) * 1.166f; }
+
+    int kn (const juce::String& id, const juce::String& name, float def, float x, float y, float d, uint32_t cap)
+    { return k (id.toRawUTF8(), name.toRawUTF8(), def, u (x), v (y), u (d), nullptr, cap); }
+    int key_ (const juce::String& id, const juce::String& name, const char* label, float x, float y, uint32_t cap, int def = 0)
+    {
+        const int i = push (id.toRawUTF8(), name.toRawUTF8(), { "Off", "On" }, def, u (x), v (y), 30.0f, cap, 6);
+        text (u (x), v (y) - 24.0f, label, 5);
+        return i;
+    }
+    void label (float x, float y, const char* t, int size = 5) { text (u (x), v (y), t, size); }
+    void rule (float x0, float y0, float x1, float y1) { line (u (x0), v (y0), u (x1), v (y1)); }
+
+    int scaleFader (const juce::String& id, const juce::String& name, float x)
+    {
+        static const char* mark[] = { "10", "5", "U", "5", "10", "20", "30", "40", "60", "oo" };
+        static const float at[] = { 233, 263, 293, 323, 353, 383, 413, 443, 460, 487 };
+        for (int i = 0; i < 10; ++i) label (x - 18.0f, at[i], mark[i], 3);
+        return fader (id.toRawUTF8(), name.toRawUTF8(), 0.75f, u (x), v (225), v (505), kSil);
+    }
+
+    void globals (float o)
+    {
+        label (o + 46, 126, "TRIM");
+        pTrim = kn ("trim", "Trim", 0.5f, o + 46, 150, 30, kSil);
+        label (o + 46, 212, "CONSOLE"); label (o + 46, 221, "NOISE");
+        pNoise = kn ("noise", "Console Noise", 0.0f, o + 46, 245, 30, kBlk);
+        label (o + 46, 320, "CONSOLE"); label (o + 46, 329, "AGE");
+        pAge = kn ("age", "Console Age", 0.0f, o + 46, 353, 30, kBlk);
+        pGain2 = key_ ("gain2", "Gain x2", "GAIN X2", o + 48, 440, kOr);
+        pFreq2 = key_ ("freq2", "Freq x2", "FREQ X2", o + 48, 547, kOr);
+        rule (o + 14, 585, o + 76, 585);
+        label (o + 46, 601, "LOWCUT"); label (o + 46, 610, "FREQ");
+        pCutF = kn ("cutf", "Low Cut Frequenz", 0.683f, o + 46, 637, 30, kBlk);
+        label (o + 46, 663, "QUALITY", 3);
+        pQuality = rot ("quality", "Quality", { "ECO", "NORM", "HIGH" }, 0, u (o + 46), v (692), u (20), kBlk);
+    }
+
+    void channel (int i, float o, const juce::String& pre, const juce::String& nm)
+    {
+        auto& s = strip[(size_t) i];
+        static const char* num[] = { "1", "2", "3" };
+        rule (o, 105, o, 700);
+        label (o + 10, 114, num[i], 8);
+        s.pGain = kn (pre + "gain", nm + "Mic/Line Gain", 0.0f, o + 36, 150, 36, kCrm);
+        label (o + 62, 133, "MIC/LINE", 3); label (o + 22, 180, "U", 3); label (o + 58, 180, "40dB", 3);
+        s.bypass = key_ (pre + "bypass", nm + "Bypass", "BYPASS", o + 146, 141, kRd);
+        s.flip = key_ (pre + "flip", nm + "EQ Flip", "EQ FLIP", o + 81, 197, kWht);
+        led (u (o + 148), v (193), 9, kRd, ("@c" + juce::String (i)).toRawUTF8(), 1);
+
+        const auto band = [&] (const char* title, int& g, int& f, int& w, const char* id, float top, float fDef)
+        {
+            g = kn (pre + id + "g", nm + title + " Gain", 0.5f, o + 37, top, 33, kBl);
+            label (o + 82, top - 2, title);
+            f = kn (pre + id + "f", nm + title + " Frequenz", fDef, o + 37, top + 63, 28, kBlk);
+            label (o + 82, top + 63, "FREQ", 3);
+            w = kn (pre + id + "w", nm + title + " Bandbreite", 0.5f, o + 37, top + 127, 28, kBlk);
+            label (o + 84, top + 122, "BAND", 3); label (o + 84, top + 130, "WIDTH", 3);
+        };
+        band ("HI MID", s.hmG, s.hmF, s.hmW, "hm", 231, 0.5f);
+        rule (o + 6, 392, o + 76, 392);
+        band ("LO MID", s.lmG, s.lmF, s.lmW, "lm", 426, 0.408f);
+        rule (o + 6, 586, o + 170, 586);
+        label (o + 37, 593, "LO 80");
+        s.loG = kn (pre + "lo", nm + "Low 80 Hz", 0.5f, o + 37, 634, 36, kBl);
+        label (o + 146, 593, "HI 12k");
+        s.hiG = kn (pre + "hi", nm + "High 12 kHz", 0.5f, o + 146, 634, 36, kBl);
+        s.cut = key_ (pre + "lowcut", nm + "Low Cut", "LOW CUT", o + 79, 693, kOr);
+        s.eqIn = key_ (pre + "eqin", nm + "EQ In", "EQ IN", o + 146, 693, kBl, 1);
+        s.fader = scaleFader (pre + "fader", nm + "Fader", o + 148);
+    }
+
+    void sockets (float left, float right, float title, const char* name)
+    {
+        iL = ji ("inl", "In L", u (left), v (93), "IN L", -23.0f);
+        iR = ji ("inr", "In R", u (left + 34), v (93), "IN R", -23.0f);
+        oL = jo ("outl", "Out L", u (right - 34), v (93), "OUT L", -23.0f);
+        oR = jo ("outr", "Out R", u (right), v (93), "OUT R", -23.0f);
+        label (title, 90, name, 8);
+    }
+
+    int count;
+    std::vector<Strip> strip;
+    int iL = 0, iR = 0, oL = 0, oR = 0, pTrim = 0, pNoise = 0, pAge = 0, pGain2 = 0, pFreq2 = 0, pCutF = 0, pQuality = 0,
+        pSat = 0, pOut = -1, pBlend = 0, pMix = 0;
+    Noise rnd;
+    float outG = 0, drift = 0, driftTo = 0, pink[3] {};
+    double hum = 0.0;
+};
+
+class Sweep3 : public SweepBase
+{
+public:
+    Sweep3() : SweepBase ("x_sweep3", 3, 870)
+    {
+        sockets (48, 700, 374, "SWEEP-PULT 3");
+        globals (0);
+        for (int i = 0; i < 3; ++i)
+            channel (i, 119.0f + 187.0f * (float) i, "c" + juce::String (i + 1), "Ch " + juce::String (i + 1) + " ");
+        rule (654, 105, 654, 700);
+        label (710, 112, "OUTPUT", 6); label (710, 126, "SATURATION", 3);
+        pSat = rot ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 0, u (710), v (166), u (24), kBlk);
+        pOut = scaleFader ("out", "Output Fader", 711);
+        label (710, 544, "PARALLEL", 3); label (710, 556, "<> DAISY", 3);
+        pBlend = kn ("blend", "Parallel / Daisy", 0.0f, 710, 591, 30, kSil);
+        label (710, 633, "MIX");
+        pMix = kn ("mix", "Mix", 1.0f, 710, 665, 30, kSil);
+    }
+};
+
+class SweepStrip : public SweepBase
+{
+public:
+    SweepStrip() : SweepBase ("x_sweepcs", 1, 336)
+    {
+        sockets (32, 258, 145, "SWEEP-ZUG");
+        globals (0);
+        pSat = rot ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 0, u (46), v (192), u (20), kBlk);
+        channel (0, 89.0f, "c1", "");
+        label (236, 522, "MIX");
+        pMix = kn ("mix", "Mix", 1.0f, 236, 555, 30, kSil);
+    }
+};
+} // namespace
+
+void registerDeviceSweep (std::vector<ModuleType>& list)
+{
+    more::addType<Sweep3> (list, "x_sweep3", "Sweep-Pult 3 Kanaele", "Mischpult");
+    more::addType<SweepStrip> (list, "x_sweepcs", "Sweep-Pult Einzelzug", "Mischpult");
+}
+} // namespace mod
