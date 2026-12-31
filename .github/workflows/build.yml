@@ -18,16 +18,6 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
     steps:
       - uses: actions/checkout@v4
-      # Surge XT: only the libraries the engine needs (a recursive checkout is far too large)
-      - name: Get Surge XT
-        shell: bash
-        run: |
-          git config --global core.autocrlf false
-          git config --global core.longpaths true
-          git submodule update --init --depth 1 ThirdParty/surge
-          cd ThirdParty/surge
-          git submodule update --init --depth 1 libs/eurorack/eurorack libs/fmt libs/libsamplerate libs/simde libs/tuning-library libs/PEGTL libs/pffft libs/sst/sst-basic-blocks libs/sst/sst-cpputils libs/sst/sst-effects libs/sst/sst-filters libs/sst/sst-plugininfra libs/sst/sst-waveshapers libs/oddsound-mts/MTS-ESP
-          git -C libs/sst/sst-plugininfra submodule update --init --depth 1 libs/filesystem/ghc-filesystem libs/miniz
       - name: Get JUCE
         run: |
           git init JUCE

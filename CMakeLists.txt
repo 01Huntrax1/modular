@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(ModularSynth VERSION 0.1.0 LANGUAGES C CXX)
 
-# Surge baut mit statischer MSVC-Laufzeit; alle Teile muessen dieselbe benutzen.
+# Statische MSVC-Laufzeit: das Plugin braucht kein separates VC-Redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # Compiler-Cache fuer lokale Builds: wird benutzt, wenn sccache oder ccache installiert ist
@@ -57,9 +57,6 @@ endif()
 # ---------------------------------------------------------------------------
 # Engine: Modul-System, Patch-Graph und DSP-Module (ohne GUI)
 # ---------------------------------------------------------------------------
-include(cmake/Surge.cmake)
-include(cmake/SurgeWt.cmake)
-
 add_library(ModularEngine STATIC
     Source/Engine/Module.cpp
     Source/Engine/Patch.cpp
@@ -109,22 +106,17 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceStudio500.cpp
     Source/Engine/DeviceStomp.cpp
     Source/Engine/DeviceAcid.cpp
-    Source/Engine/DeviceVcvOpen.cpp
-    Source/Engine/DeviceSurge.cpp
     Source/Engine/DeviceConsole.cpp
     Source/Engine/DeviceDrum909.cpp
     Source/Engine/DeviceRack500.cpp
     Source/Engine/DevicePocket.cpp
-    ThirdParty/valley/Plateau/Dattorro.cpp
-    ThirdParty/valley/dsp/filters/OnePoleFilters.cpp
-    ThirdParty/valley/utilities/Utilities.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
-# MSVC kennt M_PI sonst nicht (Valley, Surge)
+# MSVC kennt M_PI sonst nicht
 target_compile_definitions(ModularEngine PRIVATE _USE_MATH_DEFINES)
 if(MSVC)
-    target_compile_options(ModularEngine PRIVATE /Zc:__cplusplus /bigobj)
+    target_compile_options(ModularEngine PRIVATE /Zc:__cplusplus)
 endif()
 target_link_libraries(ModularEngine
     PUBLIC
@@ -132,8 +124,6 @@ target_link_libraries(ModularEngine
         juce::juce_audio_basics
         MutableDsp
     PRIVATE
-        surge-common
-        SurgeWavetables
         juce::juce_dsp
         juce::juce_audio_formats
         juce::juce_recommended_config_flags

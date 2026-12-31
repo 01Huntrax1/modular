@@ -47,8 +47,6 @@ const std::vector<ModuleType>& moduleTypes()
         registerDeviceStudio500 (list);
         registerDeviceStomp (list);
         registerDeviceAcid (list);
-        registerDeviceVcvOpen (list);
-        registerDeviceSurge (list);
         registerDeviceConsole (list);
         registerDeviceDrum909 (list);
         registerDeviceRack500 (list);

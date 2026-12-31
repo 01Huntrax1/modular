@@ -60,8 +60,6 @@ void registerDeviceFlight (std::vector<ModuleType>&);
 void registerDeviceStudio500 (std::vector<ModuleType>&);
 void registerDeviceStomp (std::vector<ModuleType>&);
 void registerDeviceAcid (std::vector<ModuleType>&);
-void registerDeviceVcvOpen (std::vector<ModuleType>&);
-void registerDeviceSurge (std::vector<ModuleType>&);
 void registerDeviceConsole (std::vector<ModuleType>&);
 void registerDeviceDrum909 (std::vector<ModuleType>&);
 void registerDeviceRack500 (std::vector<ModuleType>&);
