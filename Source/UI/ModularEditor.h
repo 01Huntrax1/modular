@@ -4,6 +4,7 @@
 
 #include "Look.h"
 #include "ModuleBrowser.h"
+#include "NavigatorMap.h"
 #include "PatchCanvas.h"
 #include "Plugin/PluginProcessor.h"
 
@@ -19,8 +20,10 @@ public:
     }
     ~CanvasHolder() override { canvas.removeComponentListener (this); }
 
+    static constexpr float minZoom = 0.2f, maxZoom = 2.0f;
+
     float getZoom() const { return zoom; }
-    void setZoom (float z) { zoom = juce::jlimit (0.4f, 1.6f, z); apply(); }
+    void setZoom (float z) { zoom = juce::jlimit (minZoom, maxZoom, z); apply(); }
 
     /** Strg/Cmd + Mausrad: factor, Position in Huellen-Koordinaten. */
     std::function<void (float, juce::Point<int>)> onZoom;
@@ -68,6 +71,11 @@ private:
     void setZoom (float z, juce::Point<int> anchorInViewport);
     void openBrowser (juce::Point<int> canvasPos);
     void closeBrowser();
+    void fitAll();
+    /** Scrollt so, dass die Flaeche (Canvas-Koordinaten) sichtbar ist; force = immer zentrieren. */
+    void showArea (juce::Rectangle<int> area, bool force);
+    void showJumpMenu();
+    juce::Point<int> viewCentre() const;
 
     ModularProcessor& processor;
     ui::ModularLookAndFeel lookAndFeel;
@@ -76,13 +84,15 @@ private:
     juce::TextButton addButton { "+ Modul" }, loadButton { "Laden..." }, saveButton { "Speichern..." },
                      clearButton { "Leeren" }, zoomOutButton { "-" }, zoomResetButton { "100%" }, zoomInButton { "+" },
                      undoButton, redoButton { "Vor" },
-                     rackButton { "Rack..." };
+                     rackButton { "Rack..." }, jumpButton { "Gehe zu..." }, fitButton { "Alles zeigen" },
+                     mapButton { "Karte" };
     juce::ComboBox presetBox;
     juce::Label hint;
 
     PatchCanvas canvas;
     CanvasHolder holder { canvas };
     juce::Viewport viewport;
+    NavigatorMap navigator { canvas, holder, viewport };
     ModuleBrowser browser { canvas };
     juce::Point<int> browserPos;
     std::unique_ptr<juce::FileChooser> chooser;

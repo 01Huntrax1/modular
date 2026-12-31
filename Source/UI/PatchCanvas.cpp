@@ -330,8 +330,92 @@ void PatchCanvas::showAddMenu (Point<int> where)
 
 void PatchCanvas::addModuleAt (const String& typeId, Point<int> where)
 {
-    processor.getPatch().addModule (typeId, (float) jmax (0, where.x), (float) jmax (0, where.y));
+    const int id = processor.getPatch().addModule (typeId, (float) jmax (0, where.x), (float) jmax (0, where.y));
     rebuild();
+    revealModule (id);
+}
+
+// ---------------------------------------------------------------------------
+// Navigation
+// ---------------------------------------------------------------------------
+void PatchCanvas::autoScrollForDrag (Point<int> screenPos)
+{
+    if (auto* vp = findParentComponentOfClass<Viewport>())
+    {
+        const auto p = vp->getLocalPoint (nullptr, screenPos);
+        vp->autoScroll (p.x, p.y, 48, 18);
+    }
+}
+
+void PatchCanvas::revealModule (int moduleId)
+{
+    auto* c = findComponent (moduleId);
+    if (c == nullptr) return;
+    if (onReveal) onReveal (c->rackBounds());
+
+    flashId = moduleId;
+    const int count = ++flashCount;
+    repaint();
+    SafePointer<PatchCanvas> safe (this);
+    Timer::callAfterDelay (1400, [safe, count]
+    {
+        if (safe != nullptr && safe->flashCount == count) { safe->flashId = -1; safe->repaint(); }
+    });
+}
+
+void PatchCanvas::focusModule (int moduleId)
+{
+    if (auto* c = findComponent (moduleId))
+        if (onFocus) onFocus (c->rackBounds());
+}
+
+PopupMenu PatchCanvas::jumpMenu()
+{
+    std::vector<ModuleComponent*> sorted (components.begin(), components.end());
+    std::sort (sorted.begin(), sorted.end(), [] (auto* a, auto* b)
+    {
+        const auto pa = a->rackPosition(), pb = b->rackPosition();
+        return pa.y != pb.y ? pa.y < pb.y : pa.x < pb.x;
+    });
+
+    PopupMenu menu;
+    SafePointer<PatchCanvas> safe (this);
+    int row = -1, lines = 0;
+    for (auto* c : sorted)
+    {
+        const int r = rowAtPoint (c->rackPosition().y);
+        if (r != row)
+        {
+            row = r;
+            if (lines > 24) { menu.addColumnBreak(); lines = 0; }
+            menu.addSectionHeader ("Reihe " + String (r + 1));
+            ++lines;
+        }
+        else if (lines > 30) { menu.addColumnBreak(); lines = 0; }
+
+        const int id = c->getModule().id;
+        menu.addItem (c->getModule().displayName, [safe, id] { if (safe != nullptr) safe->revealModule (id); });
+        ++lines;
+    }
+    if (sorted.empty())
+        menu.addItem ("Keine Module im Rack", false, false, {});
+    return menu;
+}
+
+std::vector<Rectangle<int>> PatchCanvas::moduleBounds() const
+{
+    std::vector<Rectangle<int>> result;
+    for (auto* c : components) result.push_back (c->rackBounds());
+    return result;
+}
+
+Rectangle<int> PatchCanvas::contentBounds() const
+{
+    const auto config = rackConfig();
+    int w = config.hp * ModuleComponent::hp;
+    for (auto* c : components)
+        w = jmax (w, c->rackBounds().getRight());
+    return { 0, 0, jmax (w, 600), jmax (100, mod::rack::rowTop (config.rows, (int) config.rows.size())) };
 }
 
 void PatchCanvas::removeModule (int moduleId)
@@ -522,6 +606,12 @@ void PatchCanvas::paintOverChildren (Graphics& g)
         ui::drawPlug (g, drag.pos, col);
     }
 
+    if (auto* c = findComponent (flashId))
+    {
+        g.setColour (ui::colours::accent);
+        g.drawRect (c->rackBounds(), 5);
+    }
+
     drawPortInfo (g);
 }
 
@@ -644,17 +734,34 @@ void PatchCanvas::mouseDoubleClick (const MouseEvent& e)
         showAddMenu (e.getPosition());
 }
 
-void PatchCanvas::mouseDrag (const MouseEvent& e)
+void PatchCanvas::beginPan (Point<int> screenPos)
+{
+    if (auto* vp = findParentComponentOfClass<Viewport>())
+    {
+        panning = true;
+        panOrigin = vp->getViewPosition();
+        panStart = screenPos;
+    }
+}
+
+void PatchCanvas::continuePan (Point<int> screenPos)
 {
     if (! panning) return;
     if (auto* vp = findParentComponentOfClass<Viewport>())
-        vp->setViewPosition (panOrigin + (panStart - e.getScreenPosition()));
+    {
+        setMouseCursor (MouseCursor::DraggingHandCursor);
+        vp->setViewPosition (panOrigin + (panStart - screenPos));
+    }
 }
 
-void PatchCanvas::mouseUp (const MouseEvent&)
+void PatchCanvas::endPan()
 {
     if (panning) { panning = false; setMouseCursor (MouseCursor::NormalCursor); }
 }
+
+void PatchCanvas::mouseDrag (const MouseEvent& e) { continuePan (e.getScreenPosition()); }
+
+void PatchCanvas::mouseUp (const MouseEvent&) { endPan(); }
 
 void PatchCanvas::mouseDown (const MouseEvent& e)
 {
@@ -662,13 +769,7 @@ void PatchCanvas::mouseDown (const MouseEvent& e)
 
     if (e.mods.isMiddleButtonDown())
     {
-        if (auto* vp = findParentComponentOfClass<Viewport>())
-        {
-            panning = true;
-            panOrigin = vp->getViewPosition();
-            panStart = e.getScreenPosition();
-            setMouseCursor (MouseCursor::DraggingHandCursor);
-        }
+        beginPan (e.getScreenPosition());
         return;
     }
     const int cable = cableAt (e.position);
@@ -697,6 +798,8 @@ void PatchCanvas::mouseDown (const MouseEvent& e)
     }
 
     selectedCable = cable;
+    if (cable < 0)
+        beginPan (e.getScreenPosition());   // Ziehen auf freier Flaeche verschiebt die Ansicht
     repaint();
 }
 

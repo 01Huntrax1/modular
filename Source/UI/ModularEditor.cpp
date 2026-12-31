@@ -27,15 +27,33 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     redoButton.onClick = [this] { stepHistory (true); };
     setWantsKeyboardFocus (true);
 
-    hint.setText ("Doppelklick: Modul | Rechtsklick: Reihen | Strg+Mausrad: Zoom",
+    hint.setText ("Ziehen: verschieben | Strg+Rad: Zoom | Shift+Rad: seitlich | Doppelklick Kopfzeile: heranzoomen",
                   dontSendNotification);
+    hint.setMinimumHorizontalScale (0.8f);
     hint.setColour (Label::textColourId, ui::colours::textDim);
-    hint.setJustificationType (Justification::centredRight);
+    hint.setJustificationType (Justification::centredLeft);
+
+    addAndMakeVisible (jumpButton);
+    addAndMakeVisible (fitButton);
+    addAndMakeVisible (mapButton);
+    jumpButton.setTooltip ("Zu einem Modul springen (Strg+F)");
+    fitButton.setTooltip ("Ganzes Rack zeigen (Pos1)");
+    mapButton.setTooltip ("Uebersichtskarte ein/aus");
+    jumpButton.onClick = [this] { showJumpMenu(); };
+    fitButton.onClick = [this] { fitAll(); };
+    mapButton.setClickingTogglesState (true);
+    mapButton.setColour (TextButton::buttonOnColourId, ui::colours::accent);
+    mapButton.setColour (TextButton::textColourOnId, Colours::black);
+    mapButton.setToggleState (processor.viewState.map, dontSendNotification);
+    mapButton.onClick = [this]
+    {
+        processor.viewState.map = mapButton.getToggleState();
+        navigator.setEnabledByUser (processor.viewState.map);
+    };
 
     addButton.onClick = [this]
     {
-        const float z = holder.getZoom();
-        openBrowser ((viewport.getViewPosition() + Point<int> (40, 40)) / z);
+        openBrowser (viewCentre());
     };
     canvas.onOpenBrowser = [this] (Point<int> p) { openBrowser (p); };
     browser.setVisible (false);
@@ -67,13 +85,30 @@ ModularEditor::ModularEditor (ModularProcessor& p)
 
     viewport.setViewedComponent (&holder, false);
     viewport.setScrollBarsShown (true, true);
+    viewport.setSingleStepSizes (60, 60);
     addAndMakeVisible (viewport);
+    addChildComponent (navigator);
+    navigator.setEnabledByUser (processor.viewState.map);
+    canvas.onReveal = [this] (Rectangle<int> r) { showArea (r, false); };
+    canvas.onFocus = [this] (Rectangle<int> r)
+    {
+        const float z = jmin (1.5f, (float) viewport.getMaximumVisibleHeight() * 0.96f / (float) r.getHeight(),
+                                    (float) viewport.getMaximumVisibleWidth() * 0.96f / (float) r.getWidth());
+        setZoom (z, viewport.getLocalBounds().getCentre());
+        showArea (r, true);
+    };
+
+    // Zoom vor dem Fenster setzen, die Position danach
+    const auto state = processor.viewState;
+    holder.setZoom (state.zoom);
+    zoomResetButton.setButtonText (String (roundToInt (holder.getZoom() * 100.0f)) + "%");
 
     setResizable (true, true);
     setResizeLimits (700, 450, 2800, 1800);
-    setSize (1280, 880);
+    setSize (state.width > 0 ? state.width : 1280, state.height > 0 ? state.height : 880);
 
     canvas.rebuild (processor.takeCompactRequest());
+    viewport.setViewPosition (state.x, state.y);
     processor.addChangeListener (this);
     processor.getHistory().commit (processor.getPatch());
     startTimer (300);
@@ -96,16 +131,60 @@ void ModularEditor::stepHistory (bool redo)
 
 bool ModularEditor::keyPressed (const KeyPress& key)
 {
+    if (browser.isVisible()) return false;
     const auto mods = key.getModifiers();
-    if (! mods.isCommandDown()) return false;
     const int code = key.getKeyCode();
+
+    if (code == KeyPress::homeKey)   { fitAll(); return true; }
+    if (code == KeyPress::returnKey) { openBrowser (viewCentre()); return true; }
+    if (! mods.isCommandDown()) return false;
+
     if (code == 'Z' || code == 'z') { stepHistory (mods.isShiftDown()); return true; }
     if (code == 'Y' || code == 'y') { stepHistory (true); return true; }
+    if (code == 'F' || code == 'f') { showJumpMenu(); return true; }
+    if (code == '0') { setZoom (1.0f, viewport.getLocalBounds().getCentre()); return true; }
+    if (code == '+' || code == '=' || code == KeyPress::numberPadAdd) { zoomInButton.onClick(); return true; }
+    if (code == '-' || code == KeyPress::numberPadSubtract) { zoomOutButton.onClick(); return true; }
     return false;
+}
+
+Point<int> ModularEditor::viewCentre() const
+{
+    return (viewport.getViewPosition().toFloat() / holder.getZoom()).roundToInt()
+         + Point<int> (roundToInt ((float) viewport.getWidth() * 0.4f / holder.getZoom()),
+                       roundToInt ((float) viewport.getHeight() * 0.4f / holder.getZoom()));
+}
+
+void ModularEditor::fitAll()
+{
+    const auto content = canvas.contentBounds();
+    const float z = jmin (1.0f, (float) viewport.getMaximumVisibleWidth() / (float) content.getWidth(),
+                                (float) viewport.getMaximumVisibleHeight() / (float) content.getHeight());
+    setZoom (z, {});
+    viewport.setViewPosition (0, 0);
+}
+
+void ModularEditor::showArea (Rectangle<int> area, bool force)
+{
+    const float z = holder.getZoom();
+    const auto r = (area.toFloat() * z).toNearestInt();
+    if (! force && viewport.getViewArea().contains (r)) return;
+
+    // zu grosse Module: am Anfang ausrichten, sonst zentrieren
+    const int w = viewport.getMaximumVisibleWidth(), h = viewport.getMaximumVisibleHeight();
+    viewport.setViewPosition (r.getWidth() > w ? r.getX() : r.getCentreX() - w / 2,
+                              r.getHeight() > h ? r.getY() : r.getCentreY() - h / 2);
+}
+
+void ModularEditor::showJumpMenu()
+{
+    canvas.jumpMenu().showMenuAsync (PopupMenu::Options().withTargetComponent (jumpButton));
 }
 
 ModularEditor::~ModularEditor()
 {
+    const auto view = viewport.getViewPosition();
+    processor.viewState = { getWidth(), getHeight(), view.x, view.y, holder.getZoom(), mapButton.getToggleState() };
     processor.removeChangeListener (this);
     setLookAndFeel (nullptr);
 }
@@ -131,6 +210,8 @@ void ModularEditor::paint (Graphics& g)
     g.fillRect (0, 0, getWidth(), 40);
     g.setColour (Colours::black.withAlpha (0.8f));
     g.fillRect (0, 39, getWidth(), 1);
+    g.setColour (Colour (0xff22222a));
+    g.fillRect (0, getHeight() - 32, getWidth(), 32);
 }
 
 void ModularEditor::resized()
@@ -140,32 +221,40 @@ void ModularEditor::resized()
 
     addButton.setBounds (bar.removeFromLeft (90));
     bar.removeFromLeft (8);
-    presetBox.setBounds (bar.removeFromLeft (190));
+    presetBox.setBounds (bar.removeFromLeft (jlimit (100, 220, getWidth() - 592)));
     bar.removeFromLeft (8);
-    loadButton.setBounds (bar.removeFromLeft (90));
+    loadButton.setBounds (bar.removeFromLeft (75));
     bar.removeFromLeft (4);
-    saveButton.setBounds (bar.removeFromLeft (110));
+    saveButton.setBounds (bar.removeFromLeft (95));
     bar.removeFromLeft (4);
-    clearButton.setBounds (bar.removeFromLeft (80));
-    zoomInButton.setBounds (bar.removeFromRight (30));
-    bar.removeFromRight (4);
-    zoomResetButton.setBounds (bar.removeFromRight (58));
-    bar.removeFromRight (4);
-    zoomOutButton.setBounds (bar.removeFromRight (30));
-    bar.removeFromRight (10);
+    clearButton.setBounds (bar.removeFromLeft (65));
     bar.removeFromLeft (12);
-    undoButton.setBounds (bar.removeFromLeft (70));
+    undoButton.setBounds (bar.removeFromLeft (60));
     bar.removeFromLeft (4);
-    redoButton.setBounds (bar.removeFromLeft (50));
+    redoButton.setBounds (bar.removeFromLeft (45));
     bar.removeFromLeft (8);
-    rackButton.setBounds (bar.removeFromLeft (70));
-    bar.removeFromLeft (8);
-    hint.setBounds (bar);
+    rackButton.setBounds (bar.removeFromLeft (65));
+
+    auto foot = r.removeFromBottom (32).reduced (8, 4);
+    zoomInButton.setBounds (foot.removeFromRight (30));
+    foot.removeFromRight (4);
+    zoomResetButton.setBounds (foot.removeFromRight (58));
+    foot.removeFromRight (4);
+    zoomOutButton.setBounds (foot.removeFromRight (30));
+    foot.removeFromRight (12);
+    mapButton.setBounds (foot.removeFromRight (60));
+    foot.removeFromRight (4);
+    fitButton.setBounds (foot.removeFromRight (100));
+    foot.removeFromRight (4);
+    jumpButton.setBounds (foot.removeFromRight (90));
+    foot.removeFromRight (8);
+    hint.setBounds (foot);
 
     viewport.setBounds (r);
     const float z = holder.getZoom();
     canvas.setMinimumSize ((int) ((float) (r.getWidth() - viewport.getScrollBarThickness()) / z),
                            (int) ((float) (r.getHeight() - viewport.getScrollBarThickness()) / z));
+    navigator.setAnchor (r.reduced (viewport.getScrollBarThickness() + 8));
     browser.setBounds (getLocalBounds());
 }
 

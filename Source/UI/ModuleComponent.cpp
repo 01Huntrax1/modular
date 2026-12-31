@@ -162,6 +162,14 @@ public:
             else if (result == 2) safe->setValue (safe->getDoubleClickReturnValue(), sendNotificationSync);
         });
     }
+    // Strg/Cmd (Zoom) und Shift (seitlich scrollen) gehoeren der Ansicht, nicht dem Regler
+    void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override
+    {
+        if (e.mods.isCtrlDown() || e.mods.isCommandDown() || e.mods.isShiftDown())
+            Component::mouseWheelMove (e, w);
+        else
+            Slider::mouseWheelMove (e, w);
+    }
     void mouseDrag (const MouseEvent& e) override { if (! menuClick) Slider::mouseDrag (e); }
     void mouseUp (const MouseEvent& e) override { if (menuClick) menuClick = false; else Slider::mouseUp (e); }
 
@@ -463,8 +471,13 @@ public:
             select ((combo.getSelectedItemIndex() + (e.mods.isPopupMenu() ? n - 1 : 1)) % n);
     }
 
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
+        if (e.mods.isCtrlDown() || e.mods.isCommandDown() || e.mods.isShiftDown())
+        {
+            juce::Component::mouseWheelMove (e, w);
+            return;
+        }
         if (w.deltaY != 0.0f) select (combo.getSelectedItemIndex() + (w.deltaY > 0.0f ? 1 : -1));
     }
 
@@ -1312,6 +1325,7 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
     if (hit.found)
     {
         mode = Mode::DragCable;
+        beginDragAutoRepeat (40);
         canvas.beginCableDrag (module.id, hit.index, hit.isInput);
         canvas.continueCableDrag (e.getEventRelativeTo (&canvas).position);
         return;
@@ -1322,7 +1336,19 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
         mode = Mode::MoveModule;
         dragOffset = (e.position * rackScale()).roundToInt();
         toFront (false);
+        beginDragAutoRepeat (40);
+        return;
     }
+
+    // Ziehen auf der freien Frontplatte verschiebt die Ansicht
+    mode = Mode::Pan;
+    canvas.beginPan (e.getScreenPosition());
+}
+
+void ModuleComponent::mouseDoubleClick (const MouseEvent& e)
+{
+    if (e.y < headerH && ! e.mods.isPopupMenu())
+        canvas.focusModule (module.id);
 }
 
 void ModuleComponent::mouseMove (const MouseEvent& e)
@@ -1342,14 +1368,23 @@ void ModuleComponent::mouseExit (const MouseEvent&)
 
 void ModuleComponent::mouseDrag (const MouseEvent& e)
 {
-    if (mode == Mode::DragCable)
+    if (mode == Mode::Pan)
     {
-        canvas.continueCableDrag (e.getEventRelativeTo (&canvas).position);
+        canvas.continuePan (e.getScreenPosition());
     }
-    else if (mode == Mode::MoveModule)
+    else if (mode == Mode::DragCable || mode == Mode::MoveModule)
     {
-        const auto desired = e.getEventRelativeTo (&canvas).getPosition() - dragOffset;
-        const auto spot = canvas.findFreeSpot (this, desired);
+        // Bildschirmposition vor dem Scrollen merken: danach liegt das Modul woanders
+        const auto screen = e.getScreenPosition();
+        canvas.autoScrollForDrag (screen);
+        const auto pos = canvas.getLocalPoint (nullptr, screen);
+
+        if (mode == Mode::DragCable)
+        {
+            canvas.continueCableDrag (pos.toFloat());
+            return;
+        }
+        const auto spot = canvas.findFreeSpot (this, pos - dragOffset);
         setRackPosition (spot);
         module.x = (float) spot.x;
         module.y = (float) spot.y;
@@ -1361,5 +1396,7 @@ void ModuleComponent::mouseUp (const MouseEvent& e)
 {
     if (mode == Mode::DragCable)
         canvas.endCableDrag (e.getEventRelativeTo (&canvas).position);
+    else if (mode == Mode::Pan)
+        canvas.endPan();
     mode = Mode::None;
 }

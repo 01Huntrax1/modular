@@ -46,6 +46,7 @@ git submodule update --init --recursive
 # Es entstehen zwei Plugins: "Modular Synth" (Instrument) und "Modular FX" (Effekt mit Audioeingang).
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
+# Tipp: mit installiertem ccache oder sccache sind wiederholte Builds viel schneller
 ctest --test-dir build        # Engine-Tests
 ```
 

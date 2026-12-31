@@ -10,6 +10,12 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      # store compiled objects in the GitHub Actions cache so the next run can reuse them
+      SCCACHE_GHA_ENABLED: "true"
+      # also picked up by JUCE's own helper build (juceaide) during configure
+      CMAKE_C_COMPILER_LAUNCHER: sccache
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
     steps:
       - uses: actions/checkout@v4
       # Surge XT: only the libraries the engine needs (a recursive checkout is far too large)

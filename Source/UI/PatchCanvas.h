@@ -29,6 +29,22 @@ public:
     juce::PopupMenu rackMenu (int row);
     void setMinimumSize (int w, int h);
 
+    // Navigation
+    void beginPan (juce::Point<int> screenPos);
+    void continuePan (juce::Point<int> screenPos);
+    void endPan();
+    void autoScrollForDrag (juce::Point<int> screenPos);
+    /** Holt ein Modul ins Bild und hebt es kurz hervor. */
+    void revealModule (int moduleId);
+    /** Zoomt auf ein Modul (Doppelklick auf die Kopfzeile). */
+    void focusModule (int moduleId);
+    std::function<void (juce::Rectangle<int>)> onReveal, onFocus;
+    /** Liste aller Module im Rack, nach Reihen sortiert. */
+    juce::PopupMenu jumpMenu();
+    std::vector<juce::Rectangle<int>> moduleBounds() const;
+    /** Belegte Flaeche: alle Module bzw. die Rack-Breite und alle Reihen. */
+    juce::Rectangle<int> contentBounds() const;
+
     // Kabel-Interaktion (vom ModuleComponent aufgerufen)
     void beginCableDrag (int moduleId, int port, bool isInput);
     void continueCableDrag (juce::Point<float> canvasPos);
@@ -90,6 +106,7 @@ private:
     } hover;
 
     int hoveredCable = -1, selectedCable = -1;
+    int flashId = -1, flashCount = 0;
     bool panning = false;
     juce::Point<int> panOrigin, panStart;
     int minW = 800, minH = 500;

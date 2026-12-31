@@ -36,6 +36,14 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    /** Ansicht des Editors, damit sie beim erneuten Oeffnen des Fensters erhalten bleibt. */
+    struct ViewState
+    {
+        int width = 0, height = 0, x = 0, y = 0;
+        float zoom = 1.0f;
+        bool map = true;
+    } viewState;
+
     mod::History& getHistory() { return history; }
     mod::Patch& getPatch() { return patch; }
     juce::AudioProcessorValueTreeState& getParameters() { return apvts; }

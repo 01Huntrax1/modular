@@ -5,6 +5,17 @@ project(ModularSynth VERSION 0.1.0 LANGUAGES C CXX)
 # Surge baut mit statischer MSVC-Laufzeit; alle Teile muessen dieselbe benutzen.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
+# Compiler-Cache fuer lokale Builds: wird benutzt, wenn sccache oder ccache installiert ist
+option(MODULAR_USE_CCACHE "sccache/ccache benutzen, falls vorhanden" ON)
+if(MODULAR_USE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(MODULAR_CCACHE NAMES sccache ccache)
+    if(MODULAR_CCACHE)
+        set(CMAKE_C_COMPILER_LAUNCHER "${MODULAR_CCACHE}")
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${MODULAR_CCACHE}")
+        message(STATUS "Compiler-Cache: ${MODULAR_CCACHE}")
+    endif()
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
