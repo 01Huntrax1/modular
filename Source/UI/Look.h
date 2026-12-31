@@ -99,6 +99,15 @@ inline void drawPlug (juce::Graphics& g, juce::Point<float> c, juce::Colour cabl
 class ModularLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
+    /** Tooltips mit Abstand unter dem Mauszeiger (am Rand darueber), damit sie das Bedienelement nicht verdecken. */
+    juce::Rectangle<int> getTooltipBounds (const juce::String& tip, juce::Point<int> pos, juce::Rectangle<int> area) override
+    {
+        auto r = juce::LookAndFeel_V4::getTooltipBounds (tip, pos, area);
+        int y = pos.y + 30;
+        if (y + r.getHeight() > area.getBottom()) y = pos.y - r.getHeight() - 30;
+        return r.withPosition (pos.x - r.getWidth() / 2, y).constrainedWithin (area);
+    }
+
     ModularLookAndFeel()
     {
         using namespace colours;

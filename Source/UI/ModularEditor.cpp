@@ -27,7 +27,10 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     redoButton.onClick = [this] { stepHistory (true); };
     setWantsKeyboardFocus (true);
 
-    hint.setText ("Ziehen: verschieben | Strg+Rad: Zoom | ? zeigt alle Bedienhilfen", dontSendNotification);
+    updateHint();
+    addAndMakeVisible (optionsButton);
+    optionsButton.setTooltip ("Maus- und Komfort-Optionen");
+    optionsButton.onClick = [this] { showOptions(); };
     addAndMakeVisible (cableButton);
     addAndMakeVisible (helpButton);
     cableButton.setTooltip ("Kabel voll / blass / aus (K)");
@@ -261,6 +264,8 @@ void ModularEditor::resized()
     helpButton.setBounds (foot.removeFromRight (30));
     foot.removeFromRight (4);
     cableButton.setBounds (foot.removeFromRight (100));
+    foot.removeFromRight (4);
+    optionsButton.setBounds (foot.removeFromRight (80));
     foot.removeFromRight (8);
     hint.setBounds (foot);
     hint.setVisible (foot.getWidth() > 130);
@@ -305,17 +310,73 @@ void ModularEditor::setCableView (int mode)
     cableButton.setButtonText (names[processor.viewState.cables]);
 }
 
+void ModularEditor::updateHint()
+{
+    const auto& o = ui::Settings::get();
+    String text = o.wheelNav ? "Rad: scrollen, gedrueckt: verschieben" : "Ziehen: verschieben";
+    text << (o.wheelZooms ? " | Shift+Rad: scrollen" : " | Strg+Rad: Zoom") << " | ? Hilfe";
+    hint.setText (text, dontSendNotification);
+}
+
+void ModularEditor::showOptions()
+{
+    PopupMenu menu;
+    SafePointer<ModularEditor> safe (this);
+    auto option = [&menu, safe] (const char* name, bool ui::Settings::* member)
+    {
+        menu.addItem (name, true, ui::Settings::get().*member, [safe, member]
+        {
+            auto& o = ui::Settings::get();
+            o.*member = ! (o.*member);
+            o.save();
+            if (safe != nullptr) { safe->updateHint(); safe->canvas.repaint(); }
+        });
+    };
+
+    menu.addSectionHeader ("Maus");
+    option ("Navigieren nur mit dem Mausrad", &ui::Settings::wheelNav);
+    option ("Parameter nur mit linker Maustaste", &ui::Settings::leftOnly);
+    option ("Mausrad zoomt (ohne Strg)", &ui::Settings::wheelZooms);
+    option ("Beim Ziehen am Rand mitscrollen", &ui::Settings::edgeScroll);
+    option ("Doppelklick auf Kopfzeile zoomt", &ui::Settings::headerZoom);
+
+    menu.addSectionHeader ("Anzeige");
+    option ("Tooltips", &ui::Settings::tooltips);
+    option ("Buchsen-Info", &ui::Settings::portInfo);
+    option ("Neue Module hervorheben", &ui::Settings::flash);
+    menu.addItem (String::fromUTF8 ("\xc3\x9c" "bersichtskarte"), true, mapButton.getToggleState(),
+                  [safe] { if (safe != nullptr) safe->mapButton.triggerClick(); });
+    PopupMenu cables;
+    static const char* names[3] = { "An", "Blass", "Aus" };
+    for (int i = 0; i < 3; ++i)
+        cables.addItem (names[i], true, processor.viewState.cables == i,
+                        [safe, i] { if (safe != nullptr) safe->setCableView (i); });
+    menu.addSubMenu ("Kabel", cables);
+
+    menu.addSeparator();
+    menu.addItem ("Standard wiederherstellen", [safe]
+    {
+        ui::Settings::get() = ui::Settings();
+        ui::Settings::get().save();
+        if (safe != nullptr) { safe->updateHint(); safe->canvas.repaint(); }
+    });
+    menu.showMenuAsync (PopupMenu::Options().withTargetComponent (optionsButton));
+}
+
 void ModularEditor::showHelp()
 {
+    const auto& o = ui::Settings::get();
     PopupMenu menu;
     auto row = [&menu] (const char* keys, const char* what) { menu.addItem (String (keys) + "   -   " + what, false, false, {}); };
     menu.addSectionHeader ("Ansicht");
-    row ("Ziehen auf Flaeche oder Frontplatte", "verschieben");
-    row ("Strg+Mausrad, Strg +/-", "Zoom (Strg+0 = 100 %)");
-    row ("Shift+Mausrad", "seitlich scrollen");
+    row ("Mausrad gedrueckt ziehen", "verschieben");
+    if (! o.wheelNav) row ("Links ziehen auf Flaeche oder Frontplatte", "verschieben");
+    row (o.wheelZooms ? "Mausrad" : "Strg+Mausrad", "Zoom (Strg +/-, Strg+0 = 100 %)");
+    if (! o.wheelZooms) row ("Mausrad", "scrollen");
+    row ("Shift+Mausrad", o.wheelZooms ? "scrollen" : "seitlich scrollen");
     row ("Pos1", "ganzes Rack zeigen");
     row ("Strg+F", "zu einem Modul springen");
-    row ("Doppelklick auf Kopfzeile", "Modul heranzoomen");
+    if (o.headerZoom) row ("Doppelklick auf Kopfzeile", "Modul heranzoomen");
     row ("K", "Kabel an / blass / aus");
     menu.addSectionHeader ("Module und Kabel");
     row ("Enter oder Doppelklick auf Flaeche", "Modul einfuegen");
@@ -324,8 +385,9 @@ void ModularEditor::showHelp()
     row ("Strg+D", "Modul duplizieren");
     row ("Rechtsklick auf Buchse", "Kabel dort entfernen");
     menu.addSectionHeader ("Regler und Dateien");
-    row ("Shift+Ziehen", "fein einstellen");
-    row ("Doppelklick / Rechtsklick", "Standardwert / Wert eingeben");
+    row ("Links ziehen", "Wert aendern (Shift: fein)");
+    row ("Doppelklick", "Standardwert");
+    row (o.leftOnly ? "Alt+Klick" : "Rechtsklick", "Wert eingeben");
     row ("Strg+Z / Strg+Y", "rueckgaengig / wiederholen");
     row ("Strg+S / Strg+O", "Patch speichern / laden");
     menu.showMenuAsync (PopupMenu::Options().withTargetComponent (helpButton));

@@ -1,15 +1,18 @@
+#include "Settings.h"
 #include "PatchCanvas.h"
 #include "Look.h"
 #include "Engine/ModuleFactory.h"
 #include "Engine/Rack.h"
 
 #include <algorithm>
+#include <limits>
 #include <map>
 
 using namespace juce;
 
 PatchCanvas::PatchCanvas (ModularProcessor& p) : processor (p)
 {
+    addMouseListener (&wheelPan, true);
     setWantsKeyboardFocus (true);
     rebuild();
 }
@@ -389,6 +392,7 @@ void PatchCanvas::disconnectPort (int moduleId, int port, bool isInput)
 // ---------------------------------------------------------------------------
 void PatchCanvas::autoScrollForDrag (Point<int> screenPos)
 {
+    if (! ui::Settings::get().edgeScroll) return;
     if (auto* vp = findParentComponentOfClass<Viewport>())
     {
         const auto p = vp->getLocalPoint (nullptr, screenPos);
@@ -402,6 +406,7 @@ void PatchCanvas::revealModule (int moduleId)
     if (c == nullptr) return;
     if (onReveal) onReveal (c->rackBounds());
 
+    if (! ui::Settings::get().flash) return;
     flashId = moduleId;
     const int count = ++flashCount;
     repaint();
@@ -703,7 +708,7 @@ void PatchCanvas::clearHoveredPort()
 
 void PatchCanvas::drawPortInfo (Graphics& g)
 {
-    if (! hover.active)
+    if (! hover.active || ! ui::Settings::get().portInfo)
         return;
 
     auto* comp = findComponent (hover.moduleId);
@@ -752,15 +757,47 @@ void PatchCanvas::drawPortInfo (Graphics& g)
     w = jmin (w + 20.0f, 340.0f);
     const float h = 40.0f + 15.0f * (float) links.size() + 6.0f;
 
+    // Die Anzeige behaelt bei jedem Zoom dieselbe Groesse und bleibt im sichtbaren Ausschnitt.
+    // Von oben, unten, rechts und links nimmt sie den Platz, der die wenigsten Buchsen verdeckt.
     const auto port = portPosition (hover.moduleId, hover.isInput, hover.port);
-    Rectangle<float> box (port.x - w * 0.5f, port.y - h - 18.0f, w, h);
-    if (box.getY() < 2.0f)
-        box.setY (port.y + 18.0f);
-    box.setX (jlimit (2.0f, jmax (2.0f, (float) getWidth() - w - 2.0f), box.getX()));
+    float zoom = 1.0f;
+    auto visible = getLocalBounds().toFloat();
+    if (auto* vp = findParentComponentOfClass<Viewport>())
+    {
+        zoom = jmax (0.05f, getTransform().getScaleFactor());
+        visible = visible.getIntersection (getLocalArea (vp, Rectangle<int> (vp->getViewWidth(), vp->getViewHeight())).toFloat());
+    }
+    const float unit = 1.0f / zoom, bw = w * unit, bh = h * unit, gap = jmax (18.0f * unit, 22.0f);
+    const Rectangle<float> candidates[4] = {
+        { port.x - bw * 0.5f, port.y - bh - gap, bw, bh }, { port.x - bw * 0.5f, port.y + gap, bw, bh },
+        { port.x + gap, port.y - bh * 0.5f, bw, bh },      { port.x - gap - bw, port.y - bh * 0.5f, bw, bh } };
+
+    std::vector<Point<float>> jacks;
+    for (auto* c : components)
+        for (const bool in : { true, false })
+            for (int p = 0; p < (int) (in ? c->getModule().inputs() : c->getModule().outputs()).size(); ++p)
+                jacks.push_back (portPosition (c->getModule().id, in, p));
+
+    Rectangle<float> place;
+    int best = std::numeric_limits<int>::max();
+    for (auto candidate : candidates)
+    {
+        // in den Ausschnitt schieben; verdeckt das die Buchse selbst, ist der Platz schlecht
+        candidate = candidate.constrainedWithin (visible);
+        int score = candidate.expanded (10.0f).contains (port) ? 1000 : 0;
+        for (auto& jack : jacks)
+            if (candidate.expanded (9.0f).contains (jack))
+                ++score;
+        if (score < best) { best = score; place = candidate; }
+    }
 
     const auto accent = hover.isInput ? Colour (0xff5ec8ff) : Colour (0xffffa340);
     g.setColour (accent);
     g.drawEllipse (port.x - 13.0f, port.y - 13.0f, 26.0f, 26.0f, 2.0f);
+    // ab hier in Bildschirmgroesse zeichnen
+    Graphics::ScopedSaveState state (g);
+    g.addTransform (AffineTransform::scale (unit).translated (place.getX(), place.getY()));
+    const Rectangle<float> box (w, h);
     g.setColour (Colour (0xf2141418));
     g.fillRoundedRectangle (box, 5.0f);
     g.setColour (accent);
@@ -839,10 +876,7 @@ void PatchCanvas::mouseDown (const MouseEvent& e)
     grabKeyboardFocus();
 
     if (e.mods.isMiddleButtonDown())
-    {
-        beginPan (e.getScreenPosition());
-        return;
-    }
+        return;   // erledigt wheelPan
     const int cable = cableAt (e.position);
 
     if (e.mods.isPopupMenu())
@@ -870,7 +904,7 @@ void PatchCanvas::mouseDown (const MouseEvent& e)
 
     selectedCable = cable;
     selectedModule = -1;
-    if (cable < 0)
+    if (cable < 0 && ! ui::Settings::get().wheelNav)
         beginPan (e.getScreenPosition());   // Ziehen auf freier Flaeche verschiebt die Ansicht
     repaint();
 }

@@ -95,6 +95,16 @@ private:
     std::vector<std::pair<int, int>> moduleRows() const;
     void showCanvasMenu (juce::Point<int> where);
 
+    /** Gedruecktes Mausrad verschiebt die Ansicht, auch ueber Modulen und Reglern. */
+    struct WheelPan : public juce::MouseListener
+    {
+        explicit WheelPan (PatchCanvas& c) : canvas (c) {}
+        void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isMiddleButtonDown()) canvas.beginPan (e.getScreenPosition()); }
+        void mouseDrag (const juce::MouseEvent& e) override { if (e.mods.isMiddleButtonDown()) canvas.continuePan (e.getScreenPosition()); }
+        void mouseUp (const juce::MouseEvent& e) override { if (e.mods.isMiddleButtonDown()) canvas.endPan(); }
+        PatchCanvas& canvas;
+    } wheelPan { *this };
+
     ModularProcessor& processor;
     juce::OwnedArray<ModuleComponent> components;
 

@@ -1,3 +1,4 @@
+#include "Settings.h"
 #include <algorithm>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "DialScales.h"
@@ -140,6 +141,19 @@ private:
 };
 
 /** Drehregler/Fader mit Rechtsklick-Menue: Wert eintippen oder zuruecksetzen. */
+/** Kippschalter, die nur auf die erlaubten Maustasten reagieren. */
+class ParamToggle : public ToggleButton
+{
+public:
+    using ToggleButton::ToggleButton;
+    void mouseDown (const MouseEvent& e) override { ignore = ui::blocksParameter (e); if (! ignore) ToggleButton::mouseDown (e); }
+    void mouseDrag (const MouseEvent& e) override { if (! ignore) ToggleButton::mouseDrag (e); }
+    void mouseUp (const MouseEvent& e) override { if (! ignore) ToggleButton::mouseUp (e); }
+
+private:
+    bool ignore = false;
+};
+
 class KnobSlider : public Slider
 {
 public:
@@ -149,7 +163,16 @@ public:
 
     void mouseDown (const MouseEvent& e) override
     {
-        if (! e.mods.isPopupMenu())
+        const bool leftOnly = ui::Settings::get().leftOnly;
+        // nur links: Alt+Klick oeffnet die Werteingabe; sonst wie gewohnt per Rechtsklick
+        const bool wantsMenu = leftOnly ? e.mods.isLeftButtonDown() && e.mods.isAltDown() : e.mods.isPopupMenu();
+        menuClick = false;
+        if (! wantsMenu && ui::blocksParameter (e))
+        {
+            menuClick = true;   // Drag und Loslassen ebenfalls ignorieren
+            return;
+        }
+        if (! wantsMenu)
         {
             // mit Shift fuenfmal feiner
             if (normalSensitivity == 0) normalSensitivity = getMouseDragSensitivity();
@@ -169,10 +192,11 @@ public:
             else if (result == 2) safe->setValue (safe->getDoubleClickReturnValue(), sendNotificationSync);
         });
     }
+    void mouseDoubleClick (const MouseEvent& e) override { if (! ui::blocksParameter (e)) Slider::mouseDoubleClick (e); }
     // Strg/Cmd (Zoom) und Shift (seitlich scrollen) gehoeren der Ansicht, nicht dem Regler
     void mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w) override
     {
-        if (e.mods.isCtrlDown() || e.mods.isCommandDown() || e.mods.isShiftDown())
+        if (ui::Settings::get().leftOnly || e.mods.isCtrlDown() || e.mods.isCommandDown() || e.mods.isShiftDown())
             Component::mouseWheelMove (e, w);
         else
             Slider::mouseWheelMove (e, w);
@@ -450,6 +474,8 @@ public:
         const int n = combo.getNumItems();
         dragStart = combo.getSelectedItemIndex();
         dragged = false;
+        ignore = ui::blocksParameter (e);
+        if (ignore) return;
         if (style == 10)   // Weiterschalt-Taste (Rechtsklick: zurueck)
         {
             if (n > 0) select ((dragStart + (e.mods.isPopupMenu() ? n - 1 : 1)) % n);
@@ -462,7 +488,7 @@ public:
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (style == 6 || style == 7 || style == 10) return;
+        if (ignore || style == 6 || style == 7 || style == 10) return;
         if (style == 2 || style == 3 || style == 4) { pickLever (e); return; }
         if (style == 0 && combo.getNumItems() <= 4) { pick (e); return; }
         const int steps = (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 12;
@@ -474,6 +500,7 @@ public:
     {
         // Klick auf den Drehschalter: eine Stellung weiter (Rechtsklick: zurueck)
         const int n = combo.getNumItems();
+        if (ignore) return;
         if (style == 7) { select (0); return; }
         if ((style == 5 || (style == 0 && n > 4)) && ! dragged)
             select ((combo.getSelectedItemIndex() + (e.mods.isPopupMenu() ? n - 1 : 1)) % n);
@@ -481,7 +508,7 @@ public:
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
-        if (e.mods.isCtrlDown() || e.mods.isCommandDown() || e.mods.isShiftDown())
+        if (ui::Settings::get().leftOnly || e.mods.isCtrlDown() || e.mods.isCommandDown() || e.mods.isShiftDown())
         {
             juce::Component::mouseWheelMove (e, w);
             return;
@@ -612,6 +639,7 @@ private:
     }
 
     juce::ComboBox& combo;
+    bool ignore = false;
     juce::Colour ink;
     bool light;
     int style = 0;
@@ -672,7 +700,7 @@ void ModuleComponent::buildControls()
         }
         else
         {
-            pc.toggle = std::make_unique<ToggleButton> (info.name);
+            pc.toggle = std::make_unique<ParamToggle> (info.name);
             pc.toggle->setToggleState (module.getParam (i) > 0.5f, dontSendNotification);
             pc.toggle->onClick = [this, i, t = pc.toggle.get()] { module.setParam (i, t->getToggleState() ? 1.0f : 0.0f); };
             addAndMakeVisible (*pc.toggle);
@@ -761,14 +789,14 @@ void ModuleComponent::layoutCustom()
                 {
                     c.slider->setSliderStyle (Slider::LinearHorizontal);
                     c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-                    c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                    c.slider->setPopupDisplayEnabled (true, false, nullptr);
                     c.slider->setBounds (it.x, it.y, it.w, it.h);
                     c.slider->setVisible (true);
                 }
                 else if (c.slider && it.style == 8)
                 {
                     c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-                    c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                    c.slider->setPopupDisplayEnabled (true, false, nullptr);
                     c.slider->getProperties().set ("cap", (int64) it.cap);
                     c.slider->getProperties().set ("pointer", (int64) it.pointer);
                     c.slider->getProperties().set ("plain", true);
@@ -779,7 +807,7 @@ void ModuleComponent::layoutCustom()
                 {
                     c.slider->setSliderStyle (Slider::LinearVertical);
                     c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-                    c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                    c.slider->setPopupDisplayEnabled (true, false, nullptr);
                     c.slider->getProperties().set ("cap", (int64) it.cap);
                     c.slider->setBounds (it.x, it.y, it.w, it.h);
                     c.slider->setVisible (true);
@@ -788,7 +816,7 @@ void ModuleComponent::layoutCustom()
                 {
                     c.slider->setSliderStyle (Slider::LinearVertical);
                     c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-                    c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                    c.slider->setPopupDisplayEnabled (true, false, nullptr);
                     c.label->setFont (Font (FontOptions (9.0f, Font::bold)));
                     c.label->setColour (Label::textColourId, cream);
                     c.label->setBounds (it.x, it.y, w, 11);
@@ -806,7 +834,7 @@ void ModuleComponent::layoutCustom()
                     else
                     {
                         c.slider->setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-                        c.slider->setPopupDisplayEnabled (true, true, nullptr);
+                        c.slider->setPopupDisplayEnabled (true, false, nullptr);
                         c.slider->setBounds (it.x, it.y + 11, w, custom->cell - 11);
                     }
                     c.slider->setColour (Slider::textBoxTextColourId, Colour (custom->inkDim));
@@ -1294,6 +1322,9 @@ void ModuleComponent::paint (Graphics& g)
 
 void ModuleComponent::mouseDown (const MouseEvent& e)
 {
+    if (e.mods.isMiddleButtonDown())
+        return;   // gedruecktes Mausrad verschiebt die Ansicht (PatchCanvas)
+
     if (e.mods.isPopupMenu())
     {
         Component::SafePointer<PatchCanvas> safeCanvas (&canvas);
@@ -1356,14 +1387,16 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
         return;
     }
 
-    // Ziehen auf der freien Frontplatte verschiebt die Ansicht
+    // ohne "nur Mausrad": Ziehen auf der freien Frontplatte verschiebt die Ansicht
+    if (ui::Settings::get().wheelNav)
+        return;
     mode = Mode::Pan;
     canvas.beginPan (e.getScreenPosition());
 }
 
 void ModuleComponent::mouseDoubleClick (const MouseEvent& e)
 {
-    if (e.y < headerH && ! e.mods.isPopupMenu())
+    if (e.y < headerH && e.mods.isLeftButtonDown() && ! e.mods.isPopupMenu() && ui::Settings::get().headerZoom)
         canvas.focusModule (module.id);
 }
 

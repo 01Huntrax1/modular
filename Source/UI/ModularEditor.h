@@ -6,6 +6,7 @@
 #include "ModuleBrowser.h"
 #include "NavigatorMap.h"
 #include "PatchCanvas.h"
+#include "Settings.h"
 #include "Plugin/PluginProcessor.h"
 
 /** Haelt die Patch-Flaeche und skaliert sie (Zoom); der Viewport scrollt ueber diese Huelle. */
@@ -30,7 +31,8 @@ public:
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
-        if ((e.mods.isCtrlDown() || e.mods.isCommandDown()) && onZoom)
+        const bool zoomKey = e.mods.isCtrlDown() || e.mods.isCommandDown();
+        if ((zoomKey || (ui::Settings::get().wheelZooms && ! e.mods.isShiftDown())) && onZoom)
             onZoom (std::pow (1.15f, w.deltaY * 4.0f), e.getPosition());
         else
             Component::mouseWheelMove (e, w);
@@ -76,6 +78,8 @@ private:
     void showArea (juce::Rectangle<int> area, bool force);
     void showJumpMenu();
     void showHelp();
+    void showOptions();
+    void updateHint();
     void setCableView (int mode);
     /** Zuletzt benutzter Ordner fuer Patches. */
     static juce::File patchFolder();
@@ -84,13 +88,20 @@ private:
 
     ModularProcessor& processor;
     ui::ModularLookAndFeel lookAndFeel;
-    juce::TooltipWindow tooltips { this, 500 };
+    struct Tooltips : public juce::TooltipWindow
+    {
+        using juce::TooltipWindow::TooltipWindow;
+        juce::String getTipFor (juce::Component& c) override
+        {
+            return ui::Settings::get().tooltips ? juce::TooltipWindow::getTipFor (c) : juce::String();
+        }
+    } tooltips { this, 500 };
 
     juce::TextButton addButton { "+ Modul" }, loadButton { "Laden..." }, saveButton { "Speichern..." },
                      clearButton { "Leeren" }, zoomOutButton { "-" }, zoomResetButton { "100%" }, zoomInButton { "+" },
                      undoButton, redoButton { "Vor" },
                      rackButton { "Rack..." }, jumpButton { "Gehe zu..." }, fitButton { "Alles zeigen" },
-                     mapButton { "Karte" }, cableButton, helpButton { "?" };
+                     mapButton { "Karte" }, cableButton, helpButton { "?" }, optionsButton { "Optionen" };
     juce::ComboBox presetBox;
     juce::Label hint;
 

@@ -18,7 +18,8 @@ Mixer, Delay, Reverb usw.) werden nicht mehr angeboten; alte Patches, die sie en
 * **Kabel:** von einer Buchse (rot = Ausgang, blau = Eingang) zur Gegenseite ziehen. Ein Kabel an einem Eingang aufnehmen und woanders absetzen steckt es um.
 * **Kabel loeschen:** anklicken und Entf druecken, oder Rechtsklick auf das Kabel.
 * **Module:** `+ Modul` oder Rechtsklick auf die Flaeche. Rechtsklick auf ein Modul: loeschen oder Parameter zuruecksetzen. Verschieben an der Kopfzeile.
-* **Regler:** ziehen, Doppelklick = Standardwert.
+* **Regler:** mit links ziehen, Doppelklick = Standardwert, Alt+Klick = Wert eingeben.
+* **Ansicht:** Mausrad scrollt (Shift: seitlich, Strg: Zoom), Mausrad gedrückt ziehen verschiebt. Umstellbar unter "Optionen" (unten rechts).
 * **Patches:** Presets im Dropdown, `Speichern...` / `Laden...` als `.modpatch` (JSON). Der Patch wird auch im DAW-Projekt gespeichert.
 * **Host-Automation:** 8 Makro-Parameter, im Patch ueber das Modul "Macros (Host)" als CV nutzbar.
 
