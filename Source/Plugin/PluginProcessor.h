@@ -42,6 +42,7 @@ public:
         int width = 0, height = 0, x = 0, y = 0;
         float zoom = 1.0f;
         bool map = true;
+        int cables = 0;
     } viewState;
 
     mod::History& getHistory() { return history; }

@@ -27,8 +27,14 @@ ModularEditor::ModularEditor (ModularProcessor& p)
     redoButton.onClick = [this] { stepHistory (true); };
     setWantsKeyboardFocus (true);
 
-    hint.setText ("Ziehen: verschieben | Strg+Rad: Zoom | Shift+Rad: seitlich | Doppelklick Kopfzeile: heranzoomen",
-                  dontSendNotification);
+    hint.setText ("Ziehen: verschieben | Strg+Rad: Zoom | ? zeigt alle Bedienhilfen", dontSendNotification);
+    addAndMakeVisible (cableButton);
+    addAndMakeVisible (helpButton);
+    cableButton.setTooltip ("Kabel voll / blass / aus (K)");
+    helpButton.setTooltip ("Bedienhilfen (F1)");
+    cableButton.onClick = [this] { setCableView ((processor.viewState.cables + 1) % 3); };
+    helpButton.onClick = [this] { showHelp(); };
+    setCableView (processor.viewState.cables);
     hint.setMinimumHorizontalScale (0.8f);
     hint.setColour (Label::textColourId, ui::colours::textDim);
     hint.setJustificationType (Justification::centredLeft);
@@ -135,6 +141,8 @@ bool ModularEditor::keyPressed (const KeyPress& key)
     const auto mods = key.getModifiers();
     const int code = key.getKeyCode();
 
+    if (code == KeyPress::F1Key)     { showHelp(); return true; }
+    if ((code == 'K' || code == 'k') && ! mods.isAnyModifierKeyDown()) { cableButton.onClick(); return true; }
     if (code == KeyPress::homeKey)   { fitAll(); return true; }
     if (code == KeyPress::returnKey) { openBrowser (viewCentre()); return true; }
     if (! mods.isCommandDown()) return false;
@@ -142,6 +150,8 @@ bool ModularEditor::keyPressed (const KeyPress& key)
     if (code == 'Z' || code == 'z') { stepHistory (mods.isShiftDown()); return true; }
     if (code == 'Y' || code == 'y') { stepHistory (true); return true; }
     if (code == 'F' || code == 'f') { showJumpMenu(); return true; }
+    if (code == 'S' || code == 's') { savePatch(); return true; }
+    if (code == 'O' || code == 'o') { loadPatch(); return true; }
     if (code == '0') { setZoom (1.0f, viewport.getLocalBounds().getCentre()); return true; }
     if (code == '+' || code == '=' || code == KeyPress::numberPadAdd) { zoomInButton.onClick(); return true; }
     if (code == '-' || code == KeyPress::numberPadSubtract) { zoomOutButton.onClick(); return true; }
@@ -184,7 +194,7 @@ void ModularEditor::showJumpMenu()
 ModularEditor::~ModularEditor()
 {
     const auto view = viewport.getViewPosition();
-    processor.viewState = { getWidth(), getHeight(), view.x, view.y, holder.getZoom(), mapButton.getToggleState() };
+    processor.viewState = { getWidth(), getHeight(), view.x, view.y, holder.getZoom(), mapButton.getToggleState(), processor.viewState.cables };
     processor.removeChangeListener (this);
     setLookAndFeel (nullptr);
 }
@@ -248,7 +258,12 @@ void ModularEditor::resized()
     foot.removeFromRight (4);
     jumpButton.setBounds (foot.removeFromRight (90));
     foot.removeFromRight (8);
+    helpButton.setBounds (foot.removeFromRight (30));
+    foot.removeFromRight (4);
+    cableButton.setBounds (foot.removeFromRight (100));
+    foot.removeFromRight (8);
     hint.setBounds (foot);
+    hint.setVisible (foot.getWidth() > 130);
 
     viewport.setBounds (r);
     const float z = holder.getZoom();
@@ -282,11 +297,58 @@ void ModularEditor::closeBrowser()
     canvas.grabKeyboardFocus();
 }
 
+void ModularEditor::setCableView (int mode)
+{
+    processor.viewState.cables = jlimit (0, 2, mode);
+    canvas.setCableView (processor.viewState.cables);
+    static const char* names[3] = { "Kabel: an", "Kabel: blass", "Kabel: aus" };
+    cableButton.setButtonText (names[processor.viewState.cables]);
+}
+
+void ModularEditor::showHelp()
+{
+    PopupMenu menu;
+    auto row = [&menu] (const char* keys, const char* what) { menu.addItem (String (keys) + "   -   " + what, false, false, {}); };
+    menu.addSectionHeader ("Ansicht");
+    row ("Ziehen auf Flaeche oder Frontplatte", "verschieben");
+    row ("Strg+Mausrad, Strg +/-", "Zoom (Strg+0 = 100 %)");
+    row ("Shift+Mausrad", "seitlich scrollen");
+    row ("Pos1", "ganzes Rack zeigen");
+    row ("Strg+F", "zu einem Modul springen");
+    row ("Doppelklick auf Kopfzeile", "Modul heranzoomen");
+    row ("K", "Kabel an / blass / aus");
+    menu.addSectionHeader ("Module und Kabel");
+    row ("Enter oder Doppelklick auf Flaeche", "Modul einfuegen");
+    row ("Klick auf Modul", "auswaehlen, Kabel hervorheben");
+    row ("Entf", "ausgewaehltes Modul oder Kabel loeschen");
+    row ("Strg+D", "Modul duplizieren");
+    row ("Rechtsklick auf Buchse", "Kabel dort entfernen");
+    menu.addSectionHeader ("Regler und Dateien");
+    row ("Shift+Ziehen", "fein einstellen");
+    row ("Doppelklick / Rechtsklick", "Standardwert / Wert eingeben");
+    row ("Strg+Z / Strg+Y", "rueckgaengig / wiederholen");
+    row ("Strg+S / Strg+O", "Patch speichern / laden");
+    menu.showMenuAsync (PopupMenu::Options().withTargetComponent (helpButton));
+}
+
+File ModularEditor::patchFolder()
+{
+    const auto note = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("ModularSynth").getChildFile ("folder.txt");
+    const File folder (note.existsAsFile() ? note.loadFileAsString().trim() : String());
+    return folder.isDirectory() ? folder : File::getSpecialLocation (File::userDocumentsDirectory);
+}
+
+void ModularEditor::rememberFolder (const File& patchFile)
+{
+    const auto note = File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("ModularSynth").getChildFile ("folder.txt");
+    note.getParentDirectory().createDirectory();
+    note.replaceWithText (patchFile.getParentDirectory().getFullPathName());
+}
+
 void ModularEditor::savePatch()
 {
     chooser = std::make_unique<FileChooser> ("Patch speichern",
-                                             File::getSpecialLocation (File::userDocumentsDirectory)
-                                                 .getChildFile ("patch.modpatch"),
+                                             patchFolder().getChildFile ("patch.modpatch"),
                                              "*.modpatch");
     chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles
                               | FileBrowserComponent::warnAboutOverwriting,
@@ -295,6 +357,7 @@ void ModularEditor::savePatch()
                               auto f = fc.getResult();
                               if (f == File()) return;
                               f = f.withFileExtension ("modpatch");
+                              rememberFolder (f);
                               f.replaceWithText (processor.getPatch().toJson());
                           });
 }
@@ -302,13 +365,14 @@ void ModularEditor::savePatch()
 void ModularEditor::loadPatch()
 {
     chooser = std::make_unique<FileChooser> ("Patch laden",
-                                             File::getSpecialLocation (File::userDocumentsDirectory),
+                                             patchFolder(),
                                              "*.modpatch;*.json");
     chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles,
                           [this] (const FileChooser& fc)
                           {
                               const auto f = fc.getResult();
                               if (! f.existsAsFile()) return;
+                              rememberFolder (f);
 
                               if (! processor.loadPatchJson (f.loadFileAsString()))
                                   AlertWindow::showMessageBoxAsync (MessageBoxIconType::WarningIcon, "Fehler",

@@ -45,6 +45,14 @@ public:
     /** Belegte Flaeche: alle Module bzw. die Rack-Breite und alle Reihen. */
     juce::Rectangle<int> contentBounds() const;
 
+    // Auswahl und Bearbeiten
+    void selectModule (int moduleId);
+    void duplicateModule (int moduleId);
+    void disconnectPort (int moduleId, int port, bool isInput);
+    int cablesAtPort (int moduleId, int port, bool isInput) const;
+    /** Kabel: 0 = voll, 1 = blass, 2 = ausgeblendet (Kabel der Auswahl bleiben sichtbar). */
+    void setCableView (int mode) { cableView = juce::jlimit (0, 2, mode); repaint(); }
+
     // Kabel-Interaktion (vom ModuleComponent aufgerufen)
     void beginCableDrag (int moduleId, int port, bool isInput);
     void continueCableDrag (juce::Point<float> canvasPos);
@@ -107,6 +115,7 @@ private:
 
     int hoveredCable = -1, selectedCable = -1;
     int flashId = -1, flashCount = 0;
+    int selectedModule = -1, cableView = 0;
     bool panning = false;
     juce::Point<int> panOrigin, panStart;
     int minW = 800, minH = 500;

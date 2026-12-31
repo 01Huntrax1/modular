@@ -15,6 +15,8 @@ File favouritesFile()
 {
     return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile ("ModularSynth").getChildFile ("favourites.txt");
 }
+
+File recentFile() { return favouritesFile().getSiblingFile ("recent.txt"); }
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -147,6 +149,20 @@ void ModuleBrowser::loadFavourites()
     const auto f = favouritesFile();
     if (f.existsAsFile()) favourites.addLines (f.loadFileAsString());
     favourites.removeEmptyStrings();
+
+    recent.clear();
+    if (recentFile().existsAsFile()) recent.addLines (recentFile().loadFileAsString());
+    recent.removeEmptyStrings();
+}
+
+void ModuleBrowser::addRecent (const String& id)
+{
+    recent.removeString (id);
+    recent.insert (0, id);
+    while (recent.size() > 24) recent.remove (recent.size() - 1);
+    const auto f = recentFile();
+    f.getParentDirectory().createDirectory();
+    f.replaceWithText (recent.joinIntoString ("\n"));
 }
 
 void ModuleBrowser::saveFavourites() const
@@ -189,8 +205,8 @@ void ModuleBrowser::buildEntries()
     }
 
     // Filter-Chips
-    chipFilters = StringArray { "", "*fav" };
-    StringArray labels { "Alle", "Favoriten" };
+    chipFilters = StringArray { "", "*fav", "*recent" };
+    StringArray labels { "Alle", "Favoriten", "Zuletzt" };
     for (auto& c : cats) { chipFilters.add (c); labels.add (c); }
     for (int i = 0; i < labels.size(); ++i)
     {
@@ -239,7 +255,8 @@ void ModuleBrowser::applyFilter()
     {
         const auto& t = *entries[i].type;
         if (categoryFilter == "*fav" && ! favourites.contains (t.id)) continue;
-        if (categoryFilter.isNotEmpty() && categoryFilter != "*fav" && t.category != categoryFilter) continue;
+        if (categoryFilter == "*recent" && ! recent.contains (t.id)) continue;
+        if (categoryFilter.isNotEmpty() && ! categoryFilter.startsWithChar ('*') && t.category != categoryFilter) continue;
 
         const auto hay = (t.name + " " + t.category + " " + t.id).toLowerCase();
         bool ok = true;
@@ -247,9 +264,12 @@ void ModuleBrowser::applyFilter()
         if (ok) visible.push_back ((int) i);
     }
 
-    // Favoriten zuerst, danach nach Name
+    // Favoriten zuerst, danach nach Name; "Zuletzt": neueste zuerst
     std::stable_sort (visible.begin(), visible.end(), [this] (int a, int b)
     {
+        if (categoryFilter == "*recent")
+            return recent.indexOf (entries[(size_t) a].type->id) < recent.indexOf (entries[(size_t) b].type->id);
+
         const bool fa = favourites.contains (entries[(size_t) a].type->id);
         const bool fb = favourites.contains (entries[(size_t) b].type->id);
         if (fa != fb) return fa;
@@ -283,6 +303,7 @@ void ModuleBrowser::pick (int visibleIndex)
 {
     if (visibleIndex < 0 || visibleIndex >= (int) visible.size()) return;
     const auto id = entries[(size_t) visible[(size_t) visibleIndex]].type->id;
+    addRecent (id);
     if (onPick) onPick (id);
 }
 

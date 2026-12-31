@@ -149,7 +149,14 @@ public:
 
     void mouseDown (const MouseEvent& e) override
     {
-        if (! e.mods.isPopupMenu()) { Slider::mouseDown (e); return; }
+        if (! e.mods.isPopupMenu())
+        {
+            // mit Shift fuenfmal feiner
+            if (normalSensitivity == 0) normalSensitivity = getMouseDragSensitivity();
+            setMouseDragSensitivity (e.mods.isShiftDown() ? normalSensitivity * 5 : normalSensitivity);
+            Slider::mouseDown (e);
+            return;
+        }
         menuClick = true;
         PopupMenu m;
         m.addItem (1, "Wert eingeben...");
@@ -191,6 +198,7 @@ private:
     }
 
     bool menuClick = false;
+    int normalSensitivity = 0;
 };
 
 /** Bewegliche Teile der Frontplatte: Zeichenanzeige und geschaltete LEDs. */
@@ -1288,12 +1296,27 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
     {
-        PopupMenu m;
-        m.addItem (1, "Modul loeschen");
-        m.addItem (2, "Parameter zuruecksetzen");
-        m.addItem (3, "Duplizieren");
         Component::SafePointer<PatchCanvas> safeCanvas (&canvas);
         const int id = module.id;
+        PopupMenu m;
+
+        // Rechtsklick auf eine Buchse: ihre Kabel
+        const auto port = hitTestPort (e.position);
+        if (port.found)
+        {
+            const int n = canvas.cablesAtPort (id, port.index, port.isInput);
+            const int index = port.index;
+            const bool isInput = port.isInput;
+            m.addItem (n == 1 ? String ("Kabel entfernen") : "Alle " + String (n) + " Kabel entfernen", n > 0, false,
+                       [safeCanvas, id, index, isInput] { if (safeCanvas != nullptr) safeCanvas->disconnectPort (id, index, isInput); });
+            m.showMenuAsync (PopupMenu::Options());
+            return;
+        }
+
+        canvas.selectModule (id);
+        m.addItem (1, "Modul loeschen (Entf)");
+        m.addItem (2, "Parameter zuruecksetzen");
+        m.addItem (3, "Duplizieren (Strg+D)");
         auto* mp = &module;
         m.showMenuAsync (PopupMenu::Options(), [safeCanvas, id, mp] (int result)
         {
@@ -1301,16 +1324,7 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
             if (result == 1)
                 safeCanvas->removeModule (id);
             else if (result == 3)
-            {
-                auto& patch = safeCanvas->getProcessor().getPatch();
-                const int nid = patch.addModule (mp->typeId, mp->x + 30.0f, mp->y + 30.0f);
-                if (auto* nm = patch.getModule (nid))
-                    nm->setExtraState (mp->getExtraState());
-                if (auto* nm = patch.getModule (nid))
-                    for (int i = 0; i < mp->numParams(); ++i)
-                        nm->setParam (i, mp->getParam (i));
-                safeCanvas->rebuild();
-            }
+                safeCanvas->duplicateModule (id);
             else if (result == 2)
             {
                 for (int i = 0; i < mp->numParams(); ++i)
@@ -1330,6 +1344,8 @@ void ModuleComponent::mouseDown (const MouseEvent& e)
         canvas.continueCableDrag (e.getEventRelativeTo (&canvas).position);
         return;
     }
+
+    canvas.selectModule (module.id);
 
     if (e.y < headerH)
     {

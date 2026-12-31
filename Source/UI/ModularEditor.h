@@ -75,6 +75,11 @@ private:
     /** Scrollt so, dass die Flaeche (Canvas-Koordinaten) sichtbar ist; force = immer zentrieren. */
     void showArea (juce::Rectangle<int> area, bool force);
     void showJumpMenu();
+    void showHelp();
+    void setCableView (int mode);
+    /** Zuletzt benutzter Ordner fuer Patches. */
+    static juce::File patchFolder();
+    static void rememberFolder (const juce::File& patchFile);
     juce::Point<int> viewCentre() const;
 
     ModularProcessor& processor;
@@ -85,7 +90,7 @@ private:
                      clearButton { "Leeren" }, zoomOutButton { "-" }, zoomResetButton { "100%" }, zoomInButton { "+" },
                      undoButton, redoButton { "Vor" },
                      rackButton { "Rack..." }, jumpButton { "Gehe zu..." }, fitButton { "Alles zeigen" },
-                     mapButton { "Karte" };
+                     mapButton { "Karte" }, cableButton, helpButton { "?" };
     juce::ComboBox presetBox;
     juce::Label hint;
 

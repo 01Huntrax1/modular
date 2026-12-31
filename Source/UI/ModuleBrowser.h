@@ -48,6 +48,7 @@ private:
     void toggleFavourite (const juce::String& id);
     void loadFavourites();
     void saveFavourites() const;
+    void addRecent (const juce::String& id);
     bool handleKey (const juce::KeyPress&);
     juce::Rectangle<int> panelBounds() const;
 
@@ -60,7 +61,7 @@ private:
 
     std::vector<Entry> entries;
     std::vector<int> visible;      // Indizes in entries
-    juce::StringArray favourites;
+    juce::StringArray favourites, recent;
     juce::String categoryFilter;   // "" = alle, "*fav" = Favoriten
     int selected = 0;
 

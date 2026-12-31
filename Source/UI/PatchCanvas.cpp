@@ -336,6 +336,55 @@ void PatchCanvas::addModuleAt (const String& typeId, Point<int> where)
 }
 
 // ---------------------------------------------------------------------------
+// Auswahl und Bearbeiten
+// ---------------------------------------------------------------------------
+void PatchCanvas::selectModule (int moduleId)
+{
+    grabKeyboardFocus();
+    if (selectedModule == moduleId && selectedCable < 0) return;
+    selectedModule = moduleId;
+    selectedCable = -1;
+    repaint();
+}
+
+void PatchCanvas::duplicateModule (int moduleId)
+{
+    auto& patch = processor.getPatch();
+    auto* original = patch.getModule (moduleId);
+    if (original == nullptr) return;
+    const int id = patch.addModule (original->typeId, original->x + 30.0f, original->y);
+    if (auto* copy = patch.getModule (id))
+    {
+        original = patch.getModule (moduleId);
+        copy->setExtraState (original->getExtraState());
+        for (int i = 0; i < original->numParams(); ++i)
+            copy->setParam (i, original->getParam (i));
+    }
+    rebuild();
+    selectedModule = id;
+    revealModule (id);
+}
+
+int PatchCanvas::cablesAtPort (int moduleId, int port, bool isInput) const
+{
+    int n = 0;
+    for (auto& c : processor.getPatch().getCables())
+        if (isInput ? c.dstModule == moduleId && c.dstPort == port : c.srcModule == moduleId && c.srcPort == port)
+            ++n;
+    return n;
+}
+
+void PatchCanvas::disconnectPort (int moduleId, int port, bool isInput)
+{
+    std::vector<int> ids;
+    for (auto& c : processor.getPatch().getCables())
+        if (isInput ? c.dstModule == moduleId && c.dstPort == port : c.srcModule == moduleId && c.srcPort == port)
+            ids.push_back (c.id);
+    for (int id : ids) processor.getPatch().disconnect (id);
+    rebuild();
+}
+
+// ---------------------------------------------------------------------------
 // Navigation
 // ---------------------------------------------------------------------------
 void PatchCanvas::autoScrollForDrag (Point<int> screenPos)
@@ -584,16 +633,37 @@ void PatchCanvas::paintOverChildren (Graphics& g)
         g.strokePath (path, PathStrokeType (w - 0.8f, PathStrokeType::curved, PathStrokeType::rounded));
     };
 
-    for (auto& c : patch.getCables())
+    // Erst alle zurueckgenommenen Kabel, dann die hervorgehobenen obenauf
+    for (int pass = 0; pass < 2; ++pass)
     {
-        const auto a = portPosition (c.srcModule, false, c.srcPort);
-        const auto b = portPosition (c.dstModule, true, c.dstPort);
-        const bool atPort = hover.active && (hover.isInput ? c.dstModule == hover.moduleId && c.dstPort == hover.port
-                                                           : c.srcModule == hover.moduleId && c.srcPort == hover.port);
-        const bool hot = c.id == hoveredCable || c.id == selectedCable || atPort;
-        drawCable (makeCablePath (a, b), cableColour (c.id), hot);
-        ui::drawPlug (g, a, cableColour (c.id));
-        ui::drawPlug (g, b, cableColour (c.id));
+        const bool top = pass == 1;
+        if (! top)
+        {
+            if (cableView == 2) continue;
+            // beim Zeigen auf eine Buchse treten die uebrigen Kabel zurueck
+            const float alpha = cableView == 1 ? 0.22f : (hover.active && ! drag.active ? 0.35f : 1.0f);
+            g.beginTransparencyLayer (alpha);
+        }
+        for (auto& c : patch.getCables())
+        {
+            const bool atPort = hover.active && (hover.isInput ? c.dstModule == hover.moduleId && c.dstPort == hover.port
+                                                               : c.srcModule == hover.moduleId && c.srcPort == hover.port);
+            const bool hot = c.id == hoveredCable || c.id == selectedCable || atPort
+                             || c.srcModule == selectedModule || c.dstModule == selectedModule;
+            if (hot != top) continue;
+            const auto a = portPosition (c.srcModule, false, c.srcPort);
+            const auto b = portPosition (c.dstModule, true, c.dstPort);
+            drawCable (makeCablePath (a, b), cableColour (c.id), hot);
+            ui::drawPlug (g, a, cableColour (c.id));
+            ui::drawPlug (g, b, cableColour (c.id));
+        }
+        if (! top) g.endTransparencyLayer();
+    }
+
+    if (auto* sm = findComponent (selectedModule))
+    {
+        g.setColour (ui::colours::accent.withAlpha (0.85f));
+        g.drawRect (sm->rackBounds(), 2);
     }
 
     if (drag.active)
@@ -713,6 +783,7 @@ void PatchCanvas::drawPortInfo (Graphics& g)
 // ---------------------------------------------------------------------------
 int PatchCanvas::cableAt (Point<float> pos) const
 {
+    if (cableView == 2) return -1;   // ausgeblendete Kabel nicht anklickbar
     int best = -1;
     float bestDist = 9.0f;
 
@@ -798,6 +869,7 @@ void PatchCanvas::mouseDown (const MouseEvent& e)
     }
 
     selectedCable = cable;
+    selectedModule = -1;
     if (cable < 0)
         beginPan (e.getScreenPosition());   // Ziehen auf freier Flaeche verschiebt die Ansicht
     repaint();
@@ -820,11 +892,22 @@ void PatchCanvas::mouseExit (const MouseEvent&)
 
 bool PatchCanvas::keyPressed (const KeyPress& key)
 {
-    if ((key == KeyPress::deleteKey || key == KeyPress::backspaceKey) && selectedCable >= 0)
+    const bool del = key == KeyPress::deleteKey || key == KeyPress::backspaceKey;
+    if (del && selectedCable >= 0)
     {
         processor.getPatch().disconnect (selectedCable);
         rebuild();
         return true;
+    }
+    if (findComponent (selectedModule) != nullptr)
+    {
+        if (del) { removeModule (selectedModule); return true; }
+        if (key.getModifiers().isCommandDown() && (key.getKeyCode() == 'D' || key.getKeyCode() == 'd'))
+        {
+            duplicateModule (selectedModule);
+            return true;
+        }
+        if (key == KeyPress::escapeKey) { selectedModule = -1; repaint(); return true; }
     }
     return false;
 }
