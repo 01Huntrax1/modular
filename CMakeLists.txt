@@ -113,6 +113,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceSurge.cpp
     Source/Engine/DeviceConsole.cpp
     Source/Engine/DeviceDrum909.cpp
+    Source/Engine/DeviceRack500.cpp
     ThirdParty/valley/Plateau/Dattorro.cpp
     ThirdParty/valley/dsp/filters/OnePoleFilters.cpp
     ThirdParty/valley/utilities/Utilities.cpp
