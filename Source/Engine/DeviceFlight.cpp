@@ -928,7 +928,7 @@ private:
 void registerDeviceFlight (std::vector<ModuleType>& list)
 {
     more::addType<Chick> (list, "x_kueken_drum", "Bumm-Kueken Drum-Maschine", "Drums");
-    more::addType<Tower> (list, "x_tower_seq", "Tower Control Sequencer", "Sequencers");
-    more::addType<Marf> (list, "x_248t_marf", "248t Multi-Funktionsgenerator", "Sequencers");
+    more::addType<Tower> (list, "x_tower_seq", "Tower Control Sequencer", "Sequencing");
+    more::addType<Marf> (list, "x_248t_marf", "248t Multi-Funktionsgenerator", "Sequencing");
 }
 } // namespace mod

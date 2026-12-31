@@ -960,6 +960,6 @@ void registerDevicePocket (std::vector<ModuleType>& list)
     more::addType<Beats> (list, "pk_beats", "Volta Beats (Rhythmus)", cat);
     more::addType<Drum> (list, "pk_drum", "Volta Drum (Percussion-Synth)", cat);
     more::addType<Sampled> (list, "pk_sample", "Volta Sample (Sample-Sequencer)", cat);
-    more::addType<FilterTwin> (list, "fx_filterbank", "Doppel-Filterbank 2", "Filter");
+    more::addType<FilterTwin> (list, "fx_filterbank", "Doppel-Filterbank 2", "Filters");
 }
 } // namespace mod
