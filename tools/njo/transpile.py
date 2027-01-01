@@ -43,7 +43,18 @@ for it in items:
         parts=[p.strip() for p in h.split(',')]
         names=[re.findall(r'\w+',p)[-1] for p in parts if re.findall(r'\w+',p)]
     for nm in names: defs[nm].append(it)
-roots='fxRunSlot,fxSetType,fxInit,fxResetSlot,fxDerive,fxGateInit,fxExSet,fxWetSet,fxEnvSetP,eqLoad,vzInit,cvInit,tblDefault'.split(',')
+TARGETS={
+ 'fx':  ('NjoFxGen.h','njofx','NjoFxCore','fxRunSlot,fxSetType,fxInit,fxResetSlot,fxDerive,fxGateInit,fxExSet,fxWetSet,fxEnvSetP,eqLoad,vzInit,cvInit,tblDefault'),
+ 'src': ('NjoSrcGen.h','njofx','NjoSrcCore','terSet,terNoteOn,terStep,junoStep,kickSet,kickNoteOn,kickStep,jpSet,jpNoteOn,jpStep,adSet,adNoteOn,adStep,swSet,swNoteOn,swStep,bpSet,bpNoteOn,bpStep,spSet,spNoteOn,spStep,grSet,grNoteOn,grStep,wtStep,wtFrameLen,wtStartBuild,wtBuildTick,uniGeneric,phySet,opSet,updateWtUni,resetWtUni,uniGenReset,oscRebuild'),
+}
+OUT,NS,CORE,rootlist=TARGETS[sys.argv[3] if len(sys.argv)>3 else 'fx']
+roots=rootlist.split(',')
+if CORE=='NjoSrcCore':
+    # Vorgaben der Klangerzeuger aus init(): die Schleife ueber die sechs Oszillator-Slots
+    ini=next(it for it in defs['init'] if it.startswith('void init'))
+    a=ini.index('for (int io = 0; io < 6; ++io)'); b=ini.index('{',a)
+    it='void srcInit()\n{\n    '+ini[a:match(ini,b)+1]+'\n}'
+    items.append(it); defs['srcInit']=[it]; roots.append('srcInit')
 need=[]; seen=set(); q=list(roots)
 while q:
     nm=q.pop()
@@ -60,7 +71,7 @@ def arrays(s):
     return s
 SHARED=re.compile(r'^(sfxCos|sfxSin|sfxWin|sfxRev|sfxZr|sfxZi|sfxXr|sfxXi|sfxOr|sfxOi|ftxCos|ftxSin|ftxWin|ftxRev|ftxZr|ftxZi|ftxG|fxGate|csTmp|teqP|cv)')
 def conv(s):
-    s=s.replace('processor.frequency','sampleRate').replace('processor.period','period')
+    s=s.replace('std::notes::noteToFrequency','noteHz').replace('processor.frequency','sampleRate').replace('processor.period','period')
     s=re.sub(r'\bfloat<(\d)>',r'F\1',s)
     s=re.sub(r'\bfloat64\b','double',s); s=re.sub(r'\bint64\b','i64',s); s=re.sub(r'\bint32\b','int',s)
     s=re.sub(r'\bloop\s*\(([^{;]*)\)\s*(?=[{\w])',lambda m:'for (int _l = 0, _n = (%s); _l < _n; ++_l) '%m[1],s)
@@ -74,10 +85,13 @@ structs=[];mem=[];funcs=[]
 for it in need:
     c=conv(it)
     head=c.split('{')[0].split('=')[0]
-    if c.startswith('struct '): structs.append(c+';'); continue
+    if c.startswith('struct '):
+        c=re.sub(r'(?m)^(\s*)([A-Za-z_]\w*)\[(\w+)\]\s+(\w+)\s*;',r'\1LArr<\2, \3> \4;',c)
+        structs.append(c+';'); continue
     if c.startswith('event '):
         funcs.append('void '+c[6:]); continue
     if '(' in head: funcs.append(c); continue
+    if CORE=='NjoSrcCore': c=c.replace('Voice[8] voices;','Voice[1] voices;')   # ein Modul = eine Stimme
     m=re.match(r'(const\s+)?(\w+)\[([^\]]+)\]\s*(.*);$',c,re.S)
     if m:
         cst,ty,sz,rest=m.groups()
@@ -102,9 +116,38 @@ for it in need:
                 mem.append('Arr<%s, %s> %s;'%(ty,sz2,nm))
         continue
     mem.append(c)
-open(dest+'/NjoFxGen.h','w').write('\n'.join(['// Erzeugt von tools/njo/transpile.py aus patch_fx/Eisenpuls_Synth.cmajor (Njohrr FX). Nicht von Hand aendern.','#pragma once','#include "NjoPrelude.h"','namespace njofx {','using namespace njom;']+structs+['struct NjoFxCore : NjoBase {']+mem+funcs+['};','} // namespace njofx'])+'\n')
+open(dest+'/'+OUT,'w').write('\n'.join(['// Erzeugt von tools/njo/transpile.py aus patch_fx/Eisenpuls_Synth.cmajor (Njohrr FX). Nicht von Hand aendern.','#pragma once','#include "NjoPrelude.h"','namespace '+NS+' {','using namespace njom;']+structs+['struct %s : NjoBase {'%CORE]+(['float noteHz (int n) const { return 440.0f * std::pow (2.0f, (n - 69) / 12.0f); }'] if CORE=='NjoSrcCore' else [])+mem+funcs+['};','} // namespace '+NS])+'\n')
 
 # ------------------------------------------------------------------ Typtabelle
+
+def source_types():
+    """Regler der Klangerzeuger (Name, Bereich, Vorgabe, Auswahl) aus NjoData.gen.cpp, Zuordnung aus den Events."""
+    P=open(repo+'/patch_fx/Eisenpuls_Synth.cmajor').read()
+    G=open(repo+'/native_ui/NjoData.gen.cpp').read()
+    bodies={m[1]:m[2] for m in re.finditer(r'void (mod[pq]\d+)\s*\(float v\)\s*\{(.*?)\}',P)}
+    def expand(m):
+        b=re.search(r'(mod[pq]\d+) \(clamp',m[0])
+        return 'event param%s (float v) {%s}'%(m[1],bodies.get(b[1],'') if b else '')
+    P=re.sub(r'event param(\d+) \(float v\) \{ gen2?Base[^\n]*',expand,P)
+    specs={}
+    for m in re.finditer(r'Spec \{ (\d+), NJ_S\("OSC 1 ([^"]*)"\), ([^,]+), ([^,]+), ([^,]+), NJ_S\("([^"]*)"\), NJ_S\("([^"]*)"\), \{([^}]*)\}',G):
+        specs[int(m[1])]=(m[2],float(m[3]),float(m[4]),float(m[5]),m[6],re.findall(r'NJ_S\("([^"]*)"\)',m[8]))
+    by=collections.defaultdict(list)
+    for m in re.finditer(r'event param(\d+)\s*\(float v\)\s*\{\s*(\w+)Set\s*\(0,\s*(\d+),\s*v\);',P):
+        if int(m[1]) in specs: by[m[2]].append((int(m[3]),specs[int(m[1])]))
+    o=['// Erzeugt von tools/njo/transpile.py aus native_ui/NjoData.gen.cpp. Nicht von Hand aendern.','#pragma once','namespace njofx {',
+       'struct NjoSrcParam { int index; const char* name; float lo, hi, def; const char* unit; const char* choices[48]; };']
+    for k,l in sorted(by.items()):
+        if k in ('fxEx','fxWet'): continue
+        o.append('static const NjoSrcParam kSrc_%s[] = {'%k)
+        for j,(name,lo,hi,d,unit,ch) in sorted(l):
+            name=name.replace(' −',' -').replace('−','-')
+            o.append('    { %d, "%s", %rf, %rf, %rf, "%s", { %s } },'%(j,name,lo,hi,d,unit,', '.join('"%s"'%c.replace('−','-') for c in ch[:47]) or 'nullptr'))
+        o.append('};')
+    o.append('} // namespace njofx')
+    open(dest+'/NjoSrcTypes.h','w').write('\n'.join(o)+'\n')
+if CORE=='NjoSrcCore': source_types()
+if CORE!='NjoFxCore': sys.exit(0)
 g=open(repo+'/native_ui/NjoData.gen.cpp').read()
 g=g[g.index('static void fxTypes_0'):]
 def strs(x): return re.findall(r'NJ_S\("((?:[^"\\]|\\.)*)"\)',x)

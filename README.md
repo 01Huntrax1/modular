@@ -191,3 +191,9 @@ Kategorie "500er Njohrr": 39 Kassetten mit den Effekten aus dem eigenen Synth
 bei Delay und Modulationseffekten Takt-Sync, bei tonalen Typen Gate und V/Oct). Die Rechenkerne erzeugt
 `tools/njo/transpile.py <njhorr> Source/Engine/Njo`. Nicht enthalten: Parametric EQ, Phase EQ, Table EQ
 (brauchen die Band-/Tabellen-Editoren), eigene Impulsantworten und die vier FX-EX-Zusatzregler.
+
+## Njohrr-Klangerzeuger (Eurorack)
+
+Kategorie "Njohrr Oszillatoren": Wave Terrain, AJ Poly, JP Wave, Additive, Spectral (nur Betriebsart "Spectrum"),
+Swarm, Bagpipe und Kick, jeweils mit V/Oct, Gate, Stereo-Ausgang und CV fuer die ersten beiden Regler
+(`tools/njo/transpile.py <njhorr> Source/Engine/Njo src`).

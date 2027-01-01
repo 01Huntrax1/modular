@@ -66,6 +66,7 @@ void registerDeviceRack500 (std::vector<ModuleType>&);
 void registerDevicePocket (std::vector<ModuleType>&);
 void registerDeviceSweep (std::vector<ModuleType>&);
 void registerDeviceNjo500 (std::vector<ModuleType>&);
+void registerDeviceNjoOsc (std::vector<ModuleType>&);
 
 /** Module, die Audiodateien annehmen (Ziehen und Ablegen); index = wievielte Datei des Wurfs. */
 struct SampleTarget
