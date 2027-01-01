@@ -7,6 +7,14 @@
 
 class PatchCanvas;
 
+/** Gebuersteter Aluminium-Untergrund. Lebt nur, solange Module angezeigt werden: eine statische Grafik
+    wuerde erst beim Entladen der Plugin-Datei freigegeben, was den Host zum Absturz bringen kann. */
+struct BrushedTexture
+{
+    BrushedTexture();
+    juce::Image image;
+};
+
 /** Grafische Darstellung eines Moduls: Kopfzeile, Regler, Buchsen. */
 class ModuleComponent : public juce::Component,
                         public juce::FileDragAndDropTarget
@@ -97,6 +105,7 @@ private:
     Mode mode = Mode::None;
     bool dropHover = false;
     std::unique_ptr<juce::FileChooser> sampleChooser;
+    juce::SharedResourcePointer<BrushedTexture> texture;
     /** Liest Regler neu ein, wenn das Modul sie selbst umgestellt hat. */
     struct Refresher : public juce::Timer
     {

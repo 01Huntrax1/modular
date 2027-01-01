@@ -36,6 +36,8 @@ public:
     int connect (int srcModule, const juce::String& srcPortId, int dstModule, const juce::String& dstPortId);
     void disconnect (int cableId);
     void clear();
+    /** Gibt entfernte Module frei. Erst aufrufen, wenn keine Anzeige mehr auf sie zeigt (Message-Thread). */
+    void purgeRetired();
 
     Module* getModule (int moduleId) const;
     const std::vector<std::unique_ptr<Module>>& getModules() const { return modules; }
@@ -79,6 +81,8 @@ private:
     mutable juce::CriticalSection lock;
     rack::Config rackConfig;
     std::vector<std::unique_ptr<Module>> modules;
+    /** Entfernte Module, auf die die Oberflaeche noch bis zum naechsten Neuaufbau zeigen kann. */
+    std::vector<std::unique_ptr<Module>> retired;
     std::vector<Cable> cables;
     std::vector<Module*> order;
     std::vector<std::unique_ptr<Tap>> taps;

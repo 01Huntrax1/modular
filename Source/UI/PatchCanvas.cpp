@@ -24,6 +24,7 @@ void PatchCanvas::rebuild (bool compactRows)
     components.clear();
     hoveredCable = selectedCable = -1;
     drag.active = false;
+    processor.getPatch().purgeRetired();   // erst jetzt zeigt nichts mehr auf alte Module
 
     for (auto& m : processor.getPatch().getModules())
     {

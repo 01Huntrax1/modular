@@ -58,6 +58,7 @@ public:
     bool takeCompactRequest() { return compactNext.exchange (false); }
 
 private:
+    void notifyPatchReplaced();
     mod::History history;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 

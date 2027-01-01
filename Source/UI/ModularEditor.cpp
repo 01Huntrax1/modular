@@ -199,6 +199,8 @@ ModularEditor::~ModularEditor()
     const auto view = viewport.getViewPosition();
     processor.viewState = { getWidth(), getHeight(), view.x, view.y, holder.getZoom(), mapButton.getToggleState(), processor.viewState.cables };
     processor.removeChangeListener (this);
+    stopTimer();
+    PopupMenu::dismissAllActiveMenus();   // offene Menues zeigen sonst auf das Aussehen dieses Fensters
     setLookAndFeel (nullptr);
 }
 

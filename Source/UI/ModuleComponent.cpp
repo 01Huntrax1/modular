@@ -730,6 +730,23 @@ private:
 
 ModuleComponent::~ModuleComponent() = default;
 
+BrushedTexture::BrushedTexture() : image (Image::ARGB, 512, 256, true, SoftwareImageType())
+{
+    Image::BitmapData px (image, Image::BitmapData::writeOnly);
+    Random rnd (4711);
+    for (int y = 0; y < image.getHeight(); ++y)
+    {
+        float streak = 0.0f;
+        const float row = rnd.nextFloat() - 0.5f;
+        for (int x = 0; x < image.getWidth(); ++x)
+        {
+            streak = 0.93f * streak + 0.07f * (rnd.nextFloat() - 0.5f) * 4.0f;
+            const float v = row * 0.6f + streak + (rnd.nextFloat() - 0.5f) * 0.5f;
+            px.setPixelColour (x, y, (v > 0.0f ? Colours::white : Colours::black).withAlpha (jmin (0.075f, std::abs (v) * 0.085f)));
+        }
+    }
+}
+
 void ModuleComponent::buildControls()
 {
     for (int i = 0; i < module.numParams(); ++i)
@@ -1195,36 +1212,12 @@ void ModuleComponent::paintDials (Graphics& g)
     }
 }
 
-/** Gebuerstetes Aluminium mit Kornstruktur; einmal erzeugt und gekachelt. */
-static const Image& brushedTexture()
-{
-    static const Image image = []
-    {
-        Image img (Image::ARGB, 512, 256, true);
-        Image::BitmapData px (img, Image::BitmapData::writeOnly);
-        Random rnd (4711);
-        for (int y = 0; y < img.getHeight(); ++y)
-        {
-            float streak = 0.0f;
-            const float row = rnd.nextFloat() - 0.5f;
-            for (int x = 0; x < img.getWidth(); ++x)
-            {
-                streak = 0.93f * streak + 0.07f * (rnd.nextFloat() - 0.5f) * 4.0f;
-                const float v = row * 0.6f + streak + (rnd.nextFloat() - 0.5f) * 0.5f;
-                px.setPixelColour (x, y, (v > 0.0f ? Colours::white : Colours::black).withAlpha (jmin (0.075f, std::abs (v) * 0.085f)));
-            }
-        }
-        return img;
-    }();
-    return image;
-}
-
 /** Oberflaeche einer Frontplatte: Buerstung, Lichteinfall, Randabschattung und gefaste Kanten. */
 void ModuleComponent::paintMaterial (Graphics& g, bool light)
 {
     const auto full = getLocalBounds().toFloat();
     const float w = full.getWidth(), h = full.getHeight();
-    g.setTiledImageFill (brushedTexture(), 0, 0, 1.0f);
+    g.setTiledImageFill (texture->image, 0, 0, 1.0f);
     g.fillRect (full);
 
     ColourGradient sheen (Colours::white.withAlpha (light ? 0.16f : 0.07f), 0.0f, 0.0f, Colours::black.withAlpha (light ? 0.07f : 0.16f), w, h, false);

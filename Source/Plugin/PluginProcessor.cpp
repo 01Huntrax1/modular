@@ -149,12 +149,20 @@ const String ModularProcessor::getProgramName (int index)
     return {};
 }
 
+void ModularProcessor::notifyPatchReplaced()
+{
+    // Mit offenem Fenster raeumt erst dessen Neuaufbau die alten Module weg.
+    if (getActiveEditor() == nullptr)
+        patch.purgeRetired();
+    sendChangeMessage();
+}
+
 void ModularProcessor::loadFactoryPreset (int index)
 {
     currentProgram = index;
     mod::factoryPresets()[(size_t) index].build (patch);
     compactNext = true;
-    sendChangeMessage();
+    notifyPatchReplaced();
 }
 
 void ModularProcessor::clearPatch()
@@ -162,13 +170,13 @@ void ModularProcessor::clearPatch()
     patch.clear();
     patch.addModule ("output", 0.0f, 16.0f);
     compactNext = true;
-    sendChangeMessage();
+    notifyPatchReplaced();
 }
 
 bool ModularProcessor::loadPatchJson (const String& json)
 {
     const bool ok = patch.fromJson (json);
-    if (ok) sendChangeMessage();
+    if (ok) notifyPatchReplaced();
     return ok;
 }
 
@@ -200,7 +208,7 @@ void ModularProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (json.isNotEmpty())
             patch.fromJson (json);
 
-        sendChangeMessage();
+        notifyPatchReplaced();
     }
 }
 

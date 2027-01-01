@@ -181,9 +181,14 @@ void Patch::removeModule (int moduleId)
                                   [=] (const Cable& c) { return c.srcModule == moduleId || c.dstModule == moduleId; }),
                   cables.end());
 
-    modules.erase (std::remove_if (modules.begin(), modules.end(),
-                                   [=] (const std::unique_ptr<Module>& m) { return m->id == moduleId; }),
-                   modules.end());
+    for (auto it = modules.begin(); it != modules.end();)
+        if ((*it)->id == moduleId)
+        {
+            retired.push_back (std::move (*it));
+            it = modules.erase (it);
+        }
+        else
+            ++it;
     rebuild();
 }
 
@@ -231,12 +236,23 @@ void Patch::clear()
 {
     const juce::ScopedLock sl (lock);
     cables.clear();
+    for (auto& m : modules)
+        retired.push_back (std::move (m));
     modules.clear();
     order.clear();
     taps.clear();
     nextModuleId = 1;
     nextCableId = 1;
     rackConfig = {};
+}
+
+void Patch::purgeRetired()
+{
+    std::vector<std::unique_ptr<Module>> dead;
+    {
+        const juce::ScopedLock sl (lock);
+        dead.swap (retired);
+    }
 }
 
 Module* Patch::getModule (int moduleId) const
