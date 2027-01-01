@@ -3,13 +3,17 @@ on: [workflow_dispatch, push]
 
 # a newer push makes the build of the older one pointless
 concurrency:
-  group: build-${{ github.ref }}
+  group: diag-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [ diag/pluginval, 571f193bd6a ]
     env:
       # store compiled objects in the GitHub Actions cache so the next run can reuse them
       SCCACHE_GHA_ENABLED: "true"
@@ -18,6 +22,8 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
       - name: Get JUCE
         run: |
           git init JUCE
@@ -32,24 +38,14 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DMODULAR_JUCE_DIR=${{ github.workspace }}/JUCE
       - name: Build
         run: cmake --build build --parallel
-      - name: Tests
-        run: ctest --test-dir build --output-on-failure
-      - name: Cache statistics
-        if: always()
-        run: sccache --show-stats
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ModularSynth-VST3-${{ runner.os }}
-          path: build/ModularSynth_artefacts/Release/VST3/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ModularSynth-Standalone-${{ runner.os }}
-          path: build/ModularSynth_artefacts/Release/Standalone/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ModularFX-VST3-${{ runner.os }}
-          path: build/ModularFX_artefacts/Release/VST3/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ModularFX-Standalone-${{ runner.os }}
-          path: build/ModularFX_artefacts/Release/Standalone/
+      - name: Load, open editor, unload (pluginval)
+        shell: bash
+        run: |
+          curl -sSLo pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip
+          7z x -y pv.zip >/dev/null
+          fail=0
+          for p in "build/ModularSynth_artefacts/Release/VST3/"*.vst3 "build/ModularFX_artefacts/Release/VST3/"*.vst3; do
+            echo "=== $p"
+            ./pluginval.exe --validate-in-process --strictness-level 8 --timeout-ms 300000 --validate "$p" || { echo "EXIT $?"; fail=1; }
+          done
+          exit $fail
