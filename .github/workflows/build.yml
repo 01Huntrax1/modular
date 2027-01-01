@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [ diag/pluginval, 571f193bd6a ]
+        ref: [ diag/pluginval, 571f193e9a22fe19fdbddda3711bb10997fc7f1b ]
     env:
       # store compiled objects in the GitHub Actions cache so the next run can reuse them
       SCCACHE_GHA_ENABLED: "true"
