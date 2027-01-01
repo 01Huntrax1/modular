@@ -52,6 +52,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerDeviceRack500 (list);
         registerDevicePocket (list);
         registerDeviceSweep (list);
+        registerDeviceNjo500 (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)
@@ -64,7 +65,7 @@ const std::vector<ModuleType>& moduleTypes()
                 auto m = inner();
                 m->displayName = name;
                 m->category = cat;
-                m->rackUnits = cat == "1U Tiles" ? 1 : (cat == "System 55" || cat == "Mischpult" ? 5 : (cat == "500er" ? rack::k500 : 3));
+                m->rackUnits = cat == "1U Tiles" ? 1 : (cat == "System 55" || cat == "Mischpult" ? 5 : (cat.startsWith ("500er") ? rack::k500 : 3));
                 return m;
             };
         }

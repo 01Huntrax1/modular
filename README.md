@@ -183,3 +183,11 @@ here, panels are original drawings and the modules carry generic names (see `THI
 ## Entwicklung
 `ModularRender <ordner>` zeichnet jede Frontplatte als PNG; `ModularAudit [Modul-ID ...]` prüft alle Module auf wirkungslose Regler, ungültige Werte, hohe Pegel und Rechenzeit.
 Treffer sind Hinweise, keine sicheren Fehler (z. B. wenn ein Regler nur mit bestimmter Verkabelung wirkt).
+
+## Njohrr-Effekte (500er)
+
+Kategorie "500er Njohrr": 39 Kassetten mit den Effekten aus dem eigenen Synth
+[Njohrr](https://github.com/01Huntrax1/njhorr) (je 6 Regler, Mix, Betriebsart, CV fuer die ersten zwei Regler,
+bei Delay und Modulationseffekten Takt-Sync, bei tonalen Typen Gate und V/Oct). Die Rechenkerne erzeugt
+`tools/njo/transpile.py <njhorr> Source/Engine/Njo`. Nicht enthalten: Parametric EQ, Phase EQ, Table EQ
+(brauchen die Band-/Tabellen-Editoren), eigene Impulsantworten und die vier FX-EX-Zusatzregler.

@@ -111,6 +111,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceRack500.cpp
     Source/Engine/DevicePocket.cpp
     Source/Engine/DeviceSweep.cpp
+    Source/Engine/DeviceNjo500.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
