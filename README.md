@@ -238,5 +238,8 @@ Kategorie "Studio Outboard" (volle Rackbreite):
 Kategorie "500er MG-Pult": Mono-Kanal, Stereo-Kanal, Effekt (24 Programme) und Summe. Die Busausgaenge der Kanaele
 (Stereo, Gruppe, AUX, FX) werden auf die Eingaenge von Summe und Effekt gepatcht; mehrere Kabel werden addiert.
 
+Kategorie "500er Pult 32x8": das Mischpult als Kassetten (Preamp, EQ, Aux-Sends, Fader und Routing, Subgruppen-Paar,
+Aux-Master, Returns, Master). Kanal: Preamp > EQ > Fader; Busse werden durch mehrere Kabel in dieselbe Buchse addiert.
+
 Eckwerte stammen aus Handbuechern und Produktangaben, der Klang ist eine Naeherung. Die HPF-Stufen und Q-Werte des HG-Q
 sind angenommen, da keine Werte vorlagen.

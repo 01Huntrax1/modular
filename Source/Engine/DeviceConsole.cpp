@@ -980,6 +980,417 @@ private:
     float g = 0.0f;
     int pan, mute, level_, route[5], iIn, oDirect, chainIn[10], chainOut[10];
 };
+
+// ================================================================ Das Pult als 500er-Kassetten
+// Die Busse werden ohne Kette verdrahtet: mehrere Kabel in eine Buchse werden addiert.
+class Pult500 : public DeskPanel
+{
+public:
+    Pult500 (const char* id, const char* title, int meters) : DeskPanel (id, 240, meters) { tint (120, 22, title, 5, kOr); }
+};
+
+class Pult500Pre : public Pult500
+{
+public:
+    Pult500Pre() : Pult500 ("x500_dspre", "PULT PREAMP", 1)
+    {
+        trim = small ("trim", "Trim", "TRIM -20..+40 dB", 1.0f / 3.0f, 120, 150, kRd, 90.0f);
+        flip = key_ ("flip", "Flip (Tape)", "FLIP", 70, 270, kWht);
+        cut = key_ ("lowcut", "Low Cut 75 Hz", "LOW CUT 75", 170, 270, kOr);
+        meter (0, 120, 320, 32);
+        iIn = jackI ("in", "Mic/Line In", "MIC/LINE", 60, 548);
+        iTape = jackI ("tape", "Tape In", "TAPE", 180, 548);
+        oSend = jackO ("send", "Insert Send", "SEND", 60, 632);
+        iRet = jackI ("ret", "Insert Return", "RTN", 180, 632);
+        oOut = jackO ("out", "Out", "OUT", 60, 716);
+        oOther = jackO ("other", "Flip Out (other source)", "B OUT", 180, 716);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { eq.reset(); resetMeters(); }
+    void process (int n) override
+    {
+        const float gain = db2lin (p (trim) * 60.0f - 20.0f), fall = fallPerSample();
+        const bool flipped = on (flip), lc = on (cut);
+        for (int i = 0; i < n; ++i)
+        {
+            const float mic = sig (iIn, i) * gain, tape = sig (iTape, i);
+            const float pre = flipped ? tape : mic;
+            out (oOther)[i] = headroom (flipped ? mic : tape);
+            out (oSend)[i] = headroom (pre);
+            float x = sig (iRet, i, pre);
+            if (lc) x = eq.lowCut (x, sampleRate);
+            out (oOut)[i] = headroom (x);
+            measure (0, pre, fall);
+        }
+        publishMeters();
+    }
+
+private:
+    ChannelEq eq;
+    int iIn, iTape, trim, flip, cut, oSend, iRet, oOut, oOther;
+};
+
+class Pult500Eq : public Pult500
+{
+public:
+    Pult500Eq() : Pult500 ("x500_dseq", "PULT 4-BAND EQ", 0)
+    {
+        hiG = small ("hi", "EQ High 12k", "HI 12K", 0.5f, 70, 96, kWht, 56.0f);
+        loG = small ("lo", "EQ Low 80 Hz", "LO 80", 0.5f, 170, 96, kWht, 56.0f);
+        hmG = small ("hmg", "EQ Hi Mid Gain", "HI MID", 0.5f, 70, 196, kWht, 56.0f);
+        hmF = small ("hmf", "EQ Hi Mid Freq", "500-18K", 0.42f, 170, 196, kSil, 50.0f);
+        hmW = small ("hmw", "EQ Hi Mid Bandwidth", "WIDTH", 0.7f, 120, 284, kSil, 46.0f);
+        lmG = small ("lmg", "EQ Lo Mid Gain", "LO MID", 0.5f, 70, 380, kWht, 56.0f);
+        lmF = small ("lmf", "EQ Lo Mid Freq", "45-3K", 0.5f, 170, 380, kSil, 50.0f);
+        cut = key_ ("lowcut", "Low Cut 75 Hz", "CUT 75", 55, 470, kOr);
+        eqIn = key_ ("eqin", "EQ In", "EQ IN", 120, 470, kGn, true);
+        split = key_ ("split", "Split EQ (Hi/Lo to Mix-B)", "SPLIT", 185, 470, kWht);
+        iIn = jackI ("in", "In", "IN", 60, 580);
+        oOut = jackO ("out", "Out", "OUT", 180, 580);
+        iB = jackI ("b_in", "Mix-B In", "B IN", 60, 690);
+        oB = jackO ("b_out", "Mix-B Out", "B OUT", 180, 690);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { eq.reset(); }
+    void process (int n) override
+    {
+        eq.set (p (hiG), p (hmG), p (hmF), p (hmW), p (lmG), p (lmF), p (loG), sampleRate);
+        const bool lc = on (cut), in = on (eqIn), sp = on (split);
+        for (int i = 0; i < n; ++i)
+        {
+            float x = sig (iIn, i), b = sig (iB, i);
+            if (lc) x = eq.lowCut (x, sampleRate);
+            if (in) x = eq.channel (x, sp);
+            if (in && sp) b = eq.mixB (b);
+            out (oOut)[i] = headroom (x);
+            out (oB)[i] = headroom (b);
+        }
+    }
+
+private:
+    ChannelEq eq;
+    int hiG, hmG, hmF, hmW, lmG, lmF, loG, cut, eqIn, split, iIn, oOut, iB, oB;
+};
+
+class Pult500Sends : public Pult500
+{
+public:
+    Pult500Sends() : Pult500 ("x500_dssends", "PULT AUX SENDS", 0)
+    {
+        static const char* name[4] = { "AUX 1", "AUX 2", "AUX 3/5", "AUX 4/6" };
+        for (int a_ = 0; a_ < 4; ++a_)
+            aux[a_] = small ("aux" + juce::String (a_ + 1), name[a_], name[a_], 0.0f, a_ % 2 == 0 ? 70.0f : 170.0f,
+                             a_ < 2 ? 100.0f : 210.0f, a_ < 2 ? kBl : kGn, 60.0f);
+        pre = key_ ("pre", "Aux Pre-Fader", "PRE", 55, 310, kWht);
+        shift = key_ ("shift", "Aux Shift 5/6", "SHIFT", 120, 310, kWht);
+        src = key_ ("asrc", "Aux 3-6 from Mix-B", "SRC B", 185, 310, kWht);
+        iPre = jackI ("pre_in", "Pre-Fader In", "PRE IN", 50, 440);
+        iPost = jackI ("post_in", "Post-Fader In", "POST IN", 120, 440);
+        iB = jackI ("b_in", "Mix-B In", "B IN", 190, 440);
+        for (int k_ = 0; k_ < kAux; ++k_)
+        {
+            const juce::String num (k_ + 1);
+            bus[k_] = jackO ("a" + num, "Aux " + num, ("A " + num).toRawUTF8(), 50.0f + 70.0f * (float) (k_ % 3), k_ < 3 ? 596.0f : 690.0f);
+        }
+    }
+    void process (int n) override
+    {
+        const bool usePre = on (pre), useB = on (src);
+        const int first = on (shift) ? 4 : 2;
+        const float g[4] = { sendGain (p (aux[0])), sendGain (p (aux[1])), sendGain (p (aux[2])), sendGain (p (aux[3])) };
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = sig (iPre, i), post = sig (iPost, i, a);
+            const float s12 = usePre ? a : post;
+            const float s34 = useB ? sig (iB, i) : s12;
+            float v[kAux] {};
+            v[0] = s12 * g[0];
+            v[1] = s12 * g[1];
+            v[first] = s34 * g[2];
+            v[first + 1] = s34 * g[3];
+            for (int k_ = 0; k_ < kAux; ++k_) out (bus[k_])[i] = headroom (v[k_]);
+        }
+    }
+
+private:
+    int aux[4], pre, shift, src, iPre, iPost, iB, bus[kAux];
+};
+
+class Pult500Fader : public Pult500
+{
+public:
+    Pult500Fader() : Pult500 ("x500_dsfader", "PULT FADER + ROUTING", 1)
+    {
+        pan = small ("pan", "Pan", "PAN", 0.5f, 50, 92, kWht, 46.0f);
+        bLevel = small ("mixb", "Mix-B Level", "MIX-B", 0.0f, 120, 92, kRd, 46.0f);
+        bPan = small ("mixbpan", "Mix-B Pan", "B PAN", 0.5f, 190, 92, kBlk, 46.0f);
+        mute = key_ ("mute", "Mute", "MUTE", 50, 160, kRd);
+        solo = key_ ("solo", "Solo", "SOLO", 120, 160, kYl);
+        level_ = fader ("fader", "Fader", 0.75f, 50, 192, 500, kWht);
+        static const char* routeName[5] = { "1-2", "3-4", "5-6", "7-8", "L-R" };
+        for (int g_ = 0; g_ < 5; ++g_)
+            route[g_] = key_ ("to" + juce::String (g_), "Assign " + juce::String (routeName[g_]), routeName[g_],
+                              135, 215.0f + 62.0f * (float) g_, g_ == 4 ? kRd : kSil, g_ == 4);
+        meter (0, 200, 240, 52);
+        const auto cx = [] (int c) { return 28.0f + 46.0f * (float) c; };
+        iIn = jackI ("in", "In", "IN", cx (0), 548);
+        iB = jackI ("b_in", "Mix-B In", "B IN", cx (1), 548);
+        oDirect = jackO ("direct", "Direct Out", "DIR", cx (2), 548);
+        oL = jackO ("l", "Out L", "L", cx (3), 548);
+        oR = jackO ("r", "Out R", "R", cx (4), 548);
+        for (int g_ = 0; g_ < kSub; ++g_)
+        {
+            const juce::String num (g_ + 1);
+            oBus[g_] = jackO ("g" + num, "Bus " + num, num.toRawUTF8(), cx (g_ % 4), g_ < 4 ? 604.0f : 660.0f);
+        }
+        oBL = jackO ("bl", "Mix-B L", "B L", cx (4), 604);
+        oBR = jackO ("br", "Mix-B R", "B R", cx (4), 660);
+        oSL = jackO ("sl", "Solo L", "SL", cx (1), 716);
+        oSR = jackO ("sr", "Solo R", "SR", cx (2), 716);
+        oSG = jackO ("sg", "Solo On", "S ON", cx (3), 716);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { g = 0.0f; resetMeters(); }
+    void process (int n) override
+    {
+        const float smooth = smoothPerSample(), fall = fallPerSample();
+        const bool muted = on (mute), soloOn = on (solo);
+        const float target = muted ? 0.0f : faderGain (p (level_));
+        const float a = p (pan) * kPi * 0.5f, ba = p (bPan) * kPi * 0.5f, bg = muted ? 0.0f : sendGain (p (bLevel));
+        const float cl = std::cos (a), cr = std::sin (a), bcl = std::cos (ba), bcr = std::sin (ba);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = sig (iIn, i);
+            g += (target - g) * smooth;
+            const float y = x * g, l = y * cl, r = y * cr, b = sig (iB, i, x) * bg;
+            out (oDirect)[i] = headroom (y);
+            out (oL)[i] = on (route[4]) ? headroom (l) : 0.0f;
+            out (oR)[i] = on (route[4]) ? headroom (r) : 0.0f;
+            for (int k_ = 0; k_ < 4; ++k_)
+            {
+                const bool to = on (route[k_]);
+                out (oBus[2 * k_])[i] = to ? headroom (l) : 0.0f;
+                out (oBus[2 * k_ + 1])[i] = to ? headroom (r) : 0.0f;
+            }
+            out (oBL)[i] = headroom (b * bcl);
+            out (oBR)[i] = headroom (b * bcr);
+            out (oSL)[i] = soloOn ? headroom (l) : 0.0f;
+            out (oSR)[i] = soloOn ? headroom (r) : 0.0f;
+            out (oSG)[i] = soloOn ? 1.0f : 0.0f;
+            measure (0, y, fall);
+        }
+        publishMeters();
+    }
+
+private:
+    float g = 0.0f;
+    int pan, bLevel, bPan, mute, solo, level_, route[5], iIn, iB, oDirect, oL, oR, oBus[kSub], oBL, oBR, oSL, oSR, oSG;
+};
+
+class Pult500Subs : public Pult500
+{
+public:
+    Pult500Subs() : Pult500 ("x500_dssubs", "PULT SUBGRUPPEN", 2)
+    {
+        for (int b = 0; b < 2; ++b)
+        {
+            auto& s = sub[b];
+            const float x = b == 0 ? 60.0f : 180.0f;
+            const juce::String c (b == 0 ? "a" : "b"), n = "Sub " + c.toUpperCase() + " ";
+            tint (x, 40, b == 0 ? "SUB A" : "SUB B", 4, kGn);
+            s.in = jackI ("bus" + c, n + "Bus In", "BUS IN", x, 80);
+            s.send = jackO ("send" + c, n + "Insert Send", "SEND", x, 134);
+            s.ret = jackI ("ret" + c, n + "Insert Return", "RTN", x, 188);
+            s.pan = small ("pan" + c, n + "Pan", "PAN", b == 0 ? 0.0f : 1.0f, x, 260, kBlk, 46.0f);
+            s.assign = key_ ("lr" + c, n + "to L-R", "L-R", x, 322, kRd, true);
+            s.fader = fader (("fader" + c).toRawUTF8(), (n + "Fader").toRawUTF8(), 0.75f, x - 16, 356, 590, kGn);
+            meter (b, x + 28, 400, 34);
+            s.out = jackO ("out" + c, n + "Out", "OUT", x, 640);
+        }
+        oL = jackO ("l", "Out L", "OUT L", 60, 716);
+        oR = jackO ("r", "Out R", "OUT R", 180, 716);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { resetMeters(); }
+    void process (int n) override
+    {
+        const float fall = fallPerSample();
+        for (int i = 0; i < n; ++i)
+        {
+            float l = 0.0f, r = 0.0f;
+            for (int b = 0; b < 2; ++b)
+            {
+                auto& s = sub[b];
+                const float bus = sig (s.in, i);
+                out (s.send)[i] = headroom (bus);
+                const float v = sig (s.ret, i, bus) * faderGain (p (s.fader));
+                out (s.out)[i] = headroom (v);
+                if (on (s.assign))
+                {
+                    const float a = p (s.pan) * kPi * 0.5f;
+                    l += v * std::cos (a);
+                    r += v * std::sin (a);
+                }
+                measure (b, v, fall);
+            }
+            out (oL)[i] = headroom (l);
+            out (oR)[i] = headroom (r);
+        }
+        publishMeters();
+    }
+
+private:
+    struct Sub { int in, send, ret, out, pan, assign, fader; } sub[2];
+    int oL, oR;
+};
+
+class Pult500Aux : public Pult500
+{
+public:
+    Pult500Aux() : Pult500 ("x500_dsaux", "PULT AUX MASTER", 0)
+    {
+        for (int a_ = 0; a_ < kAux; ++a_)
+        {
+            const float y = 88.0f + 124.0f * (float) a_;
+            const juce::String num (a_ + 1);
+            in_[a_] = jackI ("aux" + num, "Aux " + num + " In", ("BUS " + num).toRawUTF8(), 40, y);
+            master[a_] = small ("auxm" + num, "Aux " + num + " Master", ("AUX " + num).toRawUTF8(), 0.7f, 120, y, kBl, 56.0f);
+            out_[a_] = jackO ("send" + num, "Aux " + num + " Send", "SEND", 200, y);
+        }
+    }
+    void process (int n) override
+    {
+        for (int k_ = 0; k_ < kAux; ++k_)
+        {
+            const float g = sendGain (p (master[k_]));
+            for (int i = 0; i < n; ++i) out (out_[k_])[i] = headroom (sig (in_[k_], i) * g);
+        }
+    }
+
+private:
+    int in_[kAux], out_[kAux], master[kAux];
+};
+
+class Pult500Returns : public Pult500
+{
+public:
+    Pult500Returns() : Pult500 ("x500_dsret", "PULT STEREO RETURNS", 0)
+    {
+        for (int r_ = 0; r_ < 3; ++r_)
+        {
+            const float y = 100.0f + 150.0f * (float) r_;
+            const juce::String num (r_ + 1);
+            retL[r_] = jackI ("ret" + num + "l", "Return " + num + " L", "L", 34, y);
+            retR[r_] = jackI ("ret" + num + "r", "Return " + num + " R", "R", 82, y);
+            lvl[r_] = small ("ret" + num + "lvl", "Return " + num + " Level", ("RETURN " + num).toRawUTF8(), 0.7f, 146, y, kWht, 56.0f);
+            toB[r_] = key_ ("ret" + num + "b", "Return " + num + " to Mix-B", "MIX-B", 208, y, kRd);
+        }
+        oL = jackO ("l", "Out L", "OUT L", 60, 610);
+        oR = jackO ("r", "Out R", "OUT R", 180, 610);
+        oBL = jackO ("bl", "Mix-B L", "B L", 60, 710);
+        oBR = jackO ("br", "Mix-B R", "B R", 180, 710);
+    }
+    void process (int n) override
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            float l = 0, r = 0, bl = 0, br = 0;
+            for (int k_ = 0; k_ < 3; ++k_)
+            {
+                const float a = sig (retL[k_], i), b = sig (retR[k_], i, a), g = sendGain (p (lvl[k_]));
+                if (on (toB[k_])) { bl += a * g; br += b * g; }
+                else              { l += a * g;  r += b * g; }
+            }
+            out (oL)[i] = headroom (l);
+            out (oR)[i] = headroom (r);
+            out (oBL)[i] = headroom (bl);
+            out (oBR)[i] = headroom (br);
+        }
+    }
+
+private:
+    int retL[3], retR[3], lvl[3], toB[3], oL, oR, oBL, oBR;
+};
+
+class Pult500Master : public Pult500
+{
+public:
+    Pult500Master() : Pult500 ("x500_dsmst", "PULT MASTER", 2)
+    {
+        pB = small ("mixbmaster", "Mix-B Master", "MIX-B", 0.75f, 50, 88, kRd, 46.0f);
+        pRoom = small ("room", "Control Room Level", "CTRL ROOM", 0.7f, 120, 88, kBlk, 46.0f);
+        pPhones = small ("phones", "Phones Level", "PHONES", 0.5f, 190, 88, kBlk, 46.0f);
+        pSolo = small ("sololvl", "Solo Level", "SOLO LVL", 0.7f, 50, 166, kYl, 40.0f);
+        pTalkLvl = small ("talklvl", "Talkback Level", "TB LEVEL", 0.7f, 120, 166, kBlk, 40.0f);
+        pBToMain = key_ ("mixbtomain", "Mix-B to L-R", "B TO L-R", 190, 172, kRd);
+        pTalk = key_ ("talkon", "Talkback", "TALK", 50, 232, kYl);
+        pMono = key_ ("mono", "Mono", "MONO", 120, 232, kWht);
+        pDim = key_ ("dim", "Dim", "DIM", 190, 232, kOr);
+        pSrc[0] = key_ ("src_main", "Monitor L-R", "MON L-R", 50, 284, kSil, true);
+        pSrc[1] = key_ ("src_mixb", "Monitor Mix-B", "MON B", 120, 284, kSil);
+        pSrc[2] = key_ ("src_2tr", "Monitor 2-Track", "MON 2TR", 190, 284, kSil);
+        pMain = fader ("main", "Main Fader", 0.75f, 70, 316, 500, kRd);
+        meter (0, 150, 340, 36); meter (1, 185, 340, 36);
+        const auto cx = [] (int c) { return 28.0f + 46.0f * (float) c; };
+        iL = jackI ("l", "Bus L", "IN L", cx (0), 548);
+        iR = jackI ("r", "Bus R", "IN R", cx (1), 548);
+        iBL = jackI ("bl", "Mix-B Bus L", "B L", cx (2), 548);
+        iBR = jackI ("br", "Mix-B Bus R", "B R", cx (3), 548);
+        iTalk = jackI ("talk", "Talkback Mic", "TB MIC", cx (4), 548);
+        iSL = jackI ("sl", "Solo L", "SOLO L", cx (0), 604);
+        iSR = jackI ("sr", "Solo R", "SOLO R", cx (1), 604);
+        iSG = jackI ("sg", "Solo On", "S ON", cx (2), 604);
+        iTwo[0] = jackI ("tapel", "2-Track L", "2TR L", cx (3), 604);
+        iTwo[1] = jackI ("taper", "2-Track R", "2TR R", cx (4), 604);
+        oMain[0] = jackO ("outl", "Main Out L", "OUT L", 40, 660);
+        oMain[1] = jackO ("outr", "Main Out R", "OUT R", 93, 660);
+        oRoom[0] = jackO ("monl", "Control Room L", "CR L", 147, 660);
+        oRoom[1] = jackO ("monr", "Control Room R", "CR R", 200, 660);
+        oPhones[0] = jackO ("phonesl", "Phones L", "PH L", 40, 716);
+        oPhones[1] = jackO ("phonesr", "Phones R", "PH R", 93, 716);
+        oB[0] = jackO ("mixbl", "Mix-B Out L", "MB L", 147, 716);
+        oB[1] = jackO ("mixbr", "Mix-B Out R", "MB R", 200, 716);
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { resetMeters(); }
+    void process (int n) override
+    {
+        const float fall = fallPerSample();
+        const bool talk = on (pTalk);
+        const float bg = faderGain (p (pB)), mg = faderGain (p (pMain));
+        const float duck = (on (pDim) || talk) ? 0.1f : 1.0f;
+        const float room = sendGain (p (pRoom)) * duck, phones = sendGain (p (pPhones)), soloG = sendGain (p (pSolo));
+        for (int i = 0; i < n; ++i)
+        {
+            const float bl = sig (iBL, i) * bg, br = sig (iBR, i) * bg;
+            out (oB[0])[i] = headroom (bl);
+            out (oB[1])[i] = headroom (br);
+            float l = sig (iL, i), r = sig (iR, i);
+            if (on (pBToMain)) { l += bl; r += br; }
+            const float tb = talk ? sig (iTalk, i) * sendGain (p (pTalkLvl)) : 0.0f;
+            const float ml = (l + tb) * mg, mr = (r + tb) * mg;
+            out (oMain[0])[i] = headroom (ml);
+            out (oMain[1])[i] = headroom (mr);
+            measure (0, ml, fall);
+            measure (1, mr, fall);
+            float cl = 0.0f, cr = 0.0f;
+            if (on (pSrc[0])) { cl += ml; cr += mr; }
+            if (on (pSrc[1])) { cl += bl; cr += br; }
+            if (on (pSrc[2])) { const float t = sig (iTwo[0], i); cl += t; cr += sig (iTwo[1], i, t); }
+            if (sig (iSG, i) > 0.5f) { cl = sig (iSL, i) * soloG; cr = sig (iSR, i) * soloG; }
+            if (on (pMono)) cl = cr = 0.5f * (cl + cr);
+            out (oRoom[0])[i] = headroom (cl * room);
+            out (oRoom[1])[i] = headroom (cr * room);
+            out (oPhones[0])[i] = headroom (cl * phones);
+            out (oPhones[1])[i] = headroom (cr * phones);
+        }
+        publishMeters();
+    }
+
+private:
+    int pB, pRoom, pPhones, pSolo, pTalkLvl, pBToMain, pTalk, pMono, pDim, pSrc[3], pMain;
+    int iL, iR, iBL, iBR, iTalk, iSL, iSR, iSG, iTwo[2], oMain[2], oRoom[2], oPhones[2], oB[2];
+};
 } // namespace
 
 void registerDeviceConsole (std::vector<ModuleType>& list)
@@ -994,5 +1405,13 @@ void registerDeviceConsole (std::vector<ModuleType>& list)
     more::addType<DeskSends> (list, "x_ds_sends", "Pult Aux-Sends", "Pult-Bausteine");
     more::addType<DeskMixB> (list, "x_ds_mixb", "Pult Mix-B", "Pult-Bausteine");
     more::addType<DeskFader> (list, "x_ds_fader", "Pult Fader und Routing", "Pult-Bausteine");
+    more::addType<Pult500Pre> (list, "x500_dspre", "500 Pult Preamp", "500er Pult 32x8");
+    more::addType<Pult500Eq> (list, "x500_dseq", "500 Pult EQ", "500er Pult 32x8");
+    more::addType<Pult500Sends> (list, "x500_dssends", "500 Pult Aux-Sends", "500er Pult 32x8");
+    more::addType<Pult500Fader> (list, "x500_dsfader", "500 Pult Fader und Routing", "500er Pult 32x8");
+    more::addType<Pult500Subs> (list, "x500_dssubs", "500 Pult Subgruppen", "500er Pult 32x8");
+    more::addType<Pult500Aux> (list, "x500_dsaux", "500 Pult Aux-Master", "500er Pult 32x8");
+    more::addType<Pult500Returns> (list, "x500_dsret", "500 Pult Returns", "500er Pult 32x8");
+    more::addType<Pult500Master> (list, "x500_dsmst", "500 Pult Master", "500er Pult 32x8");
 }
 } // namespace mod
