@@ -226,3 +226,17 @@ Die Teile des Sweep-Pults einzeln, Kategorie "500er":
 - **500 Sweep-Preamp**: Mic/Line Gain, Trim, Ausgang, drei Saettigungen, Quality, Rauschen, Alterung.
 - **500 Sweep-EQ**: HI MID und LO MID parametrisch, Kuhschwaenze 12 kHz und 80 Hz, Gain x2, Freq x2, Low Cut.
 - **500 Sweep-Summe**: drei Stereo-Eingaenge mit Fadern, Summen-Fader, Saettigung, Dry/Mix.
+
+## Studio-Outboard und MG-12
+
+Kategorie "Studio Outboard" (volle Rackbreite):
+
+- **PASS-Q 1650**: passiver Mastering-EQ, je Kanal LF/MF/HF getrennt absenken und anheben mit je 12 Frequenzen, HF-Q, Output +-10 dB.
+- **HG-Q**: Stereo-Roehren-EQ mit drei Baendern, Boost, Cut, Saettigung im Boost, Parallel, getrennten Frequenzen, M/S, 2X, HPF.
+- **HG-2**: Saettigung mit Pentode, Triode, paralleler Saettigung (Low/Flat/High, Alt Tube) und Air.
+
+Kategorie "500er MG-Pult": Mono-Kanal, Stereo-Kanal, Effekt (24 Programme) und Summe. Die Busausgaenge der Kanaele
+(Stereo, Gruppe, AUX, FX) werden auf die Eingaenge von Summe und Effekt gepatcht; mehrere Kabel werden addiert.
+
+Eckwerte stammen aus Handbuechern und Produktangaben, der Klang ist eine Naeherung. Die HPF-Stufen und Q-Werte des HG-Q
+sind angenommen, da keine Werte vorlagen.

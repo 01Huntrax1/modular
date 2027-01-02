@@ -115,6 +115,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceNjoOsc.cpp
     Source/Engine/DeviceNjoMod.cpp
     Source/Engine/DeviceNjoGen.cpp
+    Source/Engine/DeviceOutboard.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)
