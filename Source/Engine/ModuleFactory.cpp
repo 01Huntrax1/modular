@@ -55,6 +55,7 @@ const std::vector<ModuleType>& moduleTypes()
         registerDeviceNjo500 (list);
         registerDeviceNjoOsc (list);
         registerDeviceNjoMod (list);
+        registerDeviceNjoGen (list);
 
         // Anzeigename und Kategorie an die Instanzen weiterreichen
         for (auto& t : list)

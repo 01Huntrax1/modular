@@ -207,6 +207,14 @@ Kategorie "Njohrr Modulation", dem Verhalten in Njohrr nachempfunden und in C++ 
 - **NJ Step Sequencer**: 16 Schritte mit eigener Form, Sync oder Song-Position, vier Richtungen, Glide, Clock-Eingang.
 - **NJ Arpeggiator**: Up, Down, Up/Down, Random, As Played; 1 bis 4 Oktaven, Latch; Noten per MIDI oder V/Oct und Gate.
 
-Nicht uebernommen: gezeichnete und Wavetable-LFO-Formen sowie die Arpeggiator-Modi 303, Euclid, Melodic, Generative und die
-Physik-Modi.
+Nicht uebernommen: gezeichnete und Wavetable-LFO-Formen.
+
+## Njohrr-Sequencer (Eurorack)
+
+Kategorie "Njohrr Sequencer": NJ 303, Euclid, Melodic, Generative, Galton, Bounce, Cellular, Plinko, Hanenbow und Luminaria.
+Der Rechenkern ist aus dem Original uebertragen (`tools/njo/transpile.py <njhorr> Source/Engine/Njo seq`). Jedes Modul hat
+vier Stimmen (V/Oct, Gate, Velocity), Clock, Reset, V/Oct und Gate. Bei "Auto" spielt es ohne Tasten auf dem Root-Regler.
+
+Einschraenkungen: 303 und Melodic zeigen 16 Schritte; Morse-Text, der Inspirator und die Zeichen-Editoren fuer Plinko und
+Hanenbow fehlen (Plinko hat dafuer fuenf feste Bretter).
 

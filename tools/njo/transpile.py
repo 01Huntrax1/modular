@@ -46,7 +46,10 @@ for it in items:
 TARGETS={
  'fx':  ('NjoFxGen.h','njofx','NjoFxCore','fxRunSlot,fxSetType,fxInit,fxResetSlot,fxDerive,fxGateInit,fxExSet,fxWetSet,fxEnvSetP,eqLoad,vzInit,cvInit,tblDefault'),
  'src': ('NjoSrcGen.h','njofx','NjoSrcCore','terSet,terNoteOn,terStep,junoStep,kickSet,kickNoteOn,kickStep,jpSet,jpNoteOn,jpStep,adSet,adNoteOn,adStep,swSet,swNoteOn,swStep,bpSet,bpNoteOn,bpStep,spSet,spNoteOn,spStep,grSet,grNoteOn,grStep,wtStep,wtFrameLen,wtStartBuild,wtBuildTick,uniGeneric,phySet,opSet,updateWtUni,resetWtUni,uniGenReset,oscRebuild,spInvalidate'),
+ 'seq': ('NjoSeqGen.h','njofx','NjoSeqCore','arpTick,arpPress,arpRelease'),
 }
+SEQ_IDS=[(5200,5264),(5500,5691),(5710,5740),(5750,5759),(5800,6257),(6300,6374),(6400,6687),(6700,6999),(15000,15399)]
+def seq_id(n): return any(a<=n<=b for a,b in SEQ_IDS)
 OUT,NS,CORE,rootlist=TARGETS[sys.argv[3] if len(sys.argv)>3 else 'fx']
 roots=rootlist.split(',')
 if CORE=='NjoSrcCore':
@@ -55,7 +58,11 @@ if CORE=='NjoSrcCore':
     a=ini.index('for (int io = 0; io < 6; ++io)'); b=ini.index('{',a)
     it='void srcInit()\n{\n    '+ini[a:match(ini,b)+1]+'\n}'
     items.append(it); defs['srcInit']=[it]; roots.append('srcInit')
-need=[]; seen=set(); q=list(roots)
+HOOKS=set()
+if CORE=='NjoSeqCore':
+    HOOKS={'voiceNoteOn','voiceNoteOff'}   # Noten gehen an die Buchsen des Moduls
+    roots+=[k for k in defs if re.fullmatch(r'param\d+',k) and seq_id(int(k[5:]))]
+need=[]; seen=set(HOOKS); q=list(roots)
 while q:
     nm=q.pop()
     if nm in seen or nm not in defs: continue
@@ -78,7 +85,7 @@ def conv(s):
     s=re.sub(r'\bloop\b',' for (;;) ',s)
     s=re.sub(r'(?<![\w.])(?:const\s+)?(float|int|double|F2|bool|i64)\[(\w+)\]\s*(&)?\s+(\w+)(?=\s*[;,)=])',lambda m:'%s<%s, %s>%s %s'%('LArr',m[1],m[2],m[3] or '',m[4]),s) if not re.match(r'(const\s+)?\w+\[[^\]]+\][^{]*;$',s,re.S) else s
     s=re.sub(r'(L?Arr<[^>]+>\s+\w+)\s*=\s*\(([^;]*)\);',lambda m:'%s {{ %s }};'%(m[1],m[2]),s)
-    s=re.sub(r'\bfxViz\s*<-[^;]*;',';',s)
+    s=re.sub(r'\b(fxViz|seqPos)\s*<-[^;]*;',';',s)
     s=re.sub(r'\blet\b','const auto',s); s=re.sub(r'(?<![\w.])var\b','auto',s)
     return s
 structs=[];mem=[];funcs=[]
@@ -118,7 +125,8 @@ for it in need:
                 mem.append('Arr<%s, %s> %s;'%(ty,sz2,nm))
         continue
     mem.append(c)
-open(dest+'/'+OUT,'w').write('\n'.join(['// Erzeugt von tools/njo/transpile.py aus patch_fx/Eisenpuls_Synth.cmajor (Njohrr FX). Nicht von Hand aendern.','#pragma once','#include "NjoPrelude.h"','namespace '+NS+' {','using namespace njom;']+structs+['struct %s : NjoBase {'%CORE]+(['float noteHz (int n) const { return 440.0f * std::pow (2.0f, (n - 69) / 12.0f); }'] if CORE=='NjoSrcCore' else [])+mem+funcs+['};','} // namespace '+NS])+'\n')
+open(dest+'/'+OUT,'w').write('\n'.join(['// Erzeugt von tools/njo/transpile.py aus patch_fx/Eisenpuls_Synth.cmajor (Njohrr FX). Nicht von Hand aendern.','#pragma once','#include "NjoPrelude.h"','namespace '+NS+' {','using namespace njom;']+structs+['struct %s : NjoBase {'%CORE]+(['std::function<void (int, float)> onNote;','std::function<void (int)> offNote;','void voiceNoteOn (int n, float v) { onNote (n, v); }','void voiceNoteOff (int n) { offNote (n); }',
+    'void set (int id, float v)\n{\n    switch (id)\n    {\n'+''.join('    case %s: param%s (v); break;\n'%(k,k) for k in sorted(int(x[5:]) for x in roots if x.startswith('param') and x in defs))+'    default: break;\n    }\n}'] if CORE=='NjoSeqCore' else [])+(['float noteHz (int n) const { return 440.0f * std::pow (2.0f, (n - 69) / 12.0f); }'] if CORE=='NjoSrcCore' else [])+mem+funcs+['};','} // namespace '+NS])+'\n')
 
 # ------------------------------------------------------------------ Typtabelle
 
@@ -148,6 +156,17 @@ def source_types():
         o.append('};')
     o.append('} // namespace njofx')
     open(dest+'/NjoSrcTypes.h','w').write('\n'.join(o)+'\n')
+def seq_types():
+    G=open(repo+'/native_ui/NjoData.gen.cpp').read()
+    o=['// Erzeugt von tools/njo/transpile.py aus native_ui/NjoData.gen.cpp. Nicht von Hand aendern.','#pragma once','namespace njofx {',
+       'struct NjoSeqParam { int id; float lo, hi, def; };','static const NjoSeqParam kSeqParams[] = {']
+    for m in re.finditer(r'Spec \{ (\d+), NJ_S\("[^"]*"\), ([^,]+), ([^,]+), ([^,]+),',G):
+        if seq_id(int(m[1])) and int(m[1]) in have: o.append('    { %s, %rf, %rf, %rf },'%(m[1],float(m[2]),float(m[3]),float(m[4])))
+    o+=['};','} // namespace njofx']
+    open(dest+'/NjoSeqTypes.h','w').write('\n'.join(o)+'\n')
+if CORE=='NjoSeqCore':
+    have={int(x[5:]) for x in roots if x.startswith('param') and x in defs}
+    seq_types()
 if CORE=='NjoSrcCore': source_types()
 if CORE!='NjoFxCore': sys.exit(0)
 g=open(repo+'/native_ui/NjoData.gen.cpp').read()
