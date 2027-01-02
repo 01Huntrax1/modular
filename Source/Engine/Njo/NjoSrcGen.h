@@ -93,31 +93,31 @@ struct NjoSrcCore : NjoBase {
 float noteHz (int n) const { return 440.0f * std::pow (2.0f, (n - 69) / 12.0f); }
 Arr<int, 128> oscOrd;
 Arr<int, 128> oscSeq;
-Arr<float, 256> vmod;
+Arr<float, 2048> vmod;
 Arr<Voice, 1> voices;
 int noiseState = 12345;
-Arr<float, 256> op;
+Arr<float, 512> op;
 Arr<bool, 8> wtHas;
 Arr<int, 8> wtLen;
-Arr<float, 131072> wtBuf;
-Arr<float, 262144> wtMip;
+Arr<float, 524288> wtBuf;
+Arr<float, 1048576> wtMip;
 Arr<float, 128> wtP;
 Arr<bool, 8> wtBuilding;
 Arr<int, 8> wtFr;
 Arr<int, 8> wtBFl;
 Arr<int, 8> wtBNext;
 int           wtBCtr;
-Arr<float, 256> wtTmpA;
-Arr<float, 256> wtTmpB;
+Arr<float, 4096> wtTmpA;
+Arr<float, 4096> wtTmpB;
 Arr<float, 15> wtHalfBand {{ 0.31697223f, -0.10214896f, 0.05726337f, -0.03690093f, 0.02496968f, -0.01710855f, 0.01163983f,
                                   -0.00776114f, 0.00501722f, -0.00311017f, 0.00182326f, -0.00098904f, 0.00047623f, -0.00018437f,
                                   0.00004118f }};
 Arr<bool, 8> smpHas;
 Arr<int, 8> smpLen;
-Arr<float, 131072> smpBuf;
-Arr<float, 8192> gUniBuf;
+Arr<float, 524288> smpBuf;
+Arr<float, 262144> gUniBuf;
 Arr<int, 64> gUniPos;
-Arr<float, 256> gUniPh;
+Arr<float, 1024> gUniPh;
 Arr<int, 8> uniCnt;
 Arr<float, 128> uniRatio;
 Arr<float, 128> uniCents;
@@ -141,13 +141,13 @@ Arr<float, 16> adHi {{ 7.0f, 7.0f, 1.0f, 64.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.
 Arr<float, 128> spP;
 Arr<float, 16> spLo {{ 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, -1.0f, -1.0f, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }};
 Arr<float, 16> spHi {{ 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }};
-Arr<float, 2048> spEnv;
+Arr<float, 65536> spEnv;
 Arr<int, 48> spKey;
-Arr<float, 256> spRe;
-Arr<float, 256> spIm;
-Arr<float, 256> spCos;
-Arr<float, 256> spSin;
-Arr<float, 256> spCum;
+Arr<float, 2048> spRe;
+Arr<float, 2048> spIm;
+Arr<float, 1024> spCos;
+Arr<float, 1024> spSin;
+Arr<float, 512> spCum;
 bool         spTwOk = false;
 Arr<float, 128> sfP;
 Arr<float, 128> bpP;
@@ -157,7 +157,7 @@ Arr<float, 12> bpJust {{ 0.0f, 11.7f, 3.9f, 15.6f, -13.7f, -2.0f, -9.8f, 2.0f, 1
 Arr<float, 12> bpHigh {{ 0.0f, 0.0f, 3.9f, 0.0f, -13.7f, -2.0f, 0.0f, 2.0f, 0.0f, -15.6f, -31.2f, 0.0f }};
 Arr<float, 15> bpChord {{ 0.0f, 0.0f, 0.0f,  0.0f, 12.0f, 12.0f,  0.0f, 12.0f, 19.0f,  0.0f, 7.0f, 12.0f,  0.0f, 12.0f, 15.0f }};
 Arr<float, 128> smP;
-Arr<float, 131072> smBufR;
+Arr<float, 524288> smBufR;
 Arr<bool, 8> smSt;
 Arr<float, 96> swP;
 Arr<float, 16> swPan {{ 0.0f, 0.6f, -0.6f, 0.9f, -0.3f, 0.3f, -0.9f, 0.5f, -0.5f, 0.8f, -0.8f, 0.2f, -0.2f, 0.7f, -0.7f, 0.4f }};
@@ -1736,6 +1736,11 @@ float spq (int o, int j)
         }
 
         return v;
+    }
+void spInvalidate (int o)
+    {
+        for (int e = 0; e < 8; ++e)
+            spKey.at (o * 8 + e) = 0;
     }
 void spNoteOn (int vi, int o)
     {

@@ -194,6 +194,6 @@ bei Delay und Modulationseffekten Takt-Sync, bei tonalen Typen Gate und V/Oct). 
 
 ## Njohrr-Klangerzeuger (Eurorack)
 
-Kategorie "Njohrr Oszillatoren": Wave Terrain, AJ Poly, JP Wave, Additive, Spectral (nur Betriebsart "Spectrum"),
+Kategorie "Njohrr Oszillatoren": Wavetable, Granular, Spectral (diese drei laden WAV-Dateien), Wave Terrain, AJ Poly, JP Wave, Additive,
 Swarm, Bagpipe und Kick, jeweils mit V/Oct, Gate, Stereo-Ausgang und CV fuer die ersten beiden Regler
 (`tools/njo/transpile.py <njhorr> Source/Engine/Njo src`).

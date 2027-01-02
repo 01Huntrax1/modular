@@ -45,7 +45,7 @@ for it in items:
     for nm in names: defs[nm].append(it)
 TARGETS={
  'fx':  ('NjoFxGen.h','njofx','NjoFxCore','fxRunSlot,fxSetType,fxInit,fxResetSlot,fxDerive,fxGateInit,fxExSet,fxWetSet,fxEnvSetP,eqLoad,vzInit,cvInit,tblDefault'),
- 'src': ('NjoSrcGen.h','njofx','NjoSrcCore','terSet,terNoteOn,terStep,junoStep,kickSet,kickNoteOn,kickStep,jpSet,jpNoteOn,jpStep,adSet,adNoteOn,adStep,swSet,swNoteOn,swStep,bpSet,bpNoteOn,bpStep,spSet,spNoteOn,spStep,grSet,grNoteOn,grStep,wtStep,wtFrameLen,wtStartBuild,wtBuildTick,uniGeneric,phySet,opSet,updateWtUni,resetWtUni,uniGenReset,oscRebuild'),
+ 'src': ('NjoSrcGen.h','njofx','NjoSrcCore','terSet,terNoteOn,terStep,junoStep,kickSet,kickNoteOn,kickStep,jpSet,jpNoteOn,jpStep,adSet,adNoteOn,adStep,swSet,swNoteOn,swStep,bpSet,bpNoteOn,bpStep,spSet,spNoteOn,spStep,grSet,grNoteOn,grStep,wtStep,wtFrameLen,wtStartBuild,wtBuildTick,uniGeneric,phySet,opSet,updateWtUni,resetWtUni,uniGenReset,oscRebuild,spInvalidate'),
 }
 OUT,NS,CORE,rootlist=TARGETS[sys.argv[3] if len(sys.argv)>3 else 'fx']
 roots=rootlist.split(',')
@@ -105,9 +105,11 @@ for it in need:
                 try: size=eval(sz)
                 except Exception: size=None
                 if size and size>=256 and not SHARED.match(nm) and cst is None:
-                    size=max(256,(size+31)//32)
+                    if CORE=='NjoFxCore': size=max(256,(size+31)//32)
                     if nm=='fxArena': size=196608
                     if nm=='tblBuf': size=1212416
+                    if CORE=='NjoSrcCore':   # ein Modul = Slot 0, dessen Bereich muss ganz hineinpassen
+                        size={'smpBuf':524288,'smBufR':524288,'wtBuf':524288,'wtMip':1048576}.get(nm,size)
                     if nm=='fxPd': size=32768
                     p=1
                     while p<size:p*=2
