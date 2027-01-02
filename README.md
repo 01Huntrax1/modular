@@ -218,3 +218,11 @@ vier Stimmen (V/Oct, Gate, Velocity), Clock, Reset, V/Oct und Gate. Bei "Auto" s
 Einschraenkungen: 303 und Melodic zeigen 16 Schritte; Morse-Text, der Inspirator und die Zeichen-Editoren fuer Plinko und
 Hanenbow fehlen (Plinko hat dafuer fuenf feste Bretter).
 
+
+## Sweep-Kassetten (500er)
+
+Die Teile des Sweep-Pults einzeln, Kategorie "500er":
+
+- **500 Sweep-Preamp**: Mic/Line Gain, Trim, Ausgang, drei Saettigungen, Quality, Rauschen, Alterung.
+- **500 Sweep-EQ**: HI MID und LO MID parametrisch, Kuhschwaenze 12 kHz und 80 Hz, Gain x2, Freq x2, Low Cut.
+- **500 Sweep-Summe**: drei Stereo-Eingaenge mit Fadern, Summen-Fader, Saettigung, Dry/Mix.

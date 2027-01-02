@@ -386,11 +386,256 @@ public:
         pMix = kn ("mix", "Mix", 1.0f, 236, 555, 30, kSil);
     }
 };
+// ================================================================ Einzelteile als 500er-Kassetten
+/** Gemeinsames der Kassetten: Stereo-Buchsen unten, Wahlfeld, Taste mit Beschriftung. */
+class SweepCassette : public Panel
+{
+public:
+    SweepCassette (const char* id, const char* title) : Panel (id, 240, 760, 3)
+    {
+        face (0xff2c2d31, 0xff1a1b1e, true);
+        a.plate (4, 4, X (240) - 4, 64);
+        panel.plateTop = 0xff55565c;
+        panel.plateBottom = 0xff36373c;
+        text (120, 20, title, 8);
+    }
+
+protected:
+    /** Regler mit Beschriftung knapp ueber der Skala. */
+    int k (const char* id, const char* name, float def, float x, float y, float d, const char* label, uint32_t cap = kBlk)
+    {
+        text (x, y - d * 0.5f - 15.0f, label, 5);
+        return Panel::k (id, name, def, x, y, d, nullptr, cap);
+    }
+    void stereo()
+    {
+        iL = ji ("inl", "In L", 36, 714, "IN L", -28);
+        iR = ji ("inr", "In R", 92, 714, "IN R", -28);
+        oL = jo ("outl", "Out L", 148, 714, "OUT L", -28);
+        oR = jo ("outr", "Out R", 204, 714, "OUT R", -28);
+    }
+    int stp (const char* id, const char* name, juce::StringArray items, int def, float x, float y, float w, const char* label)
+    {
+        const int i = addParam (ParamInfo::choice (id, name, items, def));
+        a.add (Abs::K::Param, id, X (x - w * 0.5f) / 2, X (y - 13) / 2, X (w) / 2, X (26) / 2, 12, 0xffffc98a);
+        text (x, y - 20, label, 5);
+        return i;
+    }
+    int key (const char* id, const char* name, int def, float x, float y, uint32_t cap, const char* label)
+    {
+        const int i = addParam (ParamInfo::choice (id, name, { "Off", "On" }, def));
+        a.add (Abs::K::Param, id, X (x) / 2 - 14, X (y) / 2 - 7, 28, 14, 11, cap);
+        text (x, y - 22, label, 5);
+        return i;
+    }
+    int iL = 0, iR = 0, oL = 0, oR = 0;
+};
+
+class SweepEqModule : public SweepCassette
+{
+public:
+    SweepEqModule() : SweepCassette ("x500_sweq", "SWEEP-EQ")
+    {
+        const auto band = [this] (const char* title, const char* id, float y, float fDef, int& g, int& f, int& w)
+        {
+            const juce::String pre (id), nm (title);
+            text (120, y - 42, title, 7);
+            g = k ((pre + "g").toRawUTF8(), (nm + " Gain").toRawUTF8(), 0.5f, 44, y, 40, "GAIN", kBl);
+            f = k ((pre + "f").toRawUTF8(), (nm + " Frequenz").toRawUTF8(), fDef, 120, y, 34, "FREQ");
+            w = k ((pre + "w").toRawUTF8(), (nm + " Bandbreite").toRawUTF8(), 0.5f, 196, y, 34, "WIDTH");
+        };
+        band ("HI MID", "hm", 124, 0.5f, hmG, hmF, hmW);
+        band ("LO MID", "lm", 232, 0.408f, lmG, lmF, lmW);
+        lo = k ("lo", "Low 80 Hz", 0.5f, 66, 344, 44, "LO 80", kBl);
+        hi = k ("hi", "High 12 kHz", 0.5f, 174, 344, 44, "HI 12k", kBl);
+        pGain2 = key ("gain2", "Gain x2", 0, 66, 440, kOr, "GAIN X2");
+        pFreq2 = key ("freq2", "Freq x2", 0, 174, 440, kOr, "FREQ X2");
+        pCutF = k ("cutf", "Low Cut Frequenz", 0.683f, 66, 528, 36, "HPF 25-125");
+        pCut = key ("lowcut", "Low Cut", 0, 174, 530, kOr, "LOW CUT");
+        pIn = key ("eqin", "EQ In", 1, 120, 618, kBl, "EQ IN");
+        stereo();
+    }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { for (auto& d : side) d.reset(); }
+    void process (int n) override
+    {
+        const double sr = sampleRate;
+        const float range = on (pGain2) ? 60.0f : 30.0f, top = on (pFreq2) ? 2.0f : 1.0f;
+        const float cut = 25.0f * std::pow (5.0f, p (pCutF));
+        const float w = kTwoPi * cut / (float) sr, c = std::cos (w), al = std::sin (w) * 0.5f, hpA = std::exp (-w);
+        const auto q = [] (float v) { const float r = std::pow (2.0f, 3.0f * std::pow (1.0f / 36.0f, v)); return std::sqrt (r) / (r - 1.0f); };
+        for (auto& d : side)
+        {
+            d.hp2.set ((1 + c) * 0.5f, -(1 + c), (1 + c) * 0.5f, 1 + al, -2 * c, 1 - al);
+            d.hm.peak (500.0f * std::pow (36.0f * top, p (hmF)), q (p (hmW)), (p (hmG) - 0.5f) * range, sr);
+            d.lm.peak (45.0f * std::pow (3000.0f * top / 45.0f, p (lmF)), q (p (lmW)), (p (lmG) - 0.5f) * range, sr);
+            d.hi.shelf (12000.0f, (p (hi) - 0.5f) * range, true, sr);
+            d.lo.shelf (80.0f, (p (lo) - 0.5f) * range, false, sr);
+        }
+        const bool eqIn = on (pIn), lowCut = on (pCut);
+        for (int i = 0; i < n; ++i)
+        {
+            const float l = sig (iL, i), in2[2] = { l, sig (iR, i, l) };
+            for (int c2 = 0; c2 < 2; ++c2)
+            {
+                auto& d = side[c2];
+                float x = in2[c2];
+                if (lowCut)
+                {
+                    x = d.hp2.process (x);
+                    d.hpy = hpA * (d.hpy + x - d.hpx);
+                    d.hpx = x;
+                    x = d.hpy;
+                }
+                if (eqIn) x = d.lo.process (d.hi.process (d.lm.process (d.hm.process (x))));
+                out (c2 == 0 ? oL : oR)[i] = clampv (x, -8.0f, 8.0f);
+            }
+        }
+    }
+private:
+    Side side[2];
+    int hmG = 0, hmF = 0, hmW = 0, lmG = 0, lmF = 0, lmW = 0, lo = 0, hi = 0, pGain2 = 0, pFreq2 = 0, pCutF = 0, pCut = 0, pIn = 0;
+};
+
+class SweepPreModule : public SweepCassette
+{
+public:
+    SweepPreModule() : SweepCassette ("x500_swpre", "SWEEP-PRE")
+    {
+        pGain = k ("gain", "Mic/Line Gain", 0.0f, 120, 132, 80, "MIC/LINE GAIN", kCrm);
+        pTrim = k ("trim", "Trim", 0.5f, 66, 248, 40, "TRIM", kSil);
+        pOut = k ("level", "Ausgangspegel", 0.75f, 174, 248, 40, "OUTPUT", kSil);
+        pSat = stp ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 0, 120, 348, 140, "SATURATION");
+        pQuality = stp ("quality", "Quality", { "ECO", "NORM", "HIGH" }, 0, 120, 414, 140, "QUALITY");
+        pNoise = k ("noise", "Console Noise", 0.0f, 66, 506, 40, "NOISE");
+        pAge = k ("age", "Console Age", 0.0f, 174, 506, 40, "AGE");
+        pOn = key ("on", "Preamp", 1, 120, 608, kRd, "IN");
+        led (196, 608, 12, kRd, "@c0", 1);
+        stereo();
+    }
+    int panelState (const juce::String& key_) const override { return key_ == "@c0" && lit.load() ? 1 : 0; }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { for (auto& d : side) d.reset(); hum = 0.0; peak = 0.0f; for (auto& v : pink) v = 0.0f; }
+    void process (int n) override
+    {
+        const float sr = (float) sampleRate;
+        const int mode = sel (pSat), os = 1 << sel (pQuality);
+        const float age = p (pAge), noise = p (pNoise), trim = std::pow (10.0f, (p (pTrim) - 0.5f) * 4.0f);
+        const float gain = std::pow (10.0f, p (pGain) * 2.0f), level = sweepFader (p (pOut));
+        const float maxStep = 60000.0f / sr, dcA = 1.0f - kTwoPi * 8.0f / sr, fall = std::exp (-1.0f / (0.3f * sr));
+        const bool active = on (pOn);
+        for (int i = 0; i < n; ++i)
+        {
+            const float l = sig (iL, i), in2[2] = { l, sig (iR, i, l) };
+            float hiss = 0.0f;
+            if (noise > 0.0f)
+            {
+                const float white = rnd.next();
+                pink[0] = 0.99765f * pink[0] + white * 0.0990460f;
+                pink[1] = 0.96300f * pink[1] + white * 0.2965164f;
+                pink[2] = 0.57000f * pink[2] + white * 1.0526913f;
+                hum += 50.0 / sampleRate;
+                hum -= std::floor (hum);
+                hiss = noise * noise * (0.0025f * (pink[0] + pink[1] + pink[2] + white * 0.1848f) + 0.0015f * sine ((float) hum));
+            }
+            for (int c2 = 0; c2 < 2; ++c2)
+            {
+                auto& d = side[c2];
+                float x = in2[c2];
+                if (active)
+                {
+                    x = d.in.process (x * trim * gain, mode, age, os, maxStep);
+                    x = d.amp.process (x, mode, 0.0f, os, maxStep);
+                    d.dc = x - d.dcIn + dcA * d.dc;
+                    d.dcIn = x;
+                    x = (d.dc + hiss) * level;
+                }
+                out (c2 == 0 ? oL : oR)[i] = clampv (x, -4.0f, 4.0f);
+                peak = std::max (std::abs (x), peak * fall);
+            }
+        }
+        lit.store (peak > 1.0f);
+    }
+private:
+    Side side[2];
+    Noise rnd;
+    int pGain = 0, pTrim = 0, pOut = 0, pSat = 0, pQuality = 0, pNoise = 0, pAge = 0, pOn = 0;
+    float pink[3] {}, peak = 0.0f;
+    double hum = 0.0;
+    std::atomic<bool> lit { false };
+};
+
+class SweepSumModule : public SweepCassette
+{
+public:
+    SweepSumModule() : SweepCassette ("x500_swsum", "SWEEP-SUMME")
+    {
+        static const char* const fid[3] = { "f1", "f2", "f3" };
+        static const char* const lid[3] = { "in1l", "in2l", "in3l" };
+        static const char* const rid[3] = { "in1r", "in2r", "in3r" };
+        for (int i = 0; i < 3; ++i)
+        {
+            const float x = 34.0f + 50.0f * (float) i;
+            const juce::String num (i + 1);
+            text (x, 60, num.toRawUTF8(), 8);
+            f[i] = fader (fid[i], ("Fader " + num).toRawUTF8(), 0.75f, x, 82, 332, kSil);
+            inL[i] = ji (lid[i], ("In " + num + " L").toRawUTF8(), x, 590, (num + " L").toRawUTF8(), -28);
+            inR[i] = ji (rid[i], ("In " + num + " R").toRawUTF8(), x, 652, (num + " R").toRawUTF8(), -28);
+        }
+        text (202, 60, "OUT", 7);
+        pOut = fader ("out", "Output Fader", 0.75f, 202, 82, 332, kRd);
+        pSat = stp ("sat", "Saturation", { "CLASSIC", "NEURAL", "CIRCUIT" }, 0, 120, 400, 140, "SATURATION");
+        pMix = k ("mix", "Mix", 1.0f, 120, 490, 40, "DRY / MIX", kSil);
+        led (202, 490, 12, kRd, "@c0", 1);
+        oL = jo ("outl", "Out L", 190, 590, "OUT L", -28);
+        oR = jo ("outr", "Out R", 190, 652, "OUT R", -28);
+    }
+    int panelState (const juce::String& key_) const override { return key_ == "@c0" && lit.load() ? 1 : 0; }
+    void prepare (double s) override { sampleRate = s; reset(); }
+    void reset() override { for (auto& s : shaper) s.reset(); for (auto& v : g) v = 0.0f; dc[0] = dc[1] = dcIn[0] = dcIn[1] = 0.0f; peak = 0.0f; }
+    void process (int n) override
+    {
+        const float sr = (float) sampleRate;
+        const int mode = sel (pSat);
+        const float smooth = 1.0f - std::exp (-1.0f / (0.005f * sr)), fall = std::exp (-1.0f / (0.3f * sr));
+        const float dcA = 1.0f - kTwoPi * 8.0f / sr, maxStep = 60000.0f / sr, mix = p (pMix);
+        for (int i = 0; i < n; ++i)
+        {
+            for (int c = 0; c < 3; ++c) g[c] += (sweepFader (p (f[c])) - g[c]) * smooth;
+            g[3] += (sweepFader (p (pOut)) - g[3]) * smooth;
+            float sum[2] = { 0, 0 }, dry[2] = { 0, 0 };
+            for (int c = 0; c < 3; ++c)
+            {
+                const float l = sig (inL[c], i), r = sig (inR[c], i, l);
+                dry[0] += l; dry[1] += r;
+                sum[0] += l * g[c]; sum[1] += r * g[c];
+            }
+            for (int c2 = 0; c2 < 2; ++c2)
+            {
+                const float y = shaper[c2].process (sum[c2], mode, 0.0f, 2, maxStep);
+                dc[c2] = y - dcIn[c2] + dcA * dc[c2];
+                dcIn[c2] = y;
+                const float res = clampv (dry[c2] + (dc[c2] * g[3] - dry[c2]) * mix, -4.0f, 4.0f);
+                out (c2 == 0 ? oL : oR)[i] = res;
+                peak = std::max (std::abs (res), peak * fall);
+            }
+        }
+        lit.store (peak > 1.0f);
+    }
+private:
+    Shaper shaper[2];
+    int f[3] {}, inL[3] {}, inR[3] {}, pOut = 0, pSat = 0, pMix = 0;
+    float g[4] {}, dc[2] {}, dcIn[2] {}, peak = 0.0f;
+    std::atomic<bool> lit { false };
+};
 } // namespace
 
 void registerDeviceSweep (std::vector<ModuleType>& list)
 {
     more::addType<Sweep3> (list, "x_sweep3", "Sweep-Pult 3 Kanaele", "Mischpult");
     more::addType<SweepStrip> (list, "x_sweepcs", "Sweep-Pult Einzelzug", "Mischpult");
+    more::addType<SweepEqModule> (list, "x500_sweq", "500 Sweep-EQ", "500er");
+    more::addType<SweepPreModule> (list, "x500_swpre", "500 Sweep-Preamp", "500er");
+    more::addType<SweepSumModule> (list, "x500_swsum", "500 Sweep-Summe", "500er");
 }
 } // namespace mod

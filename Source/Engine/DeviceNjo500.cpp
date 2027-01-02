@@ -179,7 +179,8 @@ private:
         for (int b = 0; b < 24; ++b)
         {
             c.wfL.at (b) = 4.907f + 0.4f * (float) b;
-            c.wfG.at (b) = (float) std::tan (30.0 * std::pow (2.0, 0.4 * b) * juce::MathConstants<double>::pi / sampleRate);
+            // obere Baender bei kleinen Abtastraten unter der Nyquist-Grenze halten, sonst schwingt die Bank auf
+            c.wfG.at (b) = (float) std::tan (std::min (30.0 * std::pow (2.0, 0.4 * b), 0.45 * sampleRate) * juce::MathConstants<double>::pi / sampleRate);
             c.teqP.at (b * 4) = 1.0f;
         }
         c.fxEnvSus.at (0) = 1.0f;
