@@ -113,6 +113,7 @@ add_library(ModularEngine STATIC
     Source/Engine/DeviceSweep.cpp
     Source/Engine/DeviceNjo500.cpp
     Source/Engine/DeviceNjoOsc.cpp
+    Source/Engine/DeviceNjoMod.cpp
     Source/Engine/Presets.cpp)
 
 target_include_directories(ModularEngine PUBLIC Source)

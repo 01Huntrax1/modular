@@ -197,3 +197,16 @@ bei Delay und Modulationseffekten Takt-Sync, bei tonalen Typen Gate und V/Oct). 
 Kategorie "Njohrr Oszillatoren": Wavetable, Granular, Spectral (diese drei laden WAV-Dateien), Wave Terrain, AJ Poly, JP Wave, Additive,
 Swarm, Bagpipe und Kick, jeweils mit V/Oct, Gate, Stereo-Ausgang und CV fuer die ersten beiden Regler
 (`tools/njo/transpile.py <njhorr> Source/Engine/Njo src`).
+
+## Njohrr-Modulation (Eurorack)
+
+Kategorie "Njohrr Modulation", dem Verhalten in Njohrr nachempfunden und in C++ neu geschrieben:
+
+- **NJ LFO**: sechs Wellen, Free/Trig/Env, Tempo-Sync, Key Follow, Delay, Rise, Smooth, Skew, Steps, Jitter.
+- **NJ Envelope**: DAHDSR mit Kurven je Abschnitt, Loop, Velocity und Key-Time-Scaling.
+- **NJ Step Sequencer**: 16 Schritte mit eigener Form, Sync oder Song-Position, vier Richtungen, Glide, Clock-Eingang.
+- **NJ Arpeggiator**: Up, Down, Up/Down, Random, As Played; 1 bis 4 Oktaven, Latch; Noten per MIDI oder V/Oct und Gate.
+
+Nicht uebernommen: gezeichnete und Wavetable-LFO-Formen sowie die Arpeggiator-Modi 303, Euclid, Melodic, Generative und die
+Physik-Modi.
+
