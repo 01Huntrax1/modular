@@ -241,5 +241,9 @@ Kategorie "500er MG-Pult": Mono-Kanal, Stereo-Kanal, Effekt (24 Programme) und S
 Kategorie "500er Pult 32x8": das Mischpult als Kassetten (Preamp, EQ, Aux-Sends, Fader und Routing, Subgruppen-Paar,
 Aux-Master, Returns, Master). Kanal: Preamp > EQ > Fader; Busse werden durch mehrere Kabel in dieselbe Buchse addiert.
 
+Weitere Kompaktpulte als Kassetten (Kategorien "500er BX-800", "500er 1642-VLZ", "500er CMS 600"): BX-800 mit zwei
+Kanaelen je Kassette und Summe; 1642-VLZ mit Mono-, Stereo-Kanal, Gruppen/Aux und Summe; CMS 600 mit Mic-, Stereo-Kanal,
+Dual FX (je 24 Programme) und Summe mit 9-Band-EQ. Beim BX-800 sind die Eckfrequenzen und Regelbereiche angenommen.
+
 Eckwerte stammen aus Handbuechern und Produktangaben, der Klang ist eine Naeherung. Die HPF-Stufen und Q-Werte des HG-Q
 sind angenommen, da keine Werte vorlagen.
